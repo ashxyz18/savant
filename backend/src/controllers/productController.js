@@ -1,6 +1,7 @@
 import Product from '../models/Product.js';
 import { uploadToCloudinary } from '../middleware/upload.js';
 import { autoPostProduct } from '../services/socialPoster.js';
+import bwipjs from 'bwip-js';
 
 export const getProducts = async (req, res) => {
   try {
@@ -340,6 +341,39 @@ export const getLowStockProducts = async (req, res) => {
     }).sort({ stock: 1 });
 
     res.json(products);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const generateBarcode = async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+
+    const sku = product.sku || product._id.toString();
+    const format = req.query.format || 'code128';
+    const width = parseInt(req.query.width) || 2;
+    const height = parseInt(req.query.height) || 100;
+    const displayValue = req.query.displayValue !== 'false';
+
+    const pngBuffer = await bwipjs.toBuffer({
+      bcid: format,
+      text: sku,
+      scale: 3,
+      height,
+      includetext: displayValue,
+      textxalign: 'center',
+    });
+
+    res.set({
+      'Content-Type': 'image/png',
+      'Content-Disposition': `inline; filename="barcode-${sku}.png"`,
+      'Cache-Control': 'public, max-age=31536000',
+    });
+    res.send(pngBuffer);
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

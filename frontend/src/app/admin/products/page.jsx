@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
-import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle } from 'lucide-react';
+import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const CATEGORIES = ['men', 'women', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
@@ -326,6 +326,13 @@ export default function AdminProductsPage() {
     }
   };
 
+  const handlePrintBarcode = (product) => {
+    const sku = product.sku || product._id;
+    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
+    const barcodeUrl = `${apiBase}/api/products/${product._id}/barcode`;
+    window.open(barcodeUrl, '_blank');
+  };
+
   const getCategoryBadge = (cat) => {
     const styles = {
       men: 'bg-indigo-500/20 text-indigo-400',
@@ -491,6 +498,13 @@ export default function AdminProductsPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => handlePrintBarcode(product)}
+                          className="p-2 text-neutral-400 hover:text-blue-400 hover:bg-neutral-800 rounded-lg transition-colors"
+                          title="Print Barcode"
+                        >
+                          <Barcode className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => openEdit(product)}
                           className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
@@ -835,6 +849,16 @@ export default function AdminProductsPage() {
 
               {/* Submit */}
               <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-neutral-800">
+                {editing && (
+                  <button
+                    type="button"
+                    onClick={() => handlePrintBarcode(editing)}
+                    className="px-6 py-2.5 bg-blue-500 hover:bg-blue-600 text-white font-medium rounded-xl transition-colors flex items-center gap-2"
+                  >
+                    <Printer className="w-4 h-4" />
+                    Print Barcode
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}

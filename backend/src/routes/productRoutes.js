@@ -8,6 +8,7 @@ import {
   deleteProduct,
   toggleProductStatus,
   getLowStockProducts,
+  generateBarcode,
 } from '../controllers/productController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
 import { upload, uploadMultiple } from '../middleware/upload.js';
@@ -18,6 +19,7 @@ const router = express.Router();
 router.get('/', getProducts);
 router.get('/low-stock', getLowStockProducts);
 router.get('/:id', getProduct);
+router.get('/:id/barcode', generateBarcode);
 
 // Admin routes
 router.post('/', protect, adminOnly, uploadMultiple, createProduct);
