@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { X, ShoppingCart, Heart, Minus, Plus, Truck, Shield, RotateCcw, Check } from 'lucide-react';
+import { X, ShoppingCart, Heart, Truck, Shield, RotateCcw, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { getImageUrl } from '../lib/image';
 import { productUrl } from '../lib/routes';
@@ -14,7 +14,6 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   const { addItem } = useCart();
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [quantity, setQuantity] = useState(1);
   const [selectedColor, setSelectedColor] = useState(0);
   const [selectedSize, setSelectedSize] = useState(0);
   const [activeImage, setActiveImage] = useState(0);
@@ -24,7 +23,6 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   useEffect(() => {
     if (productId && isOpen) {
       loadProduct();
-      setQuantity(1);
       setSelectedColor(0);
       setSelectedSize(0);
       setActiveImage(0);
@@ -62,7 +60,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
     const chosenSize = product.sizes && product.sizes.length > 0 ? product.sizes[selectedSize] : null;
-    addItem(product, quantity, chosenSize, chosenColor);
+    addItem(product, 1, chosenSize, chosenColor);
     setAddedToCart(true);
     toast.success(`${product.name} added to cart`);
     setTimeout(() => setAddedToCart(false), 2000);
@@ -74,7 +72,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
     const chosenSize = product.sizes && product.sizes.length > 0 ? product.sizes[selectedSize] : null;
-    addItem(product, quantity, chosenSize, chosenColor);
+    addItem(product, 1, chosenSize, chosenColor);
     onClose();
     window.location.href = '/checkout';
   };
@@ -253,41 +251,13 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                 </div>
               )}
 
-              <div className="flex items-center gap-2 mb-5">
-                {product.stock > 0 ? (
-                  <>
-                    <Check className="w-4 h-4 text-green-600" />
-                    <span className="text-sm text-green-600 font-medium">In Stock</span>
-                  </>
-                ) : (
-                  <span className="text-sm text-red-500 font-medium">Out of Stock</span>
-                )}
-              </div>
-
               <div className="flex items-center gap-3 mb-5">
-                <div className="flex items-center border border-neutral-200 rounded-lg">
-                  <button
-                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                    className="p-2.5 hover:bg-neutral-50 transition-colors rounded-l-lg"
-                  >
-                    <Minus className="w-4 h-4" />
-                  </button>
-                  <span className="px-4 py-2 text-center min-w-[40px] font-medium text-sm">{quantity}</span>
-                  <button
-                    onClick={() => setQuantity(Math.min(product.stock || 99, quantity + 1))}
-                    className="p-2.5 hover:bg-neutral-50 transition-colors rounded-r-lg"
-                  >
-                    <Plus className="w-4 h-4" />
-                  </button>
-                </div>
-
                 <button
                   onClick={handleAddToCart}
-                  disabled={product.stock === 0}
                   className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-semibold text-sm transition-all duration-300 ${
                     addedToCart
                       ? 'bg-success-500 text-white'
-                      : 'bg-neutral-900 text-white hover:bg-primary-900 disabled:bg-neutral-300 disabled:cursor-not-allowed'
+                      : 'bg-neutral-900 text-white hover:bg-primary-900'
                   }`}
                 >
                   {addedToCart ? (
@@ -317,8 +287,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
 
               <button
                 onClick={handleBuyNow}
-                disabled={product.stock === 0}
-                className="w-full py-3 bg-primary-900 text-white rounded-lg font-semibold text-sm hover:bg-primary-800 disabled:bg-neutral-300 disabled:cursor-not-allowed transition-all duration-300 mb-5"
+                className="w-full py-3 bg-primary-900 text-white rounded-lg font-semibold text-sm hover:bg-primary-800 transition-all duration-300 mb-5"
               >
                 Buy Now
               </button>

@@ -382,53 +382,19 @@ function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Stock Status */}
-              <div className="flex items-center gap-2 pt-1">
-                {product.stock > 0 ? (
-                  <>
-                    <Check size={16} className="text-emerald-600 font-bold" />
-                    <span className="text-sm text-emerald-700 font-semibold">In Stock & Ready to Ship</span>
-                  </>
-                ) : (
-                  <span className="text-sm text-red-500 font-bold">Currently Out of Stock</span>
-                )}
-              </div>
-
-              {/* Quantity & Buy Buttons */}
+              {/* Buy Buttons */}
               <div className="space-y-3 pt-2">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center border border-neutral-200 rounded-xl bg-white p-1">
-                    <button
-                      onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                      className="p-2.5 hover:bg-neutral-100 transition-colors rounded-lg text-neutral-700"
-                    >
-                      <Minus size={16} />
-                    </button>
-                    <span className="px-4 py-2 text-center min-w-[44px] font-bold text-sm text-neutral-900">
-                      {quantity}
-                    </span>
-                    <button
-                      onClick={() => setQuantity(Math.min(product.stock || 99, quantity + 1))}
-                      className="p-2.5 hover:bg-neutral-100 transition-colors rounded-lg text-neutral-700"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={handleAddToCart}
-                    disabled={product.stock === 0}
-                    className="flex-1 flex items-center justify-center gap-2 py-3.5 px-6 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-xl transition-all shadow-md active:scale-[0.98] disabled:bg-neutral-300 text-sm"
-                  >
-                    <ShoppingCart size={18} />
-                    Add to Cart
-                  </button>
-                </div>
+                <button
+                  onClick={handleAddToCart}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-xl transition-all shadow-md active:scale-[0.98] text-sm"
+                >
+                  <ShoppingCart size={18} />
+                  Add to Cart
+                </button>
 
                 <button
                   onClick={handleBuyNow}
-                  disabled={product.stock === 0}
-                  className="w-full py-3.5 bg-[#7B1E3B] hover:bg-[#651828] text-white font-bold rounded-xl transition-all shadow-lg shadow-[#7B1E3B]/25 active:scale-[0.98] disabled:bg-neutral-300 text-sm"
+                  className="w-full py-3.5 bg-[#7B1E3B] hover:bg-[#651828] text-white font-bold rounded-xl transition-all shadow-lg shadow-[#7B1E3B]/25 active:scale-[0.98] text-sm"
                 >
                   Buy Now — Fast Checkout
                 </button>
