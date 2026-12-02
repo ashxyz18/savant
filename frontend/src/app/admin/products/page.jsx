@@ -13,7 +13,7 @@ const SUBCATEGORIES = {
   fragrances: ["Men's", "Women's", 'Unisex'],
   backpacks: ['Laptop', 'Travel', 'Casual'],
 };
-const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
+const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/api\/?$/, '');
 
 export default function AdminProductsPage() {
   const [products, setProducts] = useState([]);
@@ -318,8 +318,9 @@ export default function AdminProductsPage() {
 
   const handleToggleStatus = async (product) => {
     try {
-      await api.toggleProductStatus(product._id);
-      toast.success(`Product ${product.isActive ? 'deactivated' : 'activated'}`);
+      const isActive = !product.isActive;
+      await api.toggleProductStatus(product._id, { isActive });
+      toast.success(`Product is now ${isActive ? 'live' : 'hidden'}`);
       loadProducts();
     } catch (error) {
       toast.error(error.message);
@@ -327,10 +328,35 @@ export default function AdminProductsPage() {
   };
 
   const handlePrintBarcode = (product) => {
-    const sku = product.sku || product._id;
-    const apiBase = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
-    const barcodeUrl = `${apiBase}/api/products/${product._id}/barcode`;
-    window.open(barcodeUrl, '_blank');
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      toast.error('Allow pop-ups to print a barcode label');
+      return;
+    }
+
+    const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (char) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
+    }[char]));
+    const name = escapeHtml(product.name);
+    const sku = escapeHtml(product.sku || product._id);
+    const barcodeUrl = api.getBarcodeUrl(product._id);
+
+    printWindow.document.write(`<!doctype html>
+      <html><head><title>Barcode — ${sku}</title>
+      <style>
+        @page { margin: 8mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #111; }
+        .label { width: 76mm; text-align: center; }
+        .name { font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+        img { display: block; width: 100%; height: auto; }
+        .sku { font-family: monospace; font-size: 11px; margin-top: 3px; }
+      </style></head><body><main class="label">
+        <div class="name">${name}</div>
+        <img src="${barcodeUrl}" alt="Barcode for ${sku}" />
+        <div class="sku">${sku}</div>
+      </main><script>window.onload = () => window.print();<\/script></body></html>`);
+    printWindow.document.close();
   };
 
   const getCategoryBadge = (cat) => {
@@ -501,7 +527,7 @@ export default function AdminProductsPage() {
                         <button
                           onClick={() => handlePrintBarcode(product)}
                           className="p-2 text-neutral-400 hover:text-blue-400 hover:bg-neutral-800 rounded-lg transition-colors"
-                          title="Print Barcode"
+                          title="Print barcode label"
                         >
                           <Barcode className="w-4 h-4" />
                         </button>
@@ -808,7 +834,7 @@ export default function AdminProductsPage() {
                         onChange={(e) => setForm(f => ({ ...f, isActive: e.target.checked }))}
                         className="w-5 h-5 rounded border-neutral-600 bg-neutral-800 text-primary-500 focus:ring-primary-500"
                       />
-                      <span className="text-neutral-300">Active</span>
+                      <span className="text-neutral-300">Live on website</span>
                     </label>
                   </div>
                 </div>

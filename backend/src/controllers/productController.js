@@ -17,12 +17,17 @@ export const getProducts = async (req, res) => {
       maxPrice,
       featured,
       isActive,
+      ids,
     } = req.query;
 
     const filter = {};
 
     if (category) filter.category = category;
     if (subcategory) filter.subcategory = subcategory;
+    if (ids) {
+      const productIds = String(ids).split(',').map((id) => id.trim()).filter(Boolean);
+      if (productIds.length) filter._id = { $in: productIds };
+    }
     if (featured === 'true') filter.featured = { $in: [true, 'true'] };
     // `isActive` from the admin panel is sent as `null` (no filter). Treat
     // 'true'/'false' as explicit states, 'null'/'all'/'' as "show all", and
@@ -45,11 +50,16 @@ export const getProducts = async (req, res) => {
     }
 
     // Map frontend sort values to MongoDB sort objects
+    const sortDirection = order === 'asc' ? 1 : -1;
     const sortMap = {
       featured: { featured: -1, createdAt: -1 },
       newest: { createdAt: -1 },
       'price-low': { price: 1 },
       'price-high': { price: -1 },
+      price: { price: sortDirection },
+      stock: { stock: sortDirection },
+      name: { name: sortDirection },
+      createdAt: { createdAt: sortDirection },
     };
     const sortObj = sortMap[sort] || { createdAt: -1 };
 
@@ -107,7 +117,7 @@ export const generateSKU = async (category = 'GEN') => {
   return `${prefix}-${seq}-${random}`;
 };
 
-const coerceProductFields = (data) => {
+const coerceProductFields = (data, { applyDefaults = false } = {}) => {
   // FormData serializes booleans/numbers to strings. Normalize so storefront
   // filters (which compare against real booleans/numbers) match correctly.
   if (data.isActive !== undefined) data.isActive = data.isActive === true || data.isActive === 'true';
@@ -124,14 +134,15 @@ const coerceProductFields = (data) => {
   if (typeof data.dimensions === 'string') {
     try { data.dimensions = JSON.parse(data.dimensions); } catch { data.dimensions = {}; }
   }
-  // New products default to active so they appear in the storefront.
-  if (data.isActive === undefined) data.isActive = true;
+  // Only new products default to live. A partial update (such as a stock
+  // adjustment) must never accidentally re-publish a hidden product.
+  if (applyDefaults && data.isActive === undefined) data.isActive = true;
   return data;
 };
 
 export const createProduct = async (req, res) => {
   try {
-    const productData = coerceProductFields({ ...req.body });
+    const productData = coerceProductFields({ ...req.body }, { applyDefaults: true });
 
     // Generate slug from name
     productData.slug = productData.name
@@ -173,9 +184,11 @@ export const createProduct = async (req, res) => {
     const product = await Product.create(productData);
 
     // Auto-post new product to Facebook Page & Instagram Business in background
-    autoPostProduct(product).catch((err) => {
-      console.error('[Social Auto-Post] Async error:', err.message);
-    });
+    if (product.isActive) {
+      autoPostProduct(product).catch((err) => {
+        console.error('[Social Auto-Post] Async error:', err.message);
+      });
+    }
 
     res.status(201).json(product);
   } catch (error) {
@@ -212,7 +225,7 @@ export const bulkCreateProducts = async (req, res) => {
           skipped.push(slug);
           continue;
         }
-        const data = coerceProductFields({ ...raw });
+        const data = coerceProductFields({ ...raw }, { applyDefaults: true });
         data.slug = slug;
         if (!data.sku) data.sku = await generateSKU(data.category);
         if (typeof data.tags === 'string') {
@@ -324,7 +337,16 @@ export const toggleProductStatus = async (req, res) => {
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
-    product.isActive = !product.isActive;
+    // Sending an explicit value makes the endpoint safe for clients that
+    // already know the desired visibility. Keep the no-body toggle behaviour
+    // for the existing admin button.
+    if (typeof req.body?.isActive === 'boolean') {
+      product.isActive = req.body.isActive;
+    } else if (req.body?.isActive === 'true' || req.body?.isActive === 'false') {
+      product.isActive = req.body.isActive === 'true';
+    } else {
+      product.isActive = !product.isActive;
+    }
     await product.save();
     res.json(product);
   } catch (error) {
@@ -354,15 +376,17 @@ export const generateBarcode = async (req, res) => {
     }
 
     const sku = product.sku || product._id.toString();
-    const format = req.query.format || 'code128';
-    const width = parseInt(req.query.width) || 2;
-    const height = parseInt(req.query.height) || 100;
+    // Code 128 works with the generated alphanumeric SKUs. Keep its payload
+    // predictable so every printed label scans the same way.
+    const format = 'code128';
+    const scale = Math.min(Math.max(parseInt(req.query.width, 10) || 2, 1), 5);
+    const height = Math.min(Math.max(parseInt(req.query.height, 10) || 100, 20), 200);
     const displayValue = req.query.displayValue !== 'false';
 
     const pngBuffer = await bwipjs.toBuffer({
       bcid: format,
       text: sku,
-      scale: 3,
+      scale,
       height,
       includetext: displayValue,
       textxalign: 'center',
@@ -370,8 +394,9 @@ export const generateBarcode = async (req, res) => {
 
     res.set({
       'Content-Type': 'image/png',
-      'Content-Disposition': `inline; filename="barcode-${sku}.png"`,
-      'Cache-Control': 'public, max-age=31536000',
+      'Content-Disposition': `inline; filename="barcode-${String(sku).replace(/[^a-zA-Z0-9_-]/g, '_')}.png"`,
+      // A SKU can be edited, so never serve an old barcode from cache.
+      'Cache-Control': 'no-store',
     });
     res.send(pngBuffer);
   } catch (error) {

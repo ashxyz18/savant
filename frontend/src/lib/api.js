@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api';
+export const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api';
 
 class ApiClient {
   constructor() {
@@ -129,12 +129,16 @@ class ApiClient {
     return this.delete(`/products/${id}`);
   }
 
-  toggleProductStatus(id) {
-    return this.patch(`/products/${id}/toggle-status`);
+  toggleProductStatus(id, data) {
+    return this.patch(`/products/${id}/toggle-status`, data);
   }
 
   getLowStockProducts(threshold = 10) {
     return this.get('/products/low-stock', { threshold });
+  }
+
+  getBarcodeUrl(id) {
+    return `${this.baseUrl}/products/${encodeURIComponent(id)}/barcode`;
   }
 
   // Orders

@@ -1,4 +1,4 @@
-import Settings from '../models/Settings.js';
+import SiteSettings from '../models/SiteSettings.js';
 
 /**
  * Build post caption from product data
@@ -142,7 +142,7 @@ export const postToInstagramBusiness = async (product, config) => {
  */
 export const autoPostProduct = async (product) => {
   try {
-    const settings = await Settings.findOne();
+    const settings = await SiteSettings.getSingleton();
     const socialConfig = settings?.socialAutoPost || {};
 
     if (!socialConfig.enabled) {

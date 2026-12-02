@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
+const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/api\/?$/, '');
 
 export default function AdminInventoryPage() {
   const [products, setProducts] = useState([]);
@@ -252,7 +252,7 @@ export default function AdminInventoryPage() {
             <option value="all">All Stock Levels</option>
             <option value="out">Out of Stock</option>
             <option value="low">Low Stock (≤10)</option>
-            <option value="high">High Stock (>100)</option>
+            <option value="high">High Stock (&gt;100)</option>
           </select>
           <select
             value={categoryFilter}
@@ -379,7 +379,7 @@ export default function AdminInventoryPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-2">
                           <a
-                            href={`${UPLOAD_URL}/api/products/${product._id}/barcode`}
+                            href={api.getBarcodeUrl(product._id)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-2 text-neutral-400 hover:text-blue-400 hover:bg-neutral-800 rounded-lg transition-colors"

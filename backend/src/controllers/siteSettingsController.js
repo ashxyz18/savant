@@ -35,7 +35,6 @@ export const updateSettings = async (req, res) => {
         Object.keys(req.body[field]).forEach((key) => {
           settings[field][key] = req.body[field][key];
         });
-        settings.markModified(field);
       }
     });
 
