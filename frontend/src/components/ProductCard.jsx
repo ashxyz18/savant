@@ -237,25 +237,6 @@ const ProductCard = ({ product, onQuickView }) => {
             <ArrowRight className="hidden sm:block w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-200" />
           </button>
         </div>
-
-        {product.stock !== undefined && product.stock <= 10 && (
-          <div className="mt-2 sm:mt-3 flex items-center justify-between">
-            <span className="text-[10px] text-neutral-500 flex items-center gap-1">
-              <span className={`inline-block w-1.5 h-1.5 rounded-full ${
-                product.stock <= 5 ? 'bg-red-500 animate-pulse' : 'bg-amber-500'
-              }`} />
-              {product.stock <= 5 ? `Only ${product.stock} left` : `${product.stock} in stock`}
-            </span>
-            <div className="w-16 bg-neutral-100 rounded-full h-1 overflow-hidden">
-              <div
-                className={`h-1 rounded-full transition-all duration-1000 ${
-                  product.stock <= 5 ? 'bg-red-500' : 'bg-amber-500'
-                }`}
-                style={{ width: `${Math.min(100, (product.stock / 20) * 100)}%` }}
-              />
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

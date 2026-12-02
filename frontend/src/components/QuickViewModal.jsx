@@ -258,9 +258,6 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                   <>
                     <Check className="w-4 h-4 text-green-600" />
                     <span className="text-sm text-green-600 font-medium">In Stock</span>
-                    {product.stock <= 5 && (
-                      <span className="text-xs text-amber-600 font-medium">(Only {product.stock} left!)</span>
-                    )}
                   </>
                 ) : (
                   <span className="text-sm text-red-500 font-medium">Out of Stock</span>

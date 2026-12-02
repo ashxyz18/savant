@@ -388,11 +388,6 @@ function ProductDetailPage() {
                   <>
                     <Check size={16} className="text-emerald-600 font-bold" />
                     <span className="text-sm text-emerald-700 font-semibold">In Stock & Ready to Ship</span>
-                    {product.stock <= 5 && (
-                      <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-bold">
-                        Only {product.stock} left!
-                      </span>
-                    )}
                   </>
                 ) : (
                   <span className="text-sm text-red-500 font-bold">Currently Out of Stock</span>
