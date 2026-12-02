@@ -245,12 +245,8 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
             {products.map((product, index) => (
               <div
                 key={product._id}
-                className="transition-all duration-500"
-                style={{
-                  transitionDelay: isVisible ? `${index * 80}ms` : '0ms',
-                  opacity: isVisible ? 1 : 0,
-                  transform: isVisible ? 'translateY(0)' : 'translateY(20px)',
-                }}
+                className={`transition-all duration-500 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}
+                style={{ transitionDelay: isVisible ? `${index * 80}ms` : '0ms' }}
               >
                 <ProductCard product={product} onQuickView={onQuickView} />
               </div>

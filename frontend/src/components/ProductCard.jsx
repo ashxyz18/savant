@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Heart, ShoppingCart, Eye, Check, ArrowRight } from 'lucide-react';
@@ -10,7 +10,7 @@ import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
 import toast from 'react-hot-toast';
 
-const ProductCard = ({ product, onQuickView }) => {
+const ProductCard = React.memo(({ product, onQuickView }) => {
   const router = useRouter();
   const { addItem, items } = useCart();
   const [isWishlisted, setIsWishlisted] = useState(false);
@@ -18,66 +18,75 @@ const ProductCard = ({ product, onQuickView }) => {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
 
-  const isInCart = items.some((item) => item.product._id === product._id);
+  const isInCart = useMemo(() => items.some((item) => item.product._id === product._id), [items, product._id]);
 
-  const handleWishlist = (e) => {
+  const badge = useMemo(() => {
+    const getBadgeConfig = (category) => {
+      switch (category) {
+        case 'men':
+          return { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', label: 'MEN' };
+        case 'women':
+          return { bg: 'bg-pink-50', text: 'text-pink-700', border: 'border-pink-200', label: 'WOMEN' };
+        case 'dresses':
+          return { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', label: 'DRESSES' };
+        case 'fragrances':
+          return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', label: 'FRAGRANCES' };
+        case 'backpacks':
+          return { bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200', label: 'BACKPACKS' };
+        case 'new':
+          return { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', label: 'NEW' };
+        case 'popular':
+          return { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', label: 'POPULAR' };
+        case 'sale':
+          return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', label: 'SALE' };
+        case 'featured':
+          return { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', label: 'FEATURED' };
+        default:
+          return { bg: 'bg-neutral-50', text: 'text-neutral-700', border: 'border-neutral-200', label: category?.toUpperCase() || 'PRODUCT' };
+      }
+    };
+    return getBadgeConfig(product.category);
+  }, [product.category]);
+
+  const discount = useMemo(() => product.originalPrice
+    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
+    : product.discount || 0, [product.originalPrice, product.price, product.discount]);
+
+  const hasSecondImage = useMemo(() => product.images && product.images.length > 1, [product.images]);
+
+  const primaryImageUrl = useMemo(() => getImageUrl(product.images?.[0]), [product.images]);
+  const secondaryImageUrl = useMemo(() => getImageUrl(product.images?.[1]), [product.images]);
+
+  const handleWishlist = useCallback((e) => {
     e.stopPropagation();
     setIsWishlisted(!isWishlisted);
     if (!isWishlisted) {
       toast.success('Added to wishlist');
     }
-  };
+  }, [isWishlisted]);
 
-  const handleAddToCart = (e) => {
+  const handleAddToCart = useCallback((e) => {
     e.stopPropagation();
     addItem(product, 1);
     setAddedToCart(true);
     toast.success(`${product.name} added to cart`);
     setTimeout(() => setAddedToCart(false), 1500);
-  };
+  }, [addItem, product]);
 
-  const handleBuyNow = (e) => {
+  const handleBuyNow = useCallback((e) => {
     e.stopPropagation();
     addItem(product, 1);
     router.push('/cart');
-  };
+  }, [addItem, product, router]);
 
-  const handleCardClick = () => {
+  const handleCardClick = useCallback(() => {
     router.push(productUrl(product._id));
-  };
+  }, [router, product._id]);
 
-  const getBadgeConfig = (category) => {
-    switch (category) {
-      case 'men':
-        return { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', label: 'MEN' };
-      case 'women':
-        return { bg: 'bg-pink-50', text: 'text-pink-700', border: 'border-pink-200', label: 'WOMEN' };
-      case 'dresses':
-        return { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', label: 'DRESSES' };
-      case 'fragrances':
-        return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', label: 'FRAGRANCES' };
-      case 'backpacks':
-        return { bg: 'bg-teal-50', text: 'text-teal-700', border: 'border-teal-200', label: 'BACKPACKS' };
-      case 'new':
-        return { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', label: 'NEW' };
-      case 'popular':
-        return { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', label: 'POPULAR' };
-      case 'sale':
-        return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', label: 'SALE' };
-      case 'featured':
-        return { bg: 'bg-purple-50', text: 'text-purple-700', border: 'border-purple-200', label: 'FEATURED' };
-      default:
-        return { bg: 'bg-neutral-50', text: 'text-neutral-700', border: 'border-neutral-200', label: category?.toUpperCase() || 'PRODUCT' };
-    }
-  };
-
-  const badge = getBadgeConfig(product.category);
-
-  const discount = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : product.discount || 0;
-
-  const hasSecondImage = product.images && product.images.length > 1;
+  const handleQuickView = useCallback((e) => {
+    e.stopPropagation();
+    onQuickView?.(product._id);
+  }, [onQuickView, product._id]);
 
   return (
     <div
@@ -87,29 +96,29 @@ const ProductCard = ({ product, onQuickView }) => {
       onClick={handleCardClick}
     >
       <div className="relative aspect-square bg-neutral-50 overflow-hidden">
-        {product.images && product.images.length > 0 ? (
-          <>
-            <Image
-              src={getImageUrl(product.images[0])}
-              alt={product.name}
-              fill
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-              className={`object-cover transform transition-all duration-700 ${
-                isHovered && hasSecondImage ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
-              }`}
-              onLoad={() => setImageLoaded(true)}
-            />
-            {hasSecondImage && (
+{product.images && product.images.length > 0 ? (
+            <>
               <Image
-                src={getImageUrl(product.images[1])}
-                alt={`${product.name} - alternate view`}
+                src={primaryImageUrl}
+                alt={product.name}
                 fill
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                className={`absolute inset-0 object-cover transform transition-all duration-700 ${
-                  isHovered ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
+                className={`object-cover transform transition-all duration-700 ${
+                  isHovered && hasSecondImage ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
                 }`}
+                onLoad={() => setImageLoaded(true)}
               />
-            )}
+              {hasSecondImage && (
+                <Image
+                  src={secondaryImageUrl}
+                  alt={`${product.name} - alternate view`}
+                  fill
+                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                  className={`absolute inset-0 object-cover transform transition-all duration-700 ${
+                    isHovered ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
+                  }`}
+                />
+              )}
             {!imageLoaded && (
               <div className="absolute inset-0 shimmer" />
             )}
