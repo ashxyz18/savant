@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import {
   LayoutDashboard,
   Package,
+  Package2,
   ShoppingCart,
   Tags,
   Image,
@@ -27,6 +28,7 @@ import toast, { Toaster } from 'react-hot-toast';
 const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, href: '/admin' },
   { label: 'Products', icon: Package, href: '/admin/products' },
+  { label: 'Inventory', icon: Package2, href: '/admin/inventory' },
   { label: 'Orders', icon: ShoppingCart, href: '/admin/orders' },
   { label: 'Categories', icon: Tags, href: '/admin/categories' },
   { label: 'Brands', icon: Award, href: '/admin/brands' },
