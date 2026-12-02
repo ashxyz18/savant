@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
+import { printBarcodeLabel } from '../../../lib/barcode';
 import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -328,35 +329,9 @@ export default function AdminProductsPage() {
   };
 
   const handlePrintBarcode = (product) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
+    if (!printBarcodeLabel(product)) {
       toast.error('Allow pop-ups to print a barcode label');
-      return;
     }
-
-    const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (char) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
-    }[char]));
-    const name = escapeHtml(product.name);
-    const sku = escapeHtml(product.sku || product._id);
-    const barcodeUrl = api.getBarcodeUrl(product._id);
-
-    printWindow.document.write(`<!doctype html>
-      <html><head><title>Barcode — ${sku}</title>
-      <style>
-        @page { margin: 8mm; }
-        * { box-sizing: border-box; }
-        body { margin: 0; font-family: Arial, sans-serif; color: #111; }
-        .label { width: 76mm; text-align: center; }
-        .name { font-size: 13px; font-weight: 700; margin-bottom: 5px; }
-        img { display: block; width: 100%; height: auto; }
-        .sku { font-family: monospace; font-size: 11px; margin-top: 3px; }
-      </style></head><body><main class="label">
-        <div class="name">${name}</div>
-        <img src="${barcodeUrl}" alt="Barcode for ${sku}" />
-        <div class="sku">${sku}</div>
-      </main><script>window.onload = () => window.print();<\/script></body></html>`);
-    printWindow.document.close();
   };
 
   const getCategoryBadge = (cat) => {

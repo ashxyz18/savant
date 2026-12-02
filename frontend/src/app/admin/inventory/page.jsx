@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
+import { printBarcodeLabel } from '../../../lib/barcode';
 import { 
   Search, Filter, ChevronLeft, ChevronRight, 
   AlertTriangle, TrendingUp, TrendingDown, 
@@ -378,18 +379,19 @@ export default function AdminInventoryPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-end gap-2">
-                          <a
-                            href={api.getBarcodeUrl(product._id)}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!printBarcodeLabel(product)) toast.error('Allow pop-ups to print a barcode label');
+                            }}
                             className="p-2 text-neutral-400 hover:text-blue-400 hover:bg-neutral-800 rounded-lg transition-colors"
-                            title="Print Barcode"
+                            title="Print barcode label"
                           >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v12M4 4h12M4 4l4 4" />
                               <rect x="8" y="8" width="12" height="12" stroke="currentColor" strokeWidth={2} />
                             </svg>
-                          </a>
+                          </button>
                           <button
                             onClick={() => window.location.href = `/admin/products?edit=${product._id}`}
                             className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
