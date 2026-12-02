@@ -27,7 +27,7 @@ export default function AdminInventoryPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
-  const CATEGORIES = ['men', 'women', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
+  const CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
 
   useEffect(() => {
     loadInventory();
@@ -89,6 +89,7 @@ export default function AdminInventoryPage() {
     const styles = {
       men: 'bg-indigo-500/20 text-indigo-400',
       women: 'bg-pink-500/20 text-pink-400',
+      dresses: 'bg-rose-500/20 text-rose-400',
       fragrances: 'bg-amber-500/20 text-amber-400',
       backpacks: 'bg-teal-500/20 text-teal-400',
       new: 'bg-green-500/20 text-green-400',

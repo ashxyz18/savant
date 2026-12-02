@@ -130,6 +130,7 @@ const Footer = () => {
                 { label: 'Backpacks', query: 'category=backpacks' },
                 { label: "Men's Collection", query: 'category=men' },
                 { label: "Women's Collection", query: 'category=women' },
+                { label: 'Dresses', query: 'category=dresses' },
                 { label: 'Fragrances', query: 'category=fragrances' },
                 { label: 'New Arrivals', query: 'filter=new' },
                 { label: 'Sale Archive', query: 'filter=sale' },

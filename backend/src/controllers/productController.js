@@ -103,6 +103,7 @@ export const generateSKU = async (category = 'GEN') => {
   const prefix = {
     men: 'MN',
     women: 'WM',
+    dresses: 'DR',
     fragrances: 'FR',
     backpacks: 'BP',
     new: 'NW',

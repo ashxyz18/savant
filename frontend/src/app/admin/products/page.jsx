@@ -6,11 +6,13 @@ import { printBarcodeLabel } from '../../../lib/barcode';
 import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer } from 'lucide-react';
 import toast from 'react-hot-toast';
 
-const CATEGORIES = ['men', 'women', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
+const CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
+const DRESS_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
 
 const SUBCATEGORIES = {
   men: ['Wallets', 'Belts', 'Bags', 'Accessories'],
   women: ['Handbags', 'Clutches', 'Wallets', 'Accessories'],
+  dresses: ['Casual', 'Party', 'Maxi', 'Kurti', 'Abaya'],
   fragrances: ["Men's", "Women's", 'Unisex'],
   backpacks: ['Laptop', 'Travel', 'Casual'],
 };
@@ -156,6 +158,16 @@ export default function AdminProductsPage() {
       setImageFiles(prev => prev.filter((_, i) => i !== fileIndex));
     }
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const toggleDressSize = (size) => {
+    setForm((current) => {
+      const selected = current.sizes.split(',').map((item) => item.trim()).filter(Boolean);
+      const next = selected.includes(size)
+        ? selected.filter((item) => item !== size)
+        : [...selected, size];
+      return { ...current, sizes: next.join(', ') };
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -338,6 +350,7 @@ export default function AdminProductsPage() {
     const styles = {
       men: 'bg-indigo-500/20 text-indigo-400',
       women: 'bg-pink-500/20 text-pink-400',
+      dresses: 'bg-rose-500/20 text-rose-400',
       fragrances: 'bg-amber-500/20 text-amber-400',
       backpacks: 'bg-teal-500/20 text-teal-400',
       new: 'bg-green-500/20 text-green-400',
@@ -741,6 +754,26 @@ export default function AdminProductsPage() {
                       className="w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                     />
                     <p className="text-xs text-neutral-500 mt-1">For belts: 32&quot;, 34&quot;, 36&quot; · For bags: S, M, L</p>
+                    {form.category === 'dresses' && (
+                      <div className="mt-3">
+                        <p className="text-xs font-medium text-neutral-300 mb-2">Dress sizes</p>
+                        <div className="flex flex-wrap gap-2">
+                          {DRESS_SIZES.map((size) => {
+                            const selected = form.sizes.split(',').map((item) => item.trim()).includes(size);
+                            return (
+                              <button
+                                key={size}
+                                type="button"
+                                onClick={() => toggleDressSize(size)}
+                                className={`min-w-10 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${selected ? 'border-primary-500 bg-primary-500 text-white' : 'border-neutral-700 bg-neutral-800 text-neutral-300 hover:border-neutral-500'}`}
+                              >
+                                {size}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Dimensions */}

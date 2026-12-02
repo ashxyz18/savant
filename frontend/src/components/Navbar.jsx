@@ -28,6 +28,17 @@ const navCategories = [
     ],
   },
   {
+    label: 'Dresses',
+    slug: 'dresses',
+    subsections: [
+      { label: 'Casual', slug: 'casual' },
+      { label: 'Party', slug: 'party' },
+      { label: 'Maxi', slug: 'maxi' },
+      { label: 'Kurti', slug: 'kurti' },
+      { label: 'Abaya', slug: 'abaya' },
+    ],
+  },
+  {
     label: 'Fragrances',
     slug: 'fragrances',
     subsections: [

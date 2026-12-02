@@ -52,6 +52,8 @@ const ProductCard = ({ product, onQuickView }) => {
         return { bg: 'bg-indigo-50', text: 'text-indigo-700', border: 'border-indigo-200', label: 'MEN' };
       case 'women':
         return { bg: 'bg-pink-50', text: 'text-pink-700', border: 'border-pink-200', label: 'WOMEN' };
+      case 'dresses':
+        return { bg: 'bg-rose-50', text: 'text-rose-700', border: 'border-rose-200', label: 'DRESSES' };
       case 'fragrances':
         return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', label: 'FRAGRANCES' };
       case 'backpacks':

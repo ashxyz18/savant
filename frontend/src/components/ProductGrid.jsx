@@ -83,6 +83,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
       case 'all': return 'All Products';
       case 'men': return `Men's Collection${subcategoryLabel}`;
       case 'women': return `Women's Collection${subcategoryLabel}`;
+      case 'dresses': return `Dresses${subcategoryLabel}`;
       case 'fragrances': return `Fragrances${subcategoryLabel}`;
       case 'backpacks': return `Backpacks${subcategoryLabel}`;
       case 'new': return 'New Arrivals';

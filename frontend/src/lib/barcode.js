@@ -19,7 +19,9 @@ export const printBarcodeLabel = (product) => {
   const name = escapeHtml(product.name || 'Product');
   const sku = escapeHtml(product.sku || product._id);
   const price = escapeHtml(formatPrice(product.price));
-  const barcodeUrl = api.getBarcodeUrl(product._id);
+  // A short barcode image with a higher scale fills the label horizontally
+  // and gives the bars enough thickness for reliable shop-counter scanning.
+  const barcodeUrl = `${api.getBarcodeUrl(product._id)}?width=4&height=20&displayValue=false`;
 
   printWindow.document.write(`<!doctype html>
     <html><head><title>Label — ${sku}</title>
@@ -36,7 +38,7 @@ export const printBarcodeLabel = (product) => {
       .brand { font-size: 10px; font-weight: 800; letter-spacing: 1px; }
       .price { font-size: 18px; font-weight: 800; line-height: 1; text-align: right; }
       .name { grid-column: 1 / -1; margin-top: 1.5mm; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-      .barcode { grid-column: 1 / -1; display: block; width: 100%; height: 23mm; object-fit: contain; align-self: center; }
+      .barcode { grid-column: 1 / -1; display: block; width: 100%; height: 23mm; object-fit: contain; align-self: center; image-rendering: crisp-edges; }
       .sku { grid-column: 1 / -1; font-family: "Courier New", monospace; font-size: 9px; font-weight: 700; text-align: center; letter-spacing: .4px; }
     </style></head><body><main class="label">
       <div class="brand">SAVANT</div>

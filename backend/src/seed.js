@@ -14,7 +14,7 @@ dotenv.config();
 
 const generateSKU = (category, count) => {
   const prefixMap = {
-    men: 'MN', women: 'WM', fragrances: 'FR', backpacks: 'BP',
+    men: 'MN', women: 'WM', dresses: 'DR', fragrances: 'FR', backpacks: 'BP',
     new: 'NW', popular: 'PP', sale: 'SL', featured: 'FT'
   };
   const prefix = prefixMap[category] || 'GN';
@@ -59,12 +59,13 @@ const seedDatabase = async () => {
     const categories = await Category.create([
       { name: "Men's Collection", slug: 'men', description: 'Premium leather goods for men', icon: 'briefcase', sortOrder: 1 },
       { name: "Women's Collection", slug: 'women', description: 'Elegant leather goods for women', icon: 'shopping-bag', sortOrder: 2 },
-      { name: 'Fragrances', slug: 'fragrances', description: 'Luxury fragrances for every occasion', icon: 'droplets', sortOrder: 3 },
-      { name: 'Backpacks', slug: 'backpacks', description: 'Functional and stylish backpacks', icon: 'backpack', sortOrder: 4 },
-      { name: 'New Arrivals', slug: 'new', description: 'Latest additions to our collection', icon: 'sparkles', sortOrder: 5 },
-      { name: 'Popular', slug: 'popular', description: 'Customer favorites and bestsellers', icon: 'flame', sortOrder: 6 },
-      { name: 'On Sale', slug: 'sale', description: 'Special offers and discounted items', icon: 'percent', sortOrder: 7 },
-      { name: 'Featured', slug: 'featured', description: 'Handpicked premium selections', icon: 'star', sortOrder: 8 },
+      { name: 'Dresses', slug: 'dresses', description: 'Dresses for every occasion', icon: 'shirt', sortOrder: 3 },
+      { name: 'Fragrances', slug: 'fragrances', description: 'Luxury fragrances for every occasion', icon: 'droplets', sortOrder: 4 },
+      { name: 'Backpacks', slug: 'backpacks', description: 'Functional and stylish backpacks', icon: 'backpack', sortOrder: 5 },
+      { name: 'New Arrivals', slug: 'new', description: 'Latest additions to our collection', icon: 'sparkles', sortOrder: 6 },
+      { name: 'Popular', slug: 'popular', description: 'Customer favorites and bestsellers', icon: 'flame', sortOrder: 7 },
+      { name: 'On Sale', slug: 'sale', description: 'Special offers and discounted items', icon: 'percent', sortOrder: 8 },
+      { name: 'Featured', slug: 'featured', description: 'Handpicked premium selections', icon: 'star', sortOrder: 9 },
     ]);
     console.log(`${categories.length} categories created`);
 

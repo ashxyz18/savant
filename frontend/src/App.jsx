@@ -33,7 +33,7 @@ function App() {
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const scrolled = useScrollPosition(400);
 
-  const VALID_CATEGORIES = ['men', 'women', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
+  const VALID_CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
 
   useEffect(() => {
     const category = searchParams.get('category');

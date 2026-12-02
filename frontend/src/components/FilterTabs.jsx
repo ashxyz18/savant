@@ -10,6 +10,7 @@ const FilterTabs = ({ activeFilter, setActiveFilter }) => {
     { id: 'all', label: 'All Products' },
     { id: 'men', label: 'Men' },
     { id: 'women', label: 'Women' },
+    { id: 'dresses', label: 'Dresses' },
     { id: 'fragrances', label: 'Fragrances' },
     { id: 'backpacks', label: 'Backpacks' },
     { id: 'new', label: 'New Arrivals' },
