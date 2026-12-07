@@ -3,14 +3,20 @@ const nextConfig = {
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'res.cloudinary.com', pathname: '/**' },
+      { protocol: 'https', hostname: '*.cloudinary.com', pathname: '/**' },
       {
         protocol: 'https',
         hostname: 'savant-backend-kgxl.onrender.com',
         pathname: '/uploads/**',
       },
       {
-        protocol: process.env.BACKEND_PROTOCOL || 'https',
-        hostname: process.env.BACKEND_HOSTNAME || 'localhost',
+        protocol: 'http',
+        hostname: 'localhost',
+        pathname: '/uploads/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'localhost',
         pathname: '/uploads/**',
       },
     ],
