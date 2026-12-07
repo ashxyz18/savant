@@ -90,6 +90,40 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
     onQuickView?.(product._id);
   }, [onQuickView, product._id]);
 
+  // Fallback image component that tries Next.js Image first, falls back to regular img
+  const ProductImage = ({ src, alt, width, height, className, loading, isHovered, hasSecondImage }) => {
+    const [useFallback, setUseFallback] = useState(false);
+    const [imageError, setImageError] = useState(false);
+
+    if (useFallback || imageError) {
+      return (
+        <img
+          src={src}
+          alt={alt}
+          width={width}
+          height={height}
+          className={`${className} ${imageError ? 'opacity-50' : ''}`}
+          loading={loading}
+          onError={() => setImageError(true)}
+          style={{ objectFit: 'cover' }}
+        />
+      );
+    }
+
+    return (
+      <Image
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        className={className}
+        loading={loading}
+        onError={() => setUseFallback(true)}
+        unoptimized={useFallback}
+      />
+    );
+  };
+
   return (
     <div
       className="group bg-white rounded-xl border border-neutral-200 overflow-hidden cursor-pointer transition-shadow duration-300 hover:shadow-lg hover:border-neutral-300"
@@ -100,22 +134,20 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
       <div className="relative aspect-square bg-neutral-50 overflow-hidden">
         {product.images && product.images.length > 0 ? (
           <>
-            <Image
+            <ProductImage
               src={primaryImageUrl}
               alt={product.name}
               width={CARD_IMAGE_WIDTH}
               height={CARD_IMAGE_HEIGHT}
-              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
               className="object-cover transition-transform duration-300 hover:scale-105"
               loading="lazy"
             />
             {hasSecondImage && isHovered && (
-              <Image
+              <ProductImage
                 src={secondaryImageUrl}
                 alt={`${product.name} - alternate view`}
                 width={CARD_IMAGE_WIDTH}
                 height={CARD_IMAGE_HEIGHT}
-                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                 className="absolute inset-0 object-cover transition-opacity duration-300"
                 loading="lazy"
               />
