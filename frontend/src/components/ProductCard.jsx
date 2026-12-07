@@ -10,12 +10,14 @@ import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
 import toast from 'react-hot-toast';
 
+const CARD_IMAGE_WIDTH = 384;
+const CARD_IMAGE_HEIGHT = 384;
+
 const ProductCard = React.memo(({ product, onQuickView }) => {
   const router = useRouter();
   const { addItem, items } = useCart();
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
 
   const isInCart = useMemo(() => items.some((item) => item.product._id === product._id), [items, product._id]);
@@ -90,37 +92,37 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
   return (
     <div
-      className="group bg-white rounded-xl border border-neutral-200 overflow-hidden cursor-pointer transition-all duration-500 hover:shadow-xl hover:-translate-y-1 hover:border-neutral-300"
+      className="group bg-white rounded-xl border border-neutral-200 overflow-hidden cursor-pointer transition-shadow duration-300 hover:shadow-lg hover:border-neutral-300"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleCardClick}
     >
       <div className="relative aspect-square bg-neutral-50 overflow-hidden">
-{product.images && product.images.length > 0 ? (
-            <>
+        {product.images && product.images.length > 0 ? (
+          <>
+            <Image
+              src={primaryImageUrl}
+              alt={product.name}
+              width={CARD_IMAGE_WIDTH}
+              height={CARD_IMAGE_HEIGHT}
+              sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+              className="object-cover transition-transform duration-300 hover:scale-105"
+              loading="lazy"
+              placeholder="blur"
+              blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+            />
+            {hasSecondImage && isHovered && (
               <Image
-                src={primaryImageUrl}
-                alt={product.name}
-                fill
+                src={secondaryImageUrl}
+                alt={`${product.name} - alternate view`}
+                width={CARD_IMAGE_WIDTH}
+                height={CARD_IMAGE_HEIGHT}
                 sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                className={`object-cover transform transition-all duration-700 ${
-                  isHovered && hasSecondImage ? 'opacity-0 scale-105' : 'opacity-100 scale-100'
-                }`}
-                onLoad={() => setImageLoaded(true)}
+                className="absolute inset-0 object-cover transition-opacity duration-300"
+                loading="lazy"
+                placeholder="blur"
+                blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
               />
-              {hasSecondImage && (
-                <Image
-                  src={secondaryImageUrl}
-                  alt={`${product.name} - alternate view`}
-                  fill
-                  sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-                  className={`absolute inset-0 object-cover transform transition-all duration-700 ${
-                    isHovered ? 'opacity-100 scale-100' : 'opacity-0 scale-105'
-                  }`}
-                />
-              )}
-            {!imageLoaded && (
-              <div className="absolute inset-0 shimmer" />
             )}
           </>
         ) : (
@@ -131,24 +133,20 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
           </div>
         )}
 
-        <div className={`absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent hidden sm:flex items-end justify-center pb-6 transition-all duration-500 ${
-          isHovered ? 'opacity-100' : 'opacity-0'
-        }`}>
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent hidden sm:flex items-end justify-center pb-4 transition-opacity duration-300">
           <button
             onClick={(e) => {
               e.stopPropagation();
               onQuickView?.(product._id);
             }}
-            className="bg-white text-neutral-900 px-5 py-2.5 rounded-lg font-medium text-sm flex items-center gap-2 hover:bg-primary-900 hover:text-white transition-all duration-300 transform translate-y-4 group-hover:translate-y-0 shadow-lg"
+            className="bg-white text-neutral-900 px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 hover:bg-primary-900 hover:text-white transition-all duration-200 shadow-lg"
           >
             <Eye className="w-4 h-4" />
             Quick View
           </button>
         </div>
 
-        <div className={`absolute top-2 left-2 sm:top-3 sm:left-3 transition-all duration-300 ${
-          isHovered ? 'translate-y-0 opacity-100' : 'translate-y-0 opacity-100'
-        }`}>
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3">
           <span className={`${badge.bg} ${badge.text} ${badge.border} border px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[8px] sm:text-[10px] font-semibold uppercase tracking-wider backdrop-blur-sm`}>
             {badge.label}
           </span>
@@ -156,19 +154,19 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
         <button
           onClick={handleWishlist}
-          className={`absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 sm:p-2 rounded-lg transition-all duration-300 transform ${
+          className={`absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 sm:p-2 rounded-lg transition-all duration-200 transform ${
             isWishlisted
               ? 'bg-white text-red-500 shadow-md scale-100'
               : isHovered
-                ? 'bg-white/90 text-neutral-500 hover:text-red-500 shadow-sm scale-100 translate-y-0'
-                : 'bg-white/70 text-neutral-400 scale-90 -translate-y-1'
+                ? 'bg-white/90 text-neutral-500 hover:text-red-500 shadow-sm scale-100'
+                : 'bg-white/70 text-neutral-400 scale-90'
           }`}
         >
-          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-300 ${isWishlisted ? 'fill-red-500 scale-110' : ''}`} />
+          <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 ${isWishlisted ? 'fill-red-500 scale-110' : ''}`} />
         </button>
 
         {discount > 0 && (
-          <div className={`absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-red-500 text-white px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[10px] sm:text-xs font-bold shadow-sm`}>
+          <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-red-500 text-white px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[10px] sm:text-xs font-bold shadow-sm">
             -{discount}%
           </div>
         )}
@@ -176,7 +174,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
       <div className="p-2.5 sm:p-4">
         <div className="flex items-start justify-between gap-2 mb-1 sm:mb-2">
-          <h3 className="text-xs sm:text-sm font-semibold text-neutral-900 group-hover:text-primary-900 transition-colors duration-300 line-clamp-1">
+          <h3 className="text-xs sm:text-sm font-semibold text-neutral-900 group-hover:text-primary-900 transition-colors duration-200 line-clamp-1">
             {product.name}
           </h3>
         </div>
@@ -206,13 +204,11 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
           )}
         </div>
 
-        <div className={`flex gap-1.5 sm:gap-2 transition-all duration-300 ${
-          isHovered ? 'opacity-100 translate-y-0' : 'opacity-100 translate-y-0'
-        }`}>
+        <div className="flex gap-1.5 sm:gap-2">
           <button
             onClick={handleAddToCart}
             aria-label="Add to cart"
-            className={`flex-none sm:flex-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs font-medium transition-all duration-300 ${
+            className={`flex-none sm:flex-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs font-medium transition-all duration-200 ${
               addedToCart
                 ? 'bg-success-500 text-white scale-95'
                 : isInCart
@@ -240,7 +236,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
           <button
             onClick={handleBuyNow}
-            className="flex-1 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-[11px] sm:text-xs font-medium bg-primary-900 text-white hover:bg-primary-800 transition-all duration-300 active:scale-95 whitespace-nowrap"
+            className="flex-1 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-[11px] sm:text-xs font-medium bg-primary-900 text-white hover:bg-primary-800 transition-all duration-200 active:scale-95 whitespace-nowrap"
           >
             Buy Now
             <ArrowRight className="hidden sm:block w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-200" />
@@ -249,6 +245,6 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
       </div>
     </div>
   );
-};
+});
 
 export default ProductCard;

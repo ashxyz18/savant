@@ -93,11 +93,13 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
     }
   };
 
+  const gridColumns = viewMode === 'grid' ? 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-1';
+
   return (
     <section id="product-section" ref={gridRef} className="py-8 bg-white scroll-mt-20">
       <div className="container">
         {/* Grid Header */}
-        <div className={`mb-10 transition-all duration-700 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}>
+        <div className={`mb-10 transition-all duration-500 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
             <div>
               <h2 className="font-display text-2xl md:text-3xl font-bold text-neutral-900">
@@ -111,7 +113,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 px-4 py-2.5 border rounded-lg transition-all duration-300 text-sm ${
+                className={`flex items-center gap-2 px-4 py-2.5 border rounded-lg transition-all duration-200 text-sm ${
                   showFilters
                     ? 'border-primary-900 bg-primary-50 text-primary-900'
                     : 'border-neutral-200 hover:border-neutral-400'
@@ -119,19 +121,19 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
               >
                 <SlidersHorizontal className="w-4 h-4" />
                 Filters
-                <ChevronDown className={`w-3 h-3 transition-transform duration-300 ${showFilters ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${showFilters ? 'rotate-180' : ''}`} />
               </button>
 
               <div className="hidden sm:flex items-center border border-neutral-200 rounded-lg overflow-hidden">
                 <button
                   onClick={() => setViewMode('grid')}
-                  className={`p-2.5 transition-all duration-200 ${viewMode === 'grid' ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-50'}`}
+                  className={`p-2.5 transition-all duration-150 ${viewMode === 'grid' ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-50'}`}
                 >
                   <Grid className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setViewMode('list')}
-                  className={`p-2.5 transition-all duration-200 ${viewMode === 'list' ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-50'}`}
+                  className={`p-2.5 transition-all duration-150 ${viewMode === 'list' ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-50'}`}
                 >
                   <List className="w-4 h-4" />
                 </button>
@@ -140,7 +142,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="px-4 py-2.5 border border-neutral-200 rounded-lg focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 text-sm text-neutral-700 transition-all duration-200 cursor-pointer"
+                className="px-4 py-2.5 border border-neutral-200 rounded-lg focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 text-sm text-neutral-700 transition-all duration-150 cursor-pointer"
               >
                 <option value="featured">Featured</option>
                 <option value="newest">Newest</option>
@@ -151,7 +153,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
           </div>
 
           {/* Filter Panel */}
-          <div className={`overflow-hidden transition-all duration-500 ${
+          <div className={`overflow-hidden transition-all duration-300 ${
             showFilters ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
           }`}>
             <div className="bg-neutral-50 rounded-xl border border-neutral-200 p-6 mb-8">
@@ -191,7 +193,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
                     ].map((color) => (
                       <button
                         key={color.hex}
-                        className="w-8 h-8 rounded-full border-2 border-white shadow-sm hover:scale-125 hover:shadow-md transition-all duration-200 ring-1 ring-neutral-200"
+                        className="w-8 h-8 rounded-full border-2 border-white shadow-sm hover:scale-110 hover:shadow-md transition-all duration-150 ring-1 ring-neutral-200"
                         style={{ backgroundColor: color.hex }}
                         title={color.name}
                       />
@@ -214,7 +216,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
                 <button className="px-4 py-2 text-sm text-neutral-500 hover:text-neutral-900 font-medium transition-colors">
                   Clear All
                 </button>
-                <button className="px-5 py-2 bg-primary-900 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-all duration-200 active:scale-95">
+                <button className="px-5 py-2 bg-primary-900 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-all duration-150 active:scale-95">
                   Apply Filters
                 </button>
               </div>
@@ -241,12 +243,12 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
             ))}
           </div>
         ) : products.length > 0 ? (
-          <div className={`grid gap-3 sm:gap-6 ${viewMode === 'grid' ? 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-1'}`}>
+          <div className={`grid gap-3 sm:gap-6 ${gridColumns}`}>
             {products.map((product, index) => (
               <div
                 key={product._id}
-                className={`transition-all duration-500 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'}`}
-                style={{ transitionDelay: isVisible ? `${index * 80}ms` : '0ms' }}
+                className={`transition-opacity duration-300 ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+                style={{ transitionDelay: isVisible ? `${Math.min(index, 12) * 50}ms` : '0ms' }}
               >
                 <ProductCard product={product} onQuickView={onQuickView} />
               </div>
@@ -261,7 +263,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-2.5 bg-primary-900 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-all duration-200 active:scale-95"
+              className="px-6 py-2.5 bg-primary-900 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-all duration-150 active:scale-95"
             >
               Browse All Products
             </button>
@@ -274,7 +276,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
             <button
               onClick={() => setPagination((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }))}
               disabled={pagination.page === 1}
-              className="px-4 py-2 border border-neutral-200 rounded-lg hover:border-primary-300 hover:text-primary-900 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium transition-all duration-200"
+              className="px-4 py-2 border border-neutral-200 rounded-lg hover:border-primary-300 hover:text-primary-900 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium transition-all duration-150"
             >
               Previous
             </button>
@@ -282,7 +284,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
               <button
                 key={num}
                 onClick={() => setPagination((prev) => ({ ...prev, page: num }))}
-                className={`w-10 h-10 rounded-lg text-sm font-medium transition-all duration-200 ${
+                className={`w-10 h-10 rounded-lg text-sm font-medium transition-all duration-150 ${
                   num === pagination.page
                     ? 'bg-primary-900 text-white shadow-sm'
                     : 'border border-neutral-200 text-neutral-600 hover:border-primary-300 hover:text-primary-900'
@@ -294,7 +296,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
             <button
               onClick={() => setPagination((prev) => ({ ...prev, page: Math.min(pagination.pages, prev.page + 1) }))}
               disabled={pagination.page === pagination.pages}
-              className="px-4 py-2 border border-neutral-200 rounded-lg hover:border-primary-300 hover:text-primary-900 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium transition-all duration-200"
+              className="px-4 py-2 border border-neutral-200 rounded-lg hover:border-primary-300 hover:text-primary-900 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-medium transition-all duration-150"
             >
               Next
             </button>
