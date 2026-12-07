@@ -267,7 +267,6 @@ function ProductDetailPage() {
                       sizes="80px"
                       className="object-cover"
                     />
-                    />
                   </button>
                 ))}
               </div>
