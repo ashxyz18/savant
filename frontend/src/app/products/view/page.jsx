@@ -80,7 +80,6 @@ function ProductDetailPage() {
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [activeTab, setActiveTab] = useState('description');
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [zoomStyle, setZoomStyle] = useState({});
 
   const imageRef = useRef(null);
 
@@ -146,23 +145,6 @@ function ProductDetailPage() {
     router.push('/cart');
   };
 
-  const handleMouseMove = (e) => {
-    if (!imageRef.current) return;
-
-    const { left, top, width, height } = imageRef.current.getBoundingClientRect();
-    const x = ((e.clientX - left) / width) * 100;
-    const y = ((e.clientY - top) / height) * 100;
-
-    setZoomStyle({
-      transformOrigin: `${x}% ${y}%`,
-      transform: 'scale(2)'
-    });
-  };
-
-  const handleMouseLeave = () => {
-    setZoomStyle({});
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -210,8 +192,6 @@ function ProductDetailPage() {
             <div
               className="relative aspect-square bg-neutral-50 rounded-2xl overflow-hidden border border-neutral-200/80 shadow-sm cursor-zoom-in group"
               onClick={() => setLightboxOpen(true)}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={handleMouseLeave}
               ref={imageRef}
             >
               {product.images && product.images.length > 0 ? (
@@ -220,8 +200,7 @@ function ProductDetailPage() {
                   alt={product.name}
                   fill
                   sizes="(max-width: 1024px) 100vw, 55vw"
-                  className="object-cover transition-transform duration-300"
-                  style={zoomStyle}
+                  className="object-cover"
                   priority
                 />
               ) : (

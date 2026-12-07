@@ -67,19 +67,8 @@ const Hero = () => {
 
   return (
     <section className="relative overflow-hidden bg-primary-950 min-h-[70vh] sm:min-h-[85vh] flex flex-col">
-      {/* Background video - optimized with preload=metadata */}
-      <div className="absolute inset-0 z-0 overflow-hidden">
-        <video
-          className="hero-video h-full w-full object-cover object-center"
-          src="/hero-video.mp4"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster="/hero-poster.jpg"
-        />
-      </div>
+      {/* Background - CSS gradient for performance */}
+      <div className="absolute inset-0 z-0 bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800" />
 
       {/* Cinematic overlays */}
       <div className="absolute inset-0 z-10 bg-gradient-to-r from-primary-950/90 via-primary-950/55 to-primary-950/10" />
