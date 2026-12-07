@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import api from '../lib/api';
-import Image from 'next/image';
 
 // Words that cycle (italic serif) under the main headline line
 const DEFAULT_WORDS = ['daily commute.', 'long weekend.', 'boardroom.', 'open road.'];
@@ -68,17 +67,17 @@ const Hero = () => {
 
   return (
     <section className="relative overflow-hidden bg-primary-950 min-h-[70vh] sm:min-h-[85vh] flex flex-col">
-      {/* Background image instead of video for performance */}
+      {/* Background video - optimized with preload=metadata */}
       <div className="absolute inset-0 z-0 overflow-hidden">
-        <Image
+        <video
+          className="hero-video h-full w-full object-cover object-center"
           src="/hero-video.mp4"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center"
-          placeholder="blur"
-          blurDataURL="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          poster="/hero-poster.jpg"
         />
       </div>
 
