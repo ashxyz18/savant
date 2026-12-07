@@ -10,6 +10,39 @@ import api from '../lib/api';
 import { formatBDT } from '../lib/format';
 import toast from 'react-hot-toast';
 
+// Fallback image component that tries Next.js Image first, falls back to regular img
+const ProductImage = ({ src, alt, fill, sizes, className, priority, unoptimized, style }) => {
+  const [useFallback, setUseFallback] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  if (useFallback || imageError) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        className={`${className || ''} ${imageError ? 'opacity-50' : ''}`}
+        style={{ objectFit: 'cover', ...style }}
+        loading={priority ? 'eager' : 'lazy'}
+        onError={() => setImageError(true)}
+      />
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill={fill}
+      sizes={sizes}
+      className={className}
+      priority={priority}
+      unoptimized={useFallback}
+      onError={() => setUseFallback(true)}
+      style={style}
+    />
+  );
+};
+
 const QuickViewModal = ({ productId, isOpen, onClose }) => {
   const { addItem } = useCart();
   const [product, setProduct] = useState(null);
@@ -107,7 +140,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
             <div className="bg-neutral-50 p-6">
               <div className="relative aspect-square rounded-xl overflow-hidden mb-4">
                 {product.images && product.images.length > 0 ? (
-                  <Image
+                  <ProductImage
                     src={getImageUrl(product.images[activeImage])}
                     alt={product.name}
                     fill
@@ -136,7 +169,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                         activeImage === idx ? 'border-primary-900' : 'border-neutral-200 hover:border-neutral-400'
                       }`}
                     >
-                      <Image
+                      <ProductImage
                         src={getImageUrl(img)}
                         alt=""
                         fill

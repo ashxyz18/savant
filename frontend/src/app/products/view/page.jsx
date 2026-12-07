@@ -31,6 +31,39 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+// Fallback image component that tries Next.js Image first, falls back to regular img
+const ProductImage = ({ src, alt, fill, sizes, className, priority, unoptimized, style }) => {
+  const [useFallback, setUseFallback] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  if (useFallback || imageError) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        className={`${className || ''} ${imageError ? 'opacity-50' : ''}`}
+        style={{ objectFit: 'cover', ...style }}
+        loading={priority ? 'eager' : 'lazy'}
+        onError={() => setImageError(true)}
+      />
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill={fill}
+      sizes={sizes}
+      className={className}
+      priority={priority}
+      unoptimized={useFallback}
+      onError={() => setUseFallback(true)}
+      style={style}
+    />
+  );
+};
+
 function ProductDetailPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -182,7 +215,7 @@ function ProductDetailPage() {
               ref={imageRef}
             >
               {product.images && product.images.length > 0 ? (
-                <Image
+                <ProductImage
                   src={getImageUrl(product.images[activeImage])}
                   alt={product.name}
                   fill
@@ -248,12 +281,13 @@ function ProductDetailPage() {
                         : 'border-neutral-200 hover:border-neutral-400 opacity-70 hover:opacity-100'
                     }`}
                   >
-                    <Image
+                    <ProductImage
                       src={getImageUrl(img)}
                       alt={`${product.name} ${idx + 1}`}
                       fill
                       sizes="80px"
                       className="object-cover"
+                    />
                     />
                   </button>
                 ))}
@@ -575,7 +609,7 @@ function ProductDetailPage() {
                 >
                   <div className="aspect-square bg-neutral-50 flex items-center justify-center relative overflow-hidden">
                     {p.images && p.images[0] ? (
-                      <Image
+                      <ProductImage
                         src={getImageUrl(p.images[0])}
                         alt={p.name}
                         fill
@@ -617,7 +651,7 @@ function ProductDetailPage() {
 
             {product.images && product.images[activeImage] && (
               <div className="relative w-full" style={{ height: '80vh' }}>
-                <Image
+                <ProductImage
                   src={getImageUrl(product.images[activeImage])}
                   alt={product.name}
                   fill
@@ -637,7 +671,7 @@ function ProductDetailPage() {
                     className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${activeImage === idx
                       ? 'border-white' : 'border-white/30 hover:border-white/60'}`}
                   >
-                    <Image
+                    <ProductImage
                       src={getImageUrl(img)}
                       alt=""
                       fill
