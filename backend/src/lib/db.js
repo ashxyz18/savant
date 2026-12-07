@@ -56,21 +56,12 @@ function buildSchema(name) {
   return schema;
 }
 
-// Translate the old fake-Mongo `$text` search into a regex `$or`, so search
-// keeps working without a text index and matches substrings like before.
+// Translate the old fake-Mongo `$text` search into native MongoDB $text
+// which uses the text index. The regex fallback is removed since we now
+// have a proper text index on name, description, and tags.
 function normalizeFilter(filter) {
   if (filter && typeof filter === 'object' && filter.$text) {
-    const raw = filter.$text;
-    const q = String(raw && raw.$search != null ? raw.$search : raw).toLowerCase();
-    const f = { ...filter };
-    delete f.$text;
-    f.$or = [
-      { name: { $regex: q, $options: 'i' } },
-      { title: { $regex: q, $options: 'i' } },
-      { description: { $regex: q, $options: 'i' } },
-      { tags: { $regex: q, $options: 'i' } },
-    ];
-    return f;
+    return filter; // Pass through $text directly to MongoDB
   }
   return filter;
 }

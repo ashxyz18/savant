@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import db from './lib/db.js';
 import User from './models/User.js';
+import Product from './models/Product.js';
 
 import authRoutes from './routes/authRoutes.js';
 import productRoutes from './routes/productRoutes.js';
@@ -87,6 +88,14 @@ const PORT = process.env.PORT || 5000;
 const start = async () => {
   try {
     await db.connect(process.env.MONGODB_URI);
+
+    // Ensure Product indexes are created (text index + compound indexes)
+    try {
+      await Product.model.syncIndexes();
+      console.log('[db] Product indexes synced');
+    } catch (e) {
+      console.warn('[db] Index sync:', e.message);
+    }
 
     // Auto-seed once: if there are no users yet, populate initial data so the
     // store works immediately after a fresh deploy (no manual `eb ssh` needed).
