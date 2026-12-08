@@ -7,6 +7,8 @@ const nextConfig = {
       { protocol: 'https', hostname: '*.cloudinary.com', pathname: '/**' },
       { protocol: 'https', hostname: 'images.ctfassets.net', pathname: '/**' },
       { protocol: 'https', hostname: '*.res.cloudinary.com', pathname: '/**' },
+      // R2 public bucket (product images live here)
+      { protocol: 'https', hostname: '*.r2.dev', pathname: '/**' },
       // Backend uploads
       {
         protocol: 'https',

@@ -13,6 +13,42 @@ import toast from 'react-hot-toast';
 const CARD_IMAGE_WIDTH = 384;
 const CARD_IMAGE_HEIGHT = 384;
 
+// Module-scope (stable identity): tries Next.js Image first, falls back to a
+// plain <img> if the source host is not in next.config remotePatterns.
+const ProductImage = React.memo(({ src, alt, width, height, className, loading }) => {
+  const [useFallback, setUseFallback] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  if (useFallback || imageError) {
+    return (
+      <img
+        src={src}
+        alt={alt}
+        width={width}
+        height={height}
+        className={`${className} ${imageError ? 'opacity-50' : ''}`}
+        loading={loading}
+        onError={() => setImageError(true)}
+        style={{ objectFit: 'cover' }}
+      />
+    );
+  }
+
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      width={width}
+      height={height}
+      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+      className={className}
+      loading={loading}
+      onError={() => setUseFallback(true)}
+    />
+  );
+});
+ProductImage.displayName = 'ProductImage';
+
 const ProductCard = React.memo(({ product, onQuickView }) => {
   const router = useRouter();
   const { addItem, items } = useCart();
@@ -89,40 +125,6 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
     e.stopPropagation();
     onQuickView?.(product._id);
   }, [onQuickView, product._id]);
-
-  // Fallback image component that tries Next.js Image first, falls back to regular img
-  const ProductImage = ({ src, alt, width, height, className, loading, isHovered, hasSecondImage }) => {
-    const [useFallback, setUseFallback] = useState(false);
-    const [imageError, setImageError] = useState(false);
-
-    if (useFallback || imageError) {
-      return (
-        <img
-          src={src}
-          alt={alt}
-          width={width}
-          height={height}
-          className={`${className} ${imageError ? 'opacity-50' : ''}`}
-          loading={loading}
-          onError={() => setImageError(true)}
-          style={{ objectFit: 'cover' }}
-        />
-      );
-    }
-
-    return (
-      <Image
-        src={src}
-        alt={alt}
-        width={width}
-        height={height}
-        className={className}
-        loading={loading}
-        onError={() => setUseFallback(true)}
-        unoptimized={useFallback}
-      />
-    );
-  };
 
   return (
     <div

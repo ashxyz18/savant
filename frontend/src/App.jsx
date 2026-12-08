@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'next/navigation';
+import React, { useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowUp } from 'lucide-react';
 import Navbar from './components/Navbar';
@@ -25,32 +24,12 @@ const QuickViewModal = dynamic(() => import('./components/QuickViewModal'), {
   loading: () => null,
 });
 
-function App() {
-  const searchParams = useSearchParams();
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [activeSubcategory, setActiveSubcategory] = useState('');
+function App({ initialFilter = 'all', initialSubcategory = '', initialProducts = [], initialPagination = null }) {
+  const [activeFilter, setActiveFilter] = useState(initialFilter);
+  const [activeSubcategory, setActiveSubcategory] = useState(initialSubcategory);
   const [quickViewProductId, setQuickViewProductId] = useState(null);
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const scrolled = useScrollPosition(400);
-
-  const VALID_CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
-
-  useEffect(() => {
-    const category = searchParams.get('category');
-    const sub = searchParams.get('sub');
-    const filter = searchParams.get('filter');
-
-    if (category && VALID_CATEGORIES.includes(category)) {
-      setActiveFilter(category);
-      setActiveSubcategory(sub || '');
-    } else if (filter && VALID_CATEGORIES.includes(filter)) {
-      setActiveFilter(filter);
-      setActiveSubcategory('');
-    } else {
-      setActiveFilter('all');
-      setActiveSubcategory('');
-    }
-  }, [searchParams]);
 
   const handleFilterChange = (filter) => {
     setActiveFilter(filter);
@@ -80,7 +59,7 @@ function App() {
         activeFilter={activeFilter}
         setActiveFilter={handleFilterChange}
       />
-      <ProductGrid activeFilter={activeFilter} activeSubcategory={activeSubcategory} onQuickView={openQuickView} />
+      <ProductGrid activeFilter={activeFilter} activeSubcategory={activeSubcategory} onQuickView={openQuickView} initialProducts={initialProducts} initialPagination={initialPagination} />
       <Features />
       <RecentlyViewed />
       

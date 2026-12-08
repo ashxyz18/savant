@@ -5,19 +5,20 @@ import ProductCard from './ProductCard';
 import api from '../lib/api';
 import { Filter, Grid, List, ChevronDown, Loader2, Package, SlidersHorizontal } from 'lucide-react';
 
-const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
+const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initialProducts = [], initialPagination = null }) => {
   const [viewMode, setViewMode] = useState('grid');
   const [sortBy, setSortBy] = useState('featured');
   const [showFilters, setShowFilters] = useState(false);
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState(initialProducts);
+  const [loading, setLoading] = useState(!initialPagination);
   const [isVisible, setIsVisible] = useState(false);
   const gridRef = useRef(null);
+  const skipInitialFetchRef = useRef(!!initialPagination);
   const [pagination, setPagination] = useState({
     page: 1,
     limit: 12,
-    total: 0,
-    pages: 1,
+    total: initialPagination?.total || 0,
+    pages: initialPagination?.pages || 1,
   });
 
   // Observe when grid section enters viewport
@@ -70,6 +71,10 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView }) => {
   }, [activeFilter, activeSubcategory, sortBy, pagination.page, pagination.limit]);
 
   useEffect(() => {
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      return;
+    }
     loadProducts();
   }, [loadProducts]);
 
