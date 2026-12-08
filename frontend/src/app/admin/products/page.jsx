@@ -1096,7 +1096,7 @@ export default function AdminProductsPage() {
             </div>
 
             <p className="text-sm text-neutral-400 mb-4">
-              Select quantity for each product. 24 barcodes per A4 page (4 rows × 6 columns).
+              Select quantity for each product. 24 wide barcodes per A4 page (8 rows × 3 columns).
             </p>
 
             <div className="space-y-3 max-h-96 overflow-y-auto">
