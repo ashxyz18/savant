@@ -407,6 +407,13 @@ export default function AdminProductsPage() {
       }
 
       const html = await response.text();
+      
+      // Debug: check if HTML contains base64 images
+      if (!html.includes('data:image/png;base64,')) {
+        console.error('Backend returned unexpected format:', html.substring(0, 500));
+        throw new Error('Backend returned invalid format - please redeploy backend on Render');
+      }
+      
       const printWindow = window.open('', '_blank');
       printWindow.document.write(html);
       printWindow.document.close();
