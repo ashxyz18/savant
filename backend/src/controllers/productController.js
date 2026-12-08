@@ -404,3 +404,165 @@ export const generateBarcode = async (req, res) => {
     res.status(500).json({ message: error.message });
   }
 };
+
+export const generateBulkBarcodes = async (req, res) => {
+  try {
+    const { products: productList } = req.body;
+    
+    if (!Array.isArray(productList) || productList.length === 0) {
+      return res.status(400).json({ message: 'Products array is required' });
+    }
+
+    // Validate each product entry
+    for (const item of productList) {
+      if (!item.id && !item.sku) {
+        return res.status(400).json({ message: 'Each product must have id or sku' });
+      }
+    }
+
+    // Fetch products from DB if IDs provided
+    const ids = productList
+      .filter(p => p.id)
+      .map(p => p.id);
+    
+    let dbProducts = [];
+    if (ids.length > 0) {
+      dbProducts = await Product.find({ _id: { $in: ids } }).lean();
+    }
+
+    // Build barcode data
+    const barcodeData = productList.map(item => {
+      let sku = item.sku;
+      let name = item.name || '';
+      
+      if (item.id) {
+        const dbProduct = dbProducts.find(p => p._id.toString() === item.id);
+        if (dbProduct) {
+          sku = dbProduct.sku || dbProduct._id.toString();
+          name = dbProduct.name || '';
+        }
+      }
+      
+      const quantity = Math.max(1, Math.min(parseInt(item.quantity) || 1, 100));
+      
+      return { sku, name, quantity };
+    });
+
+    // Generate HTML for A4 print layout (24 barcodes per page = 4 rows x 6 cols)
+    const html = generateBarcodesHTML(barcodeData);
+    
+    res.set({
+      'Content-Type': 'text/html',
+      'Content-Disposition': 'inline; filename="bulk-barcodes.html"',
+      'Cache-Control': 'no-store',
+    });
+    res.send(html);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+function generateBarcodesHTML(barcodeData) {
+  // A4 dimensions: 210mm x 297mm
+  // 24 barcodes per page = 4 rows x 6 columns
+  // Each cell: ~33mm x ~47mm (with margins)
+  
+  const barcodes = [];
+  for (const item of barcodeData) {
+    for (let i = 0; i < item.quantity; i++) {
+      barcodes.push({ sku: item.sku, name: item.name });
+    }
+  }
+
+  const pages = [];
+  for (let i = 0; i < barcodes.length; i += 24) {
+    pages.push(barcodes.slice(i, i + 24));
+  }
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bulk Barcodes</title>
+  <style>
+    @page { size: A4; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
+    .page { page-break-after: always; padding: 5mm; }
+    .page:last-child { page-break-after: auto; }
+    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4mm; }
+    .barcode-item { 
+      border: 1px solid #ddd; 
+      padding: 3mm; 
+      text-align: center; 
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 42mm;
+    }
+    .barcode-img { 
+      max-width: 100%; 
+      height: 28mm; 
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+    .sku-text { 
+      font-size: 8pt; 
+      margin-top: 2mm; 
+      font-family: monospace; 
+      word-break: break-all;
+      color: #333;
+    }
+    .name-text {
+      font-size: 7pt;
+      margin-top: 1mm;
+      color: #666;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    @media print {
+      .page { page-break-after: always; }
+      .page:last-child { page-break-after: auto; }
+      @page { margin: 5mm; }
+    }
+  </style>
+</head>
+<body>
+  ${pages.map((page, pageIndex) => `
+    <div class="page">
+      <div class="grid">
+        ${page.map(item => `
+          <div class="barcode-item">
+            <svg class="barcode-img" id="bc-${pageIndex}-${item.sku.replace(/[^a-zA-Z0-9]/g, '')}"></svg>
+            <div class="sku-text">${item.sku}</div>
+            ${item.name ? `<div class="name-text">${item.name}</div>` : ''}
+          </div>
+        `).join('')}
+        ${page.length < 24 ? Array(24 - page.length).fill('<div class="barcode-item"></div>').join('') : ''}
+      </div>
+    </div>
+  `).join('')}
+  <script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.1/bwip-js.min.js"></script>
+  <script>
+    document.querySelectorAll('.barcode-img').forEach(svg => {
+      const sku = svg.id.replace('bc-', '').replace(/-/g, '');
+      // Find actual sku from the text element
+      const skuText = svg.parentElement.querySelector('.sku-text')?.textContent;
+      if (skuText) {
+        bwipjs.toSVG(svg, {
+          bcid: 'code128',
+          text: skuText,
+          scale: 2,
+          height: 10,
+          includetext: true,
+          textxalign: 'center',
+        });
+      }
+    });
+  </script>
+</body>
+</html>`;
+}

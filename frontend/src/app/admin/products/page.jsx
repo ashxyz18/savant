@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { printBarcodeLabel } from '../../../lib/barcode';
-import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer } from 'lucide-react';
+import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer, CheckSquare, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 const CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
@@ -29,8 +29,13 @@ export default function AdminProductsPage() {
   // Modal state
   const [showModal, setShowModal] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showBulkPrint, setShowBulkPrint] = useState(false);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  // Bulk print state
+  const [selectedProducts, setSelectedProducts] = useState({}); // { productId: quantity }
+  const [bulkPrintLoading, setBulkPrintLoading] = useState(false);
 
   // Form state
   const [form, setForm] = useState({
@@ -346,6 +351,78 @@ export default function AdminProductsPage() {
     }
   };
 
+  const toggleProductSelection = (productId) => {
+    setSelectedProducts(prev => {
+      const next = { ...prev };
+      if (next[productId]) {
+        delete next[productId];
+      } else {
+        next[productId] = 1;
+      }
+      return next;
+    });
+  };
+
+  const updateProductQuantity = (productId, quantity) => {
+    const qty = Math.max(1, Math.min(parseInt(quantity) || 1, 100));
+    setSelectedProducts(prev => ({ ...prev, [productId]: qty }));
+  };
+
+  const selectAllProducts = () => {
+    const allSelected = Object.keys(selectedProducts).length === products.length;
+    if (allSelected) {
+      setSelectedProducts({});
+    } else {
+      const next = {};
+      products.forEach(p => { next[p._id] = 1; });
+      setSelectedProducts(next);
+    }
+  };
+
+  const handleBulkPrint = async () => {
+    const items = Object.entries(selectedProducts).map(([id, quantity]) => {
+      const product = products.find(p => p._id === id);
+      return { id, sku: product?.sku, name: product?.name, quantity };
+    });
+
+    if (items.length === 0) {
+      toast.error('No products selected');
+      return;
+    }
+
+    setBulkPrintLoading(true);
+    try {
+      const response = await fetch(`${api.baseUrl}/products/barcodes/bulk`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(api.getHeaders ? api.getHeaders() : {}),
+        },
+        body: JSON.stringify({ products: items }),
+      });
+
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.message || 'Failed to generate barcodes');
+      }
+
+      const html = await response.text();
+      const printWindow = window.open('', '_blank');
+      printWindow.document.write(html);
+      printWindow.document.close();
+      printWindow.focus();
+      printWindow.print();
+
+      setShowBulkPrint(false);
+      setSelectedProducts({});
+      toast.success('Bulk barcodes generated');
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBulkPrintLoading(false);
+    }
+  };
+
   const getCategoryBadge = (cat) => {
     const styles = {
       men: 'bg-indigo-500/20 text-indigo-400',
@@ -370,6 +447,19 @@ export default function AdminProductsPage() {
           <p className="text-neutral-400 text-sm mt-1">{total} total products</p>
         </div>
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowBulkPrint(true)}
+            disabled={Object.keys(selectedProducts).length === 0}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-medium rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Printer className="w-5 h-5" />
+            Bulk Print Barcodes
+            {Object.keys(selectedProducts).length > 0 && (
+              <span className="ml-2 px-2 py-0.5 bg-primary-500 text-white text-xs rounded-full">
+                {Object.keys(selectedProducts).length}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => setShowImport(true)}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-medium rounded-xl transition-colors"
@@ -405,6 +495,14 @@ export default function AdminProductsPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-neutral-800">
+                <th className="text-center px-4 py-4 text-sm font-medium text-neutral-400 w-12">
+                  <input
+                    type="checkbox"
+                    checked={Object.keys(selectedProducts).length === products.length && products.length > 0}
+                    onChange={selectAllProducts}
+                    className="w-4 h-4 rounded border-neutral-600 bg-neutral-800 text-primary-500 focus:ring-primary-500 cursor-pointer"
+                  />
+                </th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Product</th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">SKU</th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Category</th>
@@ -418,7 +516,7 @@ export default function AdminProductsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center">
+                  <td colSpan={9} className="px-6 py-12 text-center">
                     <div className="flex justify-center">
                       <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
                     </div>
@@ -426,7 +524,7 @@ export default function AdminProductsPage() {
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
+                  <td colSpan={9} className="px-6 py-12 text-center text-neutral-500">
                     <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
                     <p>No products found</p>
                   </td>
@@ -434,6 +532,14 @@ export default function AdminProductsPage() {
               ) : (
                 products.map((product) => (
                   <tr key={product._id} className="border-b border-neutral-800/50 hover:bg-neutral-800/30 transition-colors">
+                    <td className="text-center px-4 py-4">
+                      <input
+                        type="checkbox"
+                        checked={!!selectedProducts[product._id]}
+                        onChange={() => toggleProductSelection(product._id)}
+                        className="w-4 h-4 rounded border-neutral-600 bg-neutral-800 text-primary-500 focus:ring-primary-500 cursor-pointer"
+                      />
+                    </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-neutral-800 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
@@ -962,6 +1068,97 @@ export default function AdminProductsPage() {
               >
                 {importing ? 'Importing...' : 'Import Products'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Print Barcodes Modal */}
+      {showBulkPrint && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => { setShowBulkPrint(false); setSelectedProducts({}); }} />
+          <div className="relative bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-2xl p-6 max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-bold text-white">Bulk Print Barcodes</h2>
+              <button onClick={() => { setShowBulkPrint(false); setSelectedProducts({}); }} className="text-neutral-400 hover:text-white transition-colors">
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <p className="text-sm text-neutral-400 mb-4">
+              Select quantity for each product. 24 barcodes per A4 page (4 rows × 6 columns).
+            </p>
+
+            <div className="space-y-3 max-h-96 overflow-y-auto">
+              {Object.entries(selectedProducts).map(([id, quantity]) => {
+                const product = products.find(p => p._id === id);
+                if (!product) return null;
+                return (
+                  <div key={id} className="flex items-center justify-between p-3 bg-neutral-800 rounded-xl border border-neutral-700">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-neutral-700 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {product.images && product.images[0] ? (
+                          <img src={product.images[0].startsWith('http') ? product.images[0] : `${(process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '')}${product.images[0]}`} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <span className="text-sm font-bold text-neutral-500">{product.name?.charAt(0) || 'R'}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-white font-medium truncate">{product.name}</p>
+                        <p className="text-neutral-500 text-xs font-mono">{product.sku || '—'}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <label className="text-neutral-300 text-sm w-20">Quantity:</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        value={quantity}
+                        onChange={(e) => updateProductQuantity(id, e.target.value)}
+                        className="w-20 px-3 py-2 bg-neutral-700 border border-neutral-600 rounded-lg text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500"
+                      />
+                      <button
+                        onClick={() => toggleProductSelection(id)}
+                        className="text-red-400 hover:text-red-300 p-1"
+                        title="Remove"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {Object.keys(selectedProducts).length === 0 && (
+              <div className="text-center py-8 text-neutral-500">
+                <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                <p>No products selected</p>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between mt-6 pt-4 border-t border-neutral-800">
+              <div className="text-sm text-neutral-400">
+                {Object.keys(selectedProducts).length} product(s) selected, {Object.values(selectedProducts).reduce((a, b) => a + b, 0)} total barcode(s)
+              </div>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => { setShowBulkPrint(false); setSelectedProducts({}); }}
+                  className="px-6 py-2.5 text-neutral-400 hover:text-white font-medium rounded-xl transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleBulkPrint}
+                  disabled={bulkPrintLoading || Object.keys(selectedProducts).length === 0}
+                  className="px-6 py-2.5 bg-primary-500 hover:bg-primary-600 text-white font-medium rounded-xl transition-colors disabled:opacity-50"
+                >
+                  {bulkPrintLoading ? 'Generating...' : 'Generate & Print'}
+                </button>
+              </div>
             </div>
           </div>
         </div>

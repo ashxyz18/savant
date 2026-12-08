@@ -9,6 +9,7 @@ import {
   toggleProductStatus,
   getLowStockProducts,
   generateBarcode,
+  generateBulkBarcodes,
 } from '../controllers/productController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
 import { upload, uploadMultiple } from '../middleware/upload.js';
@@ -20,6 +21,7 @@ router.get('/', getProducts);
 router.get('/low-stock', getLowStockProducts);
 router.get('/:id/barcode', generateBarcode);
 router.get('/:id', getProduct);
+router.post('/barcodes/bulk', generateBulkBarcodes);
 
 // Admin routes
 router.post('/', protect, adminOnly, uploadMultiple, createProduct);
