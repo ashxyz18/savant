@@ -2,9 +2,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, ShoppingCart, Heart, User, Menu, X, ChevronDown } from 'lucide-react';
+import { Search, ShoppingCart, Heart, User, Menu, X, ChevronDown, Sun, Moon } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 
 const navCategories = [
   {
@@ -62,6 +63,7 @@ const Navbar = () => {
   const router = useRouter();
   const { itemCount } = useCart();
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
   const [mobileSubmenu, setMobileSubmenu] = useState(null);
@@ -193,6 +195,19 @@ const Navbar = () => {
 
           {/* Right Side */}
           <div className="flex items-center gap-1">
+            {/* Dark mode toggle */}
+            <button
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              className="p-2 rounded-lg hover:bg-primary-800 transition-colors"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-5 h-5 text-[#d9c3a0]" />
+              ) : (
+                <Moon className="w-5 h-5 text-primary-200" />
+              )}
+            </button>
             {/* Search */}
             <div className="hidden md:block relative">
               <input

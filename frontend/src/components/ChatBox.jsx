@@ -96,7 +96,7 @@ const ChatBox = () => {
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="fixed bottom-24 right-6 z-50 w-[360px] max-w-[calc(100vw-48px)] bg-white rounded-2xl shadow-2xl border border-neutral-200 flex flex-col overflow-hidden animate-in fade-in slide-up"
+        <div className="fixed bottom-24 right-6 z-50 w-[360px] max-w-[calc(100vw-48px)] bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl border border-neutral-200 dark:border-neutral-800 flex flex-col overflow-hidden animate-in fade-in slide-up"
           style={{ maxHeight: '520px' }}
         >
           {/* Header */}
@@ -112,7 +112,7 @@ const ChatBox = () => {
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-neutral-50" style={{ minHeight: '280px', maxHeight: '320px' }}>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-neutral-50 dark:bg-neutral-800" style={{ minHeight: '280px', maxHeight: '320px' }}>
             {!user ? (
               <div className="flex flex-col items-center justify-center h-full text-center py-8">
                 <MessageCircle className="w-10 h-10 text-neutral-300 mb-3" />
@@ -146,7 +146,7 @@ const ChatBox = () => {
                     className={`max-w-[80%] px-3.5 py-2.5 rounded-2xl text-sm ${
                       msg.sender === 'customer'
                         ? 'bg-primary-900 text-white rounded-br-sm'
-                        : 'bg-white text-neutral-800 border border-neutral-200 rounded-bl-sm shadow-sm'
+                        : 'bg-white dark:bg-neutral-900 text-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-bl-sm shadow-sm'
                     }`}
                   >
                     {msg.sender === 'admin' && (
@@ -172,7 +172,7 @@ const ChatBox = () => {
                 <select
                   value={subject}
                   onChange={(e) => setSubject(e.target.value)}
-                  className="w-full appearance-none bg-neutral-50 border border-neutral-200 rounded-lg px-3 py-2 pr-8 text-xs text-neutral-700 focus:outline-none focus:ring-1 focus:ring-primary-500"
+                  className="w-full appearance-none bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-lg px-3 py-2 pr-8 text-xs text-neutral-700 focus:outline-none focus:ring-1 focus:ring-primary-500"
                 >
                   {subjects.map((s) => (
                     <option key={s} value={s}>{s}</option>
@@ -185,21 +185,21 @@ const ChatBox = () => {
 
           {/* Chat closed notice */}
           {chat?.status === 'closed' && (
-            <div className="px-4 py-2 bg-neutral-100 border-t border-neutral-200 text-center">
+            <div className="px-4 py-2 bg-neutral-100 dark:bg-neutral-800 border-t border-neutral-200 dark:border-neutral-800 text-center">
               <p className="text-xs text-neutral-500">This conversation has been closed</p>
             </div>
           )}
 
           {/* Input */}
           {user && chat?.status !== 'closed' && (
-            <form onSubmit={handleSend} className="p-3 border-t border-neutral-100 bg-white">
+            <form onSubmit={handleSend} className="p-3 border-t border-neutral-100 bg-white dark:bg-neutral-900">
               <div className="flex items-center gap-2">
                 <input
                   type="text"
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Type a message..."
-                  className="flex-1 px-3.5 py-2.5 bg-neutral-50 border border-neutral-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent placeholder-neutral-400"
+                  className="flex-1 px-3.5 py-2.5 bg-neutral-50 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent placeholder-neutral-400"
                   disabled={sending}
                 />
                 <button

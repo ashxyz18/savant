@@ -62,7 +62,7 @@ const TestimonialCard = ({ testimonial, isActive }) => {
         isActive ? 'opacity-100 scale-100' : 'opacity-0 scale-95 absolute inset-0'
       }`}
     >
-      <div className="bg-white rounded-2xl border border-neutral-200 p-8 md:p-10 relative overflow-hidden">
+      <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-8 md:p-10 relative overflow-hidden">
         {/* Quote decoration */}
         <div className="absolute top-6 right-8 text-primary-100">
           <Quote className="w-16 h-16" />
@@ -92,7 +92,7 @@ const TestimonialCard = ({ testimonial, isActive }) => {
               {testimonial.avatar}
             </div>
             <div>
-              <div className="font-semibold text-neutral-900">{testimonial.name}</div>
+              <div className="font-semibold text-neutral-900 dark:text-neutral-50">{testimonial.name}</div>
               <div className="text-sm text-neutral-500">{testimonial.role}</div>
             </div>
             <div className="ml-auto hidden sm:block">
@@ -124,7 +124,7 @@ const Testimonials = () => {
   const next = () => setCurrent((c) => (c + 1) % testimonials.length);
 
   return (
-    <section className="py-20 bg-neutral-50 relative overflow-hidden">
+    <section className="py-20 bg-neutral-50 dark:bg-neutral-800 relative overflow-hidden">
       {/* Background decoration */}
       <div className="absolute top-0 left-0 w-80 h-80 bg-primary-50/50 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2 pointer-events-none" />
       <div className="absolute bottom-0 right-0 w-96 h-96 bg-primary-100/30 rounded-full blur-3xl translate-x-1/2 translate-y-1/2 pointer-events-none" />
@@ -139,7 +139,7 @@ const Testimonials = () => {
             <Star className="w-3.5 h-3.5 fill-primary-900" />
             Customer Reviews
           </div>
-          <h2 className="font-display text-3xl md:text-4xl font-bold text-neutral-900 mb-4">
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-neutral-900 dark:text-neutral-50 mb-4">
             What Our Customers <span className="text-gradient-primary">Say</span>
           </h2>
           <p className="text-neutral-500">
@@ -163,7 +163,7 @@ const Testimonials = () => {
           <div className="flex items-center justify-center gap-4 mt-8">
             <button
               onClick={prev}
-              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-neutral-400 hover:text-primary-900 hover:border-primary-900 transition-all duration-300"
+              className="w-10 h-10 rounded-full border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-primary-900 dark:hover:text-primary-300 hover:border-primary-900 transition-all duration-300"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -184,7 +184,7 @@ const Testimonials = () => {
 
             <button
               onClick={next}
-              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-neutral-400 hover:text-primary-900 hover:border-primary-900 transition-all duration-300"
+              className="w-10 h-10 rounded-full border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-primary-900 dark:hover:text-primary-300 hover:border-primary-900 transition-all duration-300"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -192,14 +192,14 @@ const Testimonials = () => {
         </div>
 
         {/* Trust badges */}
-        <div className="flex flex-wrap justify-center gap-8 mt-16 pt-12 border-t border-neutral-200">
+        <div className="flex flex-wrap justify-center gap-8 mt-16 pt-12 border-t border-neutral-200 dark:border-neutral-800">
           {[
             { value: '4.9/5', label: 'Average Rating', sub: 'from 2,400+ reviews' },
             { value: '98%', label: 'Would Recommend', sub: 'to a friend' },
             { value: '15K+', label: 'Happy Customers', sub: 'worldwide' },
           ].map((stat, i) => (
             <div key={i} className="text-center">
-              <div className="text-2xl font-bold text-neutral-900">{stat.value}</div>
+              <div className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">{stat.value}</div>
               <div className="text-sm font-medium text-neutral-700">{stat.label}</div>
               <div className="text-xs text-neutral-400">{stat.sub}</div>
             </div>

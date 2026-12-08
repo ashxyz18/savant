@@ -12,12 +12,22 @@
     @apply border-neutral-200;
   }
 
+  .dark * {
+    border-color: #262626;
+  }
+
   html {
     scroll-behavior: smooth;
   }
 
   body {
     @apply bg-white text-neutral-900 antialiased;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  ::selection {
+    background: #7b1e3b;
+    color: #f4ece0;
   }
 
   ::-webkit-scrollbar {
@@ -28,8 +38,16 @@
     @apply bg-neutral-50;
   }
 
+  .dark ::-webkit-scrollbar-track {
+    background: #171717;
+  }
+
   ::-webkit-scrollbar-thumb {
     @apply bg-neutral-300 rounded-full;
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background: #404040;
   }
 
   ::-webkit-scrollbar-thumb:hover {

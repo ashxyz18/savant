@@ -108,7 +108,7 @@ export default function AccountPage() {
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Sidebar */}
           <div className="lg:w-1/4">
-            <div className="bg-white rounded-xl shadow-sm p-6 mb-6">
+            <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm p-6 mb-6">
               <div className="flex items-center gap-4 mb-6">
                 <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center">
                   <User className="w-8 h-8 text-primary-600" />
@@ -159,7 +159,7 @@ export default function AccountPage() {
               </nav>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm p-6">
+            <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm p-6">
               <h3 className="font-semibold text-gray-900 mb-4">Account Stats</h3>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
@@ -190,7 +190,7 @@ export default function AccountPage() {
           {/* Main Content */}
           <div className="lg:w-3/4">
             {activeTab === 'profile' && (
-              <div className="bg-white rounded-xl shadow-sm p-6">
+              <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
                   <button
@@ -317,7 +317,7 @@ export default function AccountPage() {
             )}
 
             {activeTab === 'orders' && (
-              <div className="bg-white rounded-xl shadow-sm p-6">
+              <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm p-6">
                 <div className="flex justify-between items-center mb-6">
                   <h2 className="text-2xl font-bold text-gray-900">My Orders</h2>
                   <button
@@ -409,7 +409,7 @@ export default function AccountPage() {
             )}
 
             {activeTab === 'settings' && (
-              <div className="bg-white rounded-xl shadow-sm p-6">
+              <div className="bg-white dark:bg-neutral-900 rounded-xl shadow-sm p-6">
                 <h2 className="text-2xl font-bold text-gray-900 mb-6">Account Settings</h2>
                 <div className="space-y-8">
                   <div>
@@ -462,7 +462,7 @@ export default function AccountPage() {
        {showOrderModal && selectedOrder && (
          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowOrderModal(false)} />
-           <div className="relative bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-100 z-10">
+           <div className="relative bg-white dark:bg-neutral-900 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-100 z-10">
              <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
                <div>
                  <h2 className="text-xl font-bold text-gray-900">Order Details</h2>
@@ -536,12 +536,12 @@ export default function AccountPage() {
                            <div className="flex items-center gap-2 mt-1 flex-wrap">
                              <span className="text-xs text-gray-500 font-mono">Qty: {item.quantity}</span>
                              {size && (
-                               <span className="px-2 py-0.5 rounded bg-white text-gray-700 text-xs font-medium border border-gray-200">
+                               <span className="px-2 py-0.5 rounded bg-white dark:bg-neutral-900 text-gray-700 text-xs font-medium border border-gray-200">
                                  Size: {size}
                                </span>
                              )}
                              {color && (
-                               <span className="px-2 py-0.5 rounded bg-white text-gray-700 text-xs font-medium border border-gray-200">
+                               <span className="px-2 py-0.5 rounded bg-white dark:bg-neutral-900 text-gray-700 text-xs font-medium border border-gray-200">
                                  Color: {color}
                                </span>
                              )}

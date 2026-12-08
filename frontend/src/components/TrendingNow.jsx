@@ -44,7 +44,7 @@ const TrendingNow = () => {
   if (loading || products.length === 0) return null;
 
   return (
-    <section className="py-8 bg-white relative overflow-hidden" ref={ref}>
+    <section className="py-8 bg-white dark:bg-neutral-900 relative overflow-hidden" ref={ref}>
       <div className="container relative">
         <div
           className={`flex items-end justify-between mb-8 transition-all duration-700 ${
@@ -56,7 +56,7 @@ const TrendingNow = () => {
               <Flame className="w-3.5 h-3.5" />
               Hot Right Now
             </div>
-            <h2 className="font-display text-2xl md:text-3xl font-bold text-neutral-900">
+            <h2 className="font-display text-2xl md:text-3xl font-bold text-neutral-900 dark:text-neutral-50">
               Trending <span className="text-gradient-primary">Now</span>
             </h2>
             <p className="text-neutral-500 text-sm mt-1">Most popular picks this week</p>
@@ -65,13 +65,13 @@ const TrendingNow = () => {
           <div className="hidden sm:flex items-center gap-2">
             <button
               onClick={() => scroll('left')}
-              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-neutral-400 hover:text-primary-900 hover:border-primary-900 transition-all duration-300"
+              className="w-10 h-10 rounded-full border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-primary-900 dark:hover:text-primary-300 hover:border-primary-900 transition-all duration-300"
             >
               ←
             </button>
             <button
               onClick={() => scroll('right')}
-              className="w-10 h-10 rounded-full border border-neutral-200 flex items-center justify-center text-neutral-400 hover:text-primary-900 hover:border-primary-900 transition-all duration-300"
+              className="w-10 h-10 rounded-full border border-neutral-200 dark:border-neutral-800 flex items-center justify-center text-neutral-400 hover:text-primary-900 dark:hover:text-primary-300 hover:border-primary-900 transition-all duration-300"
             >
               →
             </button>
@@ -92,8 +92,8 @@ const TrendingNow = () => {
               style={{ transitionDelay: `${index * 100}ms` }}
               onClick={() => router.push(productUrl(product._id))}
             >
-              <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden hover:shadow-xl hover:-translate-y-1 hover:border-neutral-300 transition-all duration-500">
-                <div className="relative aspect-[4/3] bg-neutral-50 overflow-hidden">
+              <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden hover:shadow-xl hover:-translate-y-1 hover:border-neutral-300 transition-all duration-500">
+                <div className="relative aspect-[4/3] bg-neutral-50 dark:bg-neutral-800 overflow-hidden">
                   {product.images && product.images[0] ? (
                     <Image
                       src={getImageUrl(product.images[0])}
@@ -120,7 +120,7 @@ const TrendingNow = () => {
                         e.stopPropagation();
                         router.push(productUrl(product._id));
                       }}
-                      className="w-full py-2.5 bg-white text-neutral-900 rounded-lg text-xs font-semibold hover:bg-primary-900 hover:text-white transition-all duration-300"
+                      className="w-full py-2.5 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-50 rounded-lg text-xs font-semibold hover:bg-primary-900 hover:text-white transition-all duration-300"
                     >
                       View Details
                     </button>
@@ -134,12 +134,12 @@ const TrendingNow = () => {
                 </div>
 
                 <div className="p-4">
-                  <h3 className="text-sm font-semibold text-neutral-900 group-hover:text-primary-900 transition-colors duration-300 line-clamp-1 mb-1">
+                  <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-50 group-hover:text-primary-900 dark:hover:text-primary-300 transition-colors duration-300 line-clamp-1 mb-1">
                     {product.name}
                   </h3>
                   <p className="text-xs text-neutral-400 mb-2">{product.material || 'Premium Leather'}</p>
                   <div className="flex items-baseline gap-2">
-                    <span className="text-base font-bold text-neutral-900">{formatBDT(product.price)}</span>
+                    <span className="text-base font-bold text-neutral-900 dark:text-neutral-50">{formatBDT(product.price)}</span>
                     {product.originalPrice && (
                       <span className="text-xs text-neutral-400 line-through">
                         {formatBDT(product.originalPrice)}

@@ -60,7 +60,7 @@ const RecentlyViewed = () => {
   if (products.length === 0) return null;
 
   return (
-    <section className="py-12 bg-neutral-50 border-t border-neutral-100" ref={ref}>
+    <section className="py-12 bg-neutral-50 dark:bg-neutral-800 border-t border-neutral-100" ref={ref}>
       <div className="container">
         <div
           className={`flex items-center justify-between mb-6 transition-all duration-700 ${
@@ -69,7 +69,7 @@ const RecentlyViewed = () => {
         >
           <div className="flex items-center gap-3">
             <Clock className="w-5 h-5 text-neutral-400" />
-            <h3 className="font-display text-lg font-bold text-neutral-900">Recently Viewed</h3>
+            <h3 className="font-display text-lg font-bold text-neutral-900 dark:text-neutral-50">Recently Viewed</h3>
             <span className="text-xs text-neutral-400">({products.length} items)</span>
           </div>
           <button
@@ -91,8 +91,8 @@ const RecentlyViewed = () => {
               style={{ transitionDelay: `${index * 80}ms` }}
               onClick={() => router.push(productUrl(product._id))}
             >
-              <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden hover:shadow-lg hover:-translate-y-1 hover:border-neutral-300 transition-all duration-400">
-                <div className="aspect-square bg-neutral-50 overflow-hidden relative">
+              <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden hover:shadow-lg hover:-translate-y-1 hover:border-neutral-300 transition-all duration-400">
+                <div className="aspect-square bg-neutral-50 dark:bg-neutral-800 overflow-hidden relative">
                   {product.images && product.images[0] ? (
                     <Image
                       src={getImageUrl(product.images[0])}
@@ -108,11 +108,11 @@ const RecentlyViewed = () => {
                   )}
                 </div>
                 <div className="p-3">
-                  <h4 className="text-xs font-medium text-neutral-900 line-clamp-1 group-hover:text-primary-900 transition-colors">
+                  <h4 className="text-xs font-medium text-neutral-900 dark:text-neutral-50 line-clamp-1 group-hover:text-primary-900 dark:hover:text-primary-300 transition-colors">
                     {product.name}
                   </h4>
                   <div className="flex items-baseline gap-1.5 mt-1">
-                    <span className="text-sm font-bold text-neutral-900">{formatBDT(product.price)}</span>
+                    <span className="text-sm font-bold text-neutral-900 dark:text-neutral-50">{formatBDT(product.price)}</span>
                     {product.originalPrice && (
                       <span className="text-[10px] text-neutral-400 line-through">{formatBDT(product.originalPrice)}</span>
                     )}

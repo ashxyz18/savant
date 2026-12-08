@@ -160,12 +160,12 @@ function ProductDetailPage() {
     : product.discount || 0;
 
   return (
-    <div className="min-h-screen bg-white animate-fade-in">
+    <div className="min-h-screen bg-white dark:bg-neutral-900 animate-fade-in">
       {/* Back Navigation & Breadcrumb */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 text-sm text-neutral-500 hover:text-neutral-900 transition-colors mb-3 group"
+          className="flex items-center gap-2 text-sm text-neutral-500 hover:text-neutral-900 dark:text-neutral-50 transition-colors mb-3 group"
         >
           <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform duration-200" />
           Back
@@ -179,7 +179,7 @@ function ProductDetailPage() {
             {product.category}
           </button>
           <ChevronRight size={14} />
-          <span className="text-neutral-900 font-semibold truncate">{product.name}</span>
+          <span className="text-neutral-900 dark:text-neutral-50 font-semibold truncate">{product.name}</span>
         </nav>
       </div>
 
@@ -190,7 +190,7 @@ function ProductDetailPage() {
           {/* Left Column: Image Gallery (7 cols on LG) */}
           <div className="lg:col-span-7 space-y-4">
             <div
-              className="relative aspect-square bg-neutral-50 rounded-2xl overflow-hidden border border-neutral-200/80 shadow-sm cursor-zoom-in group"
+              className="relative aspect-square bg-neutral-50 dark:bg-neutral-800 rounded-2xl overflow-hidden border border-neutral-200/80 shadow-sm cursor-zoom-in group"
               onClick={() => setLightboxOpen(true)}
               ref={imageRef}
             >
@@ -204,7 +204,7 @@ function ProductDetailPage() {
                   priority
                 />
               ) : (
-                <div className="flex items-center justify-center h-full bg-neutral-100">
+                <div className="flex items-center justify-center h-full bg-neutral-100 dark:bg-neutral-800">
                   <span className="text-7xl font-bold text-neutral-300 font-display">{product.name?.charAt(0) || 'S'}</span>
                 </div>
               )}
@@ -226,7 +226,7 @@ function ProductDetailPage() {
                     setIsWishlisted(!isWishlisted);
                     toast.success(isWishlisted ? 'Removed from wishlist' : 'Added to wishlist!');
                   }}
-                  className="p-2.5 bg-white/90 backdrop-blur-md rounded-xl shadow-md hover:bg-white transition-all active:scale-95"
+                  className="p-2.5 bg-white/90 backdrop-blur-md rounded-xl shadow-md hover:bg-white dark:bg-neutral-900 transition-all active:scale-95"
                   title="Wishlist"
                 >
                   <Heart
@@ -239,7 +239,7 @@ function ProductDetailPage() {
                     e.stopPropagation();
                     setLightboxOpen(true);
                   }}
-                  className="p-2.5 bg-white/90 backdrop-blur-md rounded-xl shadow-md hover:bg-white transition-all active:scale-95"
+                  className="p-2.5 bg-white/90 backdrop-blur-md rounded-xl shadow-md hover:bg-white dark:bg-neutral-900 transition-all active:scale-95"
                   title="Full Screen View"
                 >
                   <ZoomIn size={20} className="text-neutral-600" />
@@ -257,7 +257,7 @@ function ProductDetailPage() {
                     className={`flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all relative ${
                       activeImage === idx
                         ? 'border-[#7B1E3B] ring-2 ring-[#7B1E3B]/20 scale-105'
-                        : 'border-neutral-200 hover:border-neutral-400 opacity-70 hover:opacity-100'
+                        : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 opacity-70 hover:opacity-100'
                     }`}
                   >
                     <ProductImage
@@ -283,18 +283,18 @@ function ProductDetailPage() {
                   {product.category || 'Leather Goods'}
                 </span>
                 {product.sku && (
-                  <span className="text-xs font-mono font-medium text-neutral-400 bg-neutral-100 px-2.5 py-1 rounded-md">
+                  <span className="text-xs font-mono font-medium text-neutral-400 bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1 rounded-md">
                     SKU: {product.sku}
                   </span>
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight mb-4">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 dark:text-neutral-50 tracking-tight mb-4">
                 {product.name}
               </h1>
 
               {/* Price & Savings */}
-              <div className="flex items-baseline gap-3 p-4 bg-neutral-50 rounded-2xl border border-neutral-100">
+              <div className="flex items-baseline gap-3 p-4 bg-neutral-50 dark:bg-neutral-800 rounded-2xl border border-neutral-100">
                 <span className="text-3xl font-extrabold text-[#7B1E3B]">
                   {formatBDT(product.price)}
                 </span>
@@ -350,7 +350,7 @@ function ProductDetailPage() {
                         className={`px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${
                           selectedSize === idx
                             ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20 scale-105'
-                            : 'border-neutral-200 text-neutral-700 hover:border-neutral-400 bg-white'
+                            : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 hover:border-neutral-400 bg-white dark:bg-neutral-900'
                         }`}
                       >
                         {size}
@@ -364,7 +364,7 @@ function ProductDetailPage() {
               {product.colors && product.colors.length > 0 && (
                 <div>
                   <span className="block text-sm font-bold text-neutral-800 mb-2.5">
-                    Color: <span className="text-neutral-900 font-semibold">{typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor]}</span>
+                    Color: <span className="text-neutral-900 dark:text-neutral-50 font-semibold">{typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor]}</span>
                   </span>
                   <div className="flex flex-wrap gap-2.5">
                     {product.colors.map((color, idx) => {
@@ -377,7 +377,7 @@ function ProductDetailPage() {
                           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
                             selectedColor === idx
                               ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20'
-                              : 'border-neutral-200 text-neutral-700 hover:border-neutral-400 bg-white'
+                              : 'border-neutral-200 dark:border-neutral-800 text-neutral-700 hover:border-neutral-400 bg-white dark:bg-neutral-900'
                           }`}
                         >
                           {colorHex && (
@@ -424,7 +424,7 @@ function ProductDetailPage() {
                   <Share2 size={14} />
                   Share this product
                 </button>
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 bg-neutral-100 px-2.5 py-1 rounded-md">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-600 bg-neutral-100 dark:bg-neutral-800 px-2.5 py-1 rounded-md">
                   <Truck size={13} /> Delivery: ৳80 Inside Dhaka | ৳120 Outside
                 </span>
               </div>
@@ -432,17 +432,17 @@ function ProductDetailPage() {
 
             {/* Trust Features Cards */}
             <div className="grid grid-cols-3 gap-3 pt-4 border-t border-neutral-100">
-              <div className="p-3 bg-neutral-50 rounded-xl text-center border border-neutral-100">
+              <div className="p-3 bg-neutral-50 dark:bg-neutral-800 rounded-xl text-center border border-neutral-100">
                 <Shield size={18} className="text-[#7B1E3B] mx-auto mb-1" />
                 <p className="text-xs font-bold text-neutral-800">{product.warranty || '6 Months Warranty'}</p>
                 <p className="text-[10px] text-neutral-400 mt-0.5">Product Guarantee</p>
               </div>
-              <div className="p-3 bg-neutral-50 rounded-xl text-center border border-neutral-100">
+              <div className="p-3 bg-neutral-50 dark:bg-neutral-800 rounded-xl text-center border border-neutral-100">
                 <RotateCcw size={18} className="text-[#7B1E3B] mx-auto mb-1" />
                 <p className="text-xs font-bold text-neutral-800">Easy Returns</p>
                 <p className="text-[10px] text-neutral-400 mt-0.5">3 Days Return Policy</p>
               </div>
-              <div className="p-3 bg-neutral-50 rounded-xl text-center border border-neutral-100">
+              <div className="p-3 bg-neutral-50 dark:bg-neutral-800 rounded-xl text-center border border-neutral-100">
                 <Truck size={18} className="text-[#7B1E3B] mx-auto mb-1" />
                 <p className="text-xs font-bold text-neutral-800">Delivery Charge</p>
                 <p className="text-[10px] text-neutral-400 mt-0.5">৳80 Dhaka | ৳120 Outside</p>
@@ -452,8 +452,8 @@ function ProductDetailPage() {
         </div>
 
         {/* Tabbed Detail Section */}
-        <div className="mt-16 pt-8 border-t border-neutral-200">
-          <div className="flex border-b border-neutral-200 gap-2 overflow-x-auto">
+        <div className="mt-16 pt-8 border-t border-neutral-200 dark:border-neutral-800">
+          <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-2 overflow-x-auto">
             <button
               onClick={() => setActiveTab('description')}
               className={`py-3 px-6 font-bold text-sm transition-all border-b-2 ${
@@ -501,13 +501,13 @@ function ProductDetailPage() {
           <div className="py-6">
             {activeTab === 'description' && (
               <div className="max-w-3xl space-y-4">
-                <h3 className="font-bold text-lg text-neutral-900">Craftsmanship & Design</h3>
+                <h3 className="font-bold text-lg text-neutral-900 dark:text-neutral-50">Craftsmanship & Design</h3>
                 <p className="text-neutral-600 leading-relaxed text-sm">
                   {product.description || product.shortDescription || 'Every SAVANT piece is handcrafted by master artisans using full-grain leather, ensuring unmatched durability and timeless elegance.'}
                 </p>
                 {product.material && (
-                  <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200/80 text-sm">
-                    <strong className="text-neutral-900">Material & Construction:</strong> {product.material}
+                  <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-200/80 text-sm">
+                    <strong className="text-neutral-900 dark:text-neutral-50">Material & Construction:</strong> {product.material}
                   </div>
                 )}
               </div>
@@ -515,19 +515,19 @@ function ProductDetailPage() {
 
             {activeTab === 'specs' && (
               <div className="max-w-3xl">
-                <h3 className="font-bold text-lg text-neutral-900 mb-4">Product Specifications</h3>
-                <div className="bg-white rounded-xl border border-neutral-200 overflow-hidden divide-y divide-neutral-100 text-sm">
-                  <div className="flex justify-between p-3.5 bg-neutral-50">
+                <h3 className="font-bold text-lg text-neutral-900 dark:text-neutral-50 mb-4">Product Specifications</h3>
+                <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden divide-y divide-neutral-100 text-sm">
+                  <div className="flex justify-between p-3.5 bg-neutral-50 dark:bg-neutral-800">
                     <span className="text-neutral-500 font-medium">SKU</span>
-                    <span className="font-mono font-bold text-neutral-900">{product.sku || 'N/A'}</span>
+                    <span className="font-mono font-bold text-neutral-900 dark:text-neutral-50">{product.sku || 'N/A'}</span>
                   </div>
                   <div className="flex justify-between p-3.5">
                     <span className="text-neutral-500 font-medium">Material</span>
-                    <span className="font-semibold text-neutral-900">{product.material || 'Full Grain Premium Leather'}</span>
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-50">{product.material || 'Full Grain Premium Leather'}</span>
                   </div>
-                  <div className="flex justify-between p-3.5 bg-neutral-50">
+                  <div className="flex justify-between p-3.5 bg-neutral-50 dark:bg-neutral-800">
                     <span className="text-neutral-500 font-medium">Dimensions</span>
-                    <span className="font-mono font-semibold text-neutral-900">
+                    <span className="font-mono font-semibold text-neutral-900 dark:text-neutral-50">
                       {product.dimensions && (product.dimensions.height || product.dimensions.width)
                         ? `${[product.dimensions.height, product.dimensions.width, product.dimensions.depth].filter(Boolean).join(' × ')} ${product.dimensions.unit || 'in'}`
                         : 'Standard Size'}
@@ -535,15 +535,15 @@ function ProductDetailPage() {
                   </div>
                   <div className="flex justify-between p-3.5">
                     <span className="text-neutral-500 font-medium">Available Sizes</span>
-                    <span className="font-semibold text-neutral-900">{product.sizes?.join(', ') || 'Standard'}</span>
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-50">{product.sizes?.join(', ') || 'Standard'}</span>
                   </div>
-                  <div className="flex justify-between p-3.5 bg-neutral-50">
+                  <div className="flex justify-between p-3.5 bg-neutral-50 dark:bg-neutral-800">
                     <span className="text-neutral-500 font-medium">Warranty</span>
-                    <span className="font-semibold text-neutral-900">{product.warranty || '6 Months Warranty'}</span>
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-50">{product.warranty || '6 Months Warranty'}</span>
                   </div>
                   <div className="flex justify-between p-3.5">
                     <span className="text-neutral-500 font-medium">Origin</span>
-                    <span className="font-semibold text-neutral-900">Handcrafted in Bangladesh</span>
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-50">Handcrafted in Bangladesh</span>
                   </div>
                 </div>
               </div>
@@ -551,15 +551,15 @@ function ProductDetailPage() {
 
             {activeTab === 'care' && (
               <div className="max-w-3xl space-y-4">
-                <h3 className="font-bold text-lg text-neutral-900">Leather Care & Maintenance</h3>
+                <h3 className="font-bold text-lg text-neutral-900 dark:text-neutral-50">Leather Care & Maintenance</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                  <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-100">
+                  <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-100">
                     <h4 className="flex items-center gap-2 font-bold text-[#7B1E3B] mb-1"><Droplets size={15} /> Cleaning</h4>
                     <p className="text-neutral-600 text-xs leading-relaxed">
                       Wipe gently with a soft dry cloth. For stains, use a damp cloth with leather cleaner. Avoid water soaking.
                     </p>
                   </div>
-                  <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-100">
+                  <div className="p-4 bg-neutral-50 dark:bg-neutral-800 rounded-xl border border-neutral-100">
                     <h4 className="flex items-center gap-2 font-bold text-[#7B1E3B] mb-1"><Sparkles size={15} /> Conditioning</h4>
                     <p className="text-neutral-600 text-xs leading-relaxed">
                       Apply quality leather conditioner every 3-6 months to preserve softness, prevent cracks, and enrich patina.
@@ -573,8 +573,8 @@ function ProductDetailPage() {
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (
-          <div className="mt-16 pt-12 border-t border-neutral-200">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-8">Similar Products</h2>
+          <div className="mt-16 pt-12 border-t border-neutral-200 dark:border-neutral-800">
+            <h2 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-8">Similar Products</h2>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
               {relatedProducts.map((p) => (
                 <button
@@ -583,9 +583,9 @@ function ProductDetailPage() {
                     router.push(productUrl(p._id));
                     window.scrollTo(0, 0);
                   }}
-                  className="group bg-white rounded-lg border border-neutral-200 overflow-hidden hover:border-neutral-400 transition-colors text-left"
+                  className="group bg-white dark:bg-neutral-900 rounded-lg border border-neutral-200 dark:border-neutral-800 overflow-hidden hover:border-neutral-400 transition-colors text-left"
                 >
-                  <div className="aspect-square bg-neutral-50 flex items-center justify-center relative overflow-hidden">
+                  <div className="aspect-square bg-neutral-50 dark:bg-neutral-800 flex items-center justify-center relative overflow-hidden">
                     {p.images && p.images[0] ? (
                       <ProductImage
                         src={getImageUrl(p.images[0])}
@@ -601,7 +601,7 @@ function ProductDetailPage() {
                   <div className="p-4">
                     <h3 className="font-medium text-neutral-800 text-sm truncate">{p.name}</h3>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="font-bold text-neutral-900 text-sm">{formatBDT(p.price)}</span>
+                      <span className="font-bold text-neutral-900 dark:text-neutral-50 text-sm">{formatBDT(p.price)}</span>
                       {p.originalPrice && (
                         <span className="text-xs text-neutral-400 line-through">
                           {formatBDT(p.originalPrice)}

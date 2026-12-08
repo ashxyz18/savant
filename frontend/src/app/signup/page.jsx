@@ -60,14 +60,14 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white flex">
+    <div className="min-h-screen bg-white dark:bg-neutral-900 flex">
       {/* Left side - Visual branding banner */}
       <div className="hidden lg:flex flex-1 bg-[#7B1E3B] items-center justify-center p-12 relative overflow-hidden">
         <div className="absolute top-20 -left-20 w-72 h-72 bg-white/5 rounded-full blur-2xl" />
         <div className="absolute bottom-10 right-10 w-64 h-64 bg-white/5 rounded-full blur-2xl" />
 
         <div className="max-w-md text-center relative z-10">
-          <div className="w-20 h-20 bg-white rounded-2xl flex items-center justify-center mx-auto mb-8 shadow-xl shadow-black/20">
+          <div className="w-20 h-20 bg-white dark:bg-neutral-900 rounded-2xl flex items-center justify-center mx-auto mb-8 shadow-xl shadow-black/20">
             <span className="text-[#7B1E3B] font-bold text-3xl font-display">S</span>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4 tracking-tight">
@@ -117,7 +117,7 @@ export default function SignupPage() {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Enter your name"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
                 required
               />
             </div>
@@ -129,7 +129,7 @@ export default function SignupPage() {
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="you@example.com"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
                 required
               />
             </div>
@@ -139,7 +139,7 @@ export default function SignupPage() {
                 Mobile Number <span className="text-neutral-400 font-normal">(Bangladesh)</span>
               </label>
               <div className="flex">
-                <span className="inline-flex items-center px-3.5 rounded-l-xl border border-r-0 border-neutral-200 bg-neutral-50 text-sm text-neutral-600 font-semibold">
+                <span className="inline-flex items-center px-3.5 rounded-l-xl border border-r-0 border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-800 text-sm text-neutral-600 font-semibold">
                   +880
                 </span>
                 <input
@@ -150,7 +150,7 @@ export default function SignupPage() {
                     setForm({ ...form, phone: val });
                   }}
                   placeholder="01XXXXXXXXX"
-                  className="w-full px-4 py-3 rounded-r-xl border border-neutral-200 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all font-mono"
+                  className="w-full px-4 py-3 rounded-r-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all font-mono"
                   required
                   maxLength={11}
                 />
@@ -164,7 +164,7 @@ export default function SignupPage() {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="At least 6 characters"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
                 required
               />
             </div>
@@ -176,7 +176,7 @@ export default function SignupPage() {
                 value={form.confirmPassword}
                 onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
                 placeholder="Repeat password"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
                 required
               />
             </div>
