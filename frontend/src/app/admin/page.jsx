@@ -12,6 +12,8 @@ import {
   AlertTriangle,
   Eye,
   ArrowUpRight,
+  Receipt,
+  Banknote,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -85,12 +87,19 @@ function CustomTooltip({ active, payload, label }) {
   );
 }
 
+const PAYMENT_LABELS = { cash: 'Cash', bkash: 'bKash', nagad: 'Nagad', card: 'Card', other: 'Other' };
+
+const taka = (v) =>
+  `৳${Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [recentSales, setRecentSales] = useState([]);
 
   useEffect(() => {
     loadStats();
+    loadRecentSales();
   }, []);
 
   const loadStats = async () => {
@@ -101,6 +110,15 @@ export default function AdminDashboard() {
       console.error('Failed to load dashboard stats:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadRecentSales = async () => {
+    try {
+      const data = await api.getSales({ limit: 5 });
+      setRecentSales(data.sales || []);
+    } catch {
+      // Older backend without /api/sales yet — panel just stays empty.
     }
   };
 
@@ -148,8 +166,15 @@ export default function AdminDashboard() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <a
-            href="/admin/products"
+            href="/admin/sell"
             className="px-4 py-2.5 bg-[#7B1E3B] hover:bg-[#651828] text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2"
+          >
+            <Receipt className="w-4 h-4" />
+            Sell Generator
+          </a>
+          <a
+            href="/admin/products"
+            className="px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-xl border border-neutral-700 transition-all flex items-center gap-2"
           >
             <Package className="w-4 h-4" />
             + Add Product
@@ -204,6 +229,41 @@ export default function AdminDashboard() {
           icon={Users}
           color="bg-purple-600"
         />
+      </div>
+
+      {/* Offline Shop Sales */}
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide flex items-center gap-2">
+            <Receipt className="w-4 h-4 text-primary-400" /> Offline Shop Sales
+          </h3>
+          <a href="/admin/sell" className="text-sm text-primary-400 hover:text-primary-300 flex items-center gap-1">
+            Open Sell Generator <ArrowUpRight className="w-3 h-3" />
+          </a>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatCard
+            title="Offline Sales Today"
+            value={taka(stats.offlineSales?.today)}
+            subtitle={`${stats.offlineSales?.todayCount || 0} sale${stats.offlineSales?.todayCount === 1 ? '' : 's'} today`}
+            icon={Banknote}
+            color="bg-emerald-600"
+          />
+          <StatCard
+            title="Offline Sales This Month"
+            value={taka(stats.offlineSales?.monthly)}
+            subtitle="Included in total revenue above"
+            icon={Receipt}
+            color="bg-teal-600"
+          />
+          <StatCard
+            title="Offline Sales (All Time)"
+            value={taka(stats.offlineSales?.total)}
+            subtitle={`${stats.offlineSales?.totalCount || 0} total shop sales recorded`}
+            icon={DollarSign}
+            color="bg-[#7B1E3B]"
+          />
+        </div>
       </div>
 
       {/* Charts Row */}
@@ -292,7 +352,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Bottom Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Recent Orders */}
         <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
           <div className="flex items-center justify-between mb-6">
@@ -340,6 +400,55 @@ export default function AdminDashboard() {
           ) : (
             <div className="flex items-center justify-center h-48 text-neutral-500">
               No orders yet
+            </div>
+          )}
+        </div>
+
+        {/* Recent Offline Sales */}
+        <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-semibold text-white">Recent Offline Sales</h3>
+            <a href="/admin/sell" className="text-sm text-primary-400 hover:text-primary-300 flex items-center gap-1">
+              Sell Generator <ArrowUpRight className="w-3 h-3" />
+            </a>
+          </div>
+          {recentSales.length > 0 ? (
+            <div className="space-y-3">
+              {recentSales.map((sale) => (
+                <div
+                  key={sale._id}
+                  className="flex items-center justify-between p-3 rounded-xl bg-neutral-800/50 hover:bg-neutral-800 transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg bg-neutral-700 flex items-center justify-center flex-shrink-0">
+                      <Receipt className="w-5 h-5 text-neutral-300" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white">{sale.saleNumber}</p>
+                      <p className="text-xs text-neutral-500 truncate">
+                        {(sale.items || []).map((i) => `${i.name} ×${i.quantity}`).join(', ')}
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {sale.customer?.name ? `${sale.customer.name} · ` : ''}
+                        {new Date(sale.createdAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right flex-shrink-0">
+                    <p className="text-sm font-semibold text-white">{taka(sale.total)}</p>
+                    <span className="inline-block text-xs px-2 py-0.5 rounded-full font-medium bg-neutral-700 text-neutral-300">
+                      {PAYMENT_LABELS[sale.paymentMethod] || sale.paymentMethod || 'Cash'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-48 text-neutral-500 gap-2">
+              <p>No offline sales yet</p>
+              <a href="/admin/sell" className="text-sm text-primary-400 hover:text-primary-300">
+                Record your first shop sale
+              </a>
             </div>
           )}
         </div>

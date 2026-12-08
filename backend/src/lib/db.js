@@ -44,11 +44,17 @@ export function genId() {
   return crypto.randomBytes(8).toString('hex');
 }
 
-function buildSchema(name) {
+function buildSchema(name, options = {}) {
   const schema = new mongoose.Schema(
     { _id: { type: String } },
     { strict: false, timestamps: true, minimize: false }
   );
+  // Apply caller-declared indexes (e.g. the products text index used by
+  // $text search). These were previously stored but never applied, so no
+  // secondary indexes were ever created.
+  for (const idx of options.indexes || []) {
+    if (idx?.key) schema.index(idx.key, idx.options || {});
+  }
   // Hide the password hash by default; opt in with .select('+password').
   if (name === 'users') {
     schema.path('password', { type: String, select: false });
@@ -183,7 +189,7 @@ class MQuery {
 
 export function defineCollection(name, options = {}) {
   if (!modelCache[name]) {
-    modelCache[name] = mongoose.model(name, buildSchema(name), name);
+    modelCache[name] = mongoose.model(name, buildSchema(name, options), name);
   }
   const model = modelCache[name];
   const opts = options || {};

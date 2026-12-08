@@ -91,8 +91,21 @@ const start = async () => {
   try {
     await db.connect(process.env.MONGODB_URI);
 
-    // Ensure Product indexes are created (text index + compound indexes)
+    // Ensure Product indexes are created (text index + compound indexes).
+    // MongoDB allows only one text index per collection, so drop any stale
+    // text index on different fields first — otherwise creation fails and
+    // every $text search errors with "text index required for $text query".
     try {
+      const existingIndexes = await Product.model.collection.listIndexes().toArray();
+      for (const idx of existingIndexes) {
+        const values = Object.values(idx.key || {});
+        const isTextIndex = values.includes('text');
+        const isOurTextIndex =
+          idx.key?.name === 'text' && idx.key?.description === 'text' && idx.key?.tags === 'text';
+        if (isTextIndex && !isOurTextIndex) {
+          await Product.model.dropIndex(idx.name);
+        }
+      }
       await Product.model.syncIndexes();
       console.log('[db] Product indexes synced');
     } catch (e) {

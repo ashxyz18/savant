@@ -63,21 +63,40 @@ export const getProducts = async (req, res) => {
     };
     const sortObj = sortMap[sort] || { createdAt: -1 };
 
-    const total = await Product.countDocuments(filter);
-    const products = await Product.find(filter)
-      .sort(sortObj)
-      .skip((page - 1) * limit)
-      .limit(Number(limit));
+    const runQuery = async (queryFilter) => {
+      const total = await Product.countDocuments(queryFilter);
+      const products = await Product.find(queryFilter)
+        .sort(sortObj)
+        .skip((page - 1) * limit)
+        .limit(Number(limit));
+      return {
+        products,
+        pagination: {
+          total,
+          page: Number(page),
+          pages: Math.ceil(total / limit),
+          limit: Number(limit),
+        },
+      };
+    };
 
-    res.json({
-      products,
-      pagination: {
-        total,
-        page: Number(page),
-        pages: Math.ceil(total / limit),
-        limit: Number(limit),
-      },
-    });
+    try {
+      res.json(await runQuery(filter));
+    } catch (error) {
+      // A missing text index (e.g. on a fresh database before the startup
+      // index sync has run) must never break search entirely — fall back
+      // to a case-insensitive regex match instead.
+      if (search && /text index/i.test(error.message || '')) {
+        const { $text, ...rest } = filter;
+        const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const fallbackFilter = {
+          ...rest,
+          $or: [{ name: rx }, { sku: rx }, { description: rx }, { tags: rx }, { category: rx }],
+        };
+        return res.json(await runQuery(fallbackFilter));
+      }
+      throw error;
+    }
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
