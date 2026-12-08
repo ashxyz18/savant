@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 const TABS = [
   { key: 'Dashboard', label: 'Home', icon: '⌂' },
   { key: 'Products', label: 'Products', icon: '▦' },
+  { key: 'Sell', label: 'Sell', icon: '৳' },
   { key: 'Inventory', label: 'Stock', icon: '≣' },
 ];
 

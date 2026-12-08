@@ -1,6 +1,7 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
+import Sale from '../models/Sale.js';
 
 export const getDashboardStats = async (req, res) => {
   try {
@@ -21,6 +22,21 @@ export const getDashboardStats = async (req, res) => {
     const monthlyRevenue = await Order.aggregate([
       { $match: { paymentStatus: 'paid', createdAt: { $gte: startOfMonth } } },
       { $group: { _id: null, total: { $sum: '$total' } } },
+    ]);
+
+    // Offline shop sales (Sell Generator) count as revenue too
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const offlineTotal = await Sale.aggregate([
+      { $group: { _id: null, total: { $sum: '$total' }, count: { $sum: 1 } } },
+    ]);
+    const offlineMonthly = await Sale.aggregate([
+      { $match: { createdAt: { $gte: startOfMonth } } },
+      { $group: { _id: null, total: { $sum: '$total' }, count: { $sum: 1 } } },
+    ]);
+    const offlineToday = await Sale.aggregate([
+      { $match: { createdAt: { $gte: startOfToday } } },
+      { $group: { _id: null, total: { $sum: '$total' }, count: { $sum: 1 } } },
     ]);
 
     // Last month revenue
@@ -111,7 +127,7 @@ export const getDashboardStats = async (req, res) => {
       },
     ]);
 
-    const currentMonthRev = monthlyRevenue[0]?.total || 0;
+    const currentMonthRev = (monthlyRevenue[0]?.total || 0) + (offlineMonthly[0]?.total || 0);
     const lastMonthRev = lastMonthRevenue[0]?.total || 0;
     const revenueGrowth = lastMonthRev > 0
       ? (((currentMonthRev - lastMonthRev) / lastMonthRev) * 100).toFixed(1)
@@ -119,9 +135,16 @@ export const getDashboardStats = async (req, res) => {
 
     res.json({
       revenue: {
-        total: totalRevenue[0]?.total || 0,
+        total: (totalRevenue[0]?.total || 0) + (offlineTotal[0]?.total || 0),
         monthly: currentMonthRev,
         growth: Number(revenueGrowth),
+      },
+      offlineSales: {
+        total: offlineTotal[0]?.total || 0,
+        monthly: offlineMonthly[0]?.total || 0,
+        today: offlineToday[0]?.total || 0,
+        todayCount: offlineToday[0]?.count || 0,
+        totalCount: offlineTotal[0]?.count || 0,
       },
       orders: {
         total: totalOrders,

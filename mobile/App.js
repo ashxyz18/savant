@@ -13,6 +13,7 @@ import ProductsScreen from './src/screens/ProductsScreen';
 import InventoryScreen from './src/screens/InventoryScreen';
 import ProductFormScreen from './src/screens/ProductFormScreen';
 import BarcodeScreen from './src/screens/BarcodeScreen';
+import SellScreen from './src/screens/SellScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -42,6 +43,7 @@ function RootNavigator() {
           <Stack.Screen name="Dashboard" component={DashboardScreen} options={{ title: 'SAVANT Admin' }} />
           <Stack.Screen name="Products" component={ProductsScreen} options={{ title: 'Products' }} />
           <Stack.Screen name="Inventory" component={InventoryScreen} options={{ title: 'Inventory' }} />
+          <Stack.Screen name="Sell" component={SellScreen} options={{ title: 'Sell Generator' }} />
           <Stack.Screen
             name="ProductForm"
             component={ProductFormScreen}

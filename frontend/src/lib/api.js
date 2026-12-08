@@ -174,6 +174,24 @@ class ApiClient {
     return this.delete(`/orders/${id}`);
   }
 
+  // Offline shop sales (Sell Generator) — creating a sale deducts website
+  // stock; deleting (undoing) a sale restores it.
+  createSale(data) {
+    return this.post('/sales', data);
+  }
+
+  getSales(params = {}) {
+    return this.get('/sales', params);
+  }
+
+  getSale(id) {
+    return this.get(`/sales/${id}`);
+  }
+
+  deleteSale(id) {
+    return this.delete(`/sales/${id}`);
+  }
+
   // Categories
   getCategories() {
     return this.get('/categories');

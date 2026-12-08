@@ -91,6 +91,12 @@ export const api = {
   },
 
   barcodeUrl: (id) => `${BASE_URL}/products/${id}/barcode`,
+
+  // Offline shop sales (Sell Generator) — creating deducts website stock,
+  // deleting (undo) restores it.
+  createSale: (data) => request('/sales', { method: 'POST', body: data }),
+  getSales: (params = {}) => request(`/sales${qs(params)}`),
+  deleteSale: (id) => request(`/sales/${id}`, { method: 'DELETE' }),
 };
 
 export const formatBDT = (v) => {

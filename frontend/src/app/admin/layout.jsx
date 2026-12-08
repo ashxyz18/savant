@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Bell,
   Settings,
+  Receipt,
 } from 'lucide-react';
 import { useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
@@ -27,6 +28,7 @@ const navItems = [
   { label: 'Dashboard', icon: LayoutDashboard, href: '/admin' },
   { label: 'Products', icon: Package, href: '/admin/products' },
   { label: 'Inventory', icon: Package2, href: '/admin/inventory' },
+  { label: 'Sell Generator', icon: Receipt, href: '/admin/sell' },
   { label: 'Orders', icon: ShoppingCart, href: '/admin/orders' },
   { label: 'Categories', icon: Tags, href: '/admin/categories' },
   { label: 'Brands', icon: Award, href: '/admin/brands' },

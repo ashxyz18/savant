@@ -70,10 +70,16 @@ export default function DashboardScreen({ navigation }) {
               <StatCard label="Low stock (≤10)" value={String(stats.products?.lowStock ?? 0)} accent="#ffd27a" />
               <StatCard label="Out of stock" value={String(stats.products?.outOfStock ?? 0)} accent="#ff9a9a" />
               <StatCard label="Customers" value={String(stats.customers?.total ?? 0)} />
+              <StatCard label="Offline sales today" value={formatBDT(stats.offlineSales?.today)} accent="#9ee6a8" />
+              <StatCard label="Offline sales (total)" value={formatBDT(stats.offlineSales?.total)} />
             </View>
 
             <Text style={styles.section}>Quick actions</Text>
             <View style={styles.actions}>
+              <TouchableOpacity style={styles.action} onPress={() => navigation.navigate('Sell')}>
+                <Text style={styles.actionIcon}>৳</Text>
+                <Text style={styles.actionText}>Sell in shop</Text>
+              </TouchableOpacity>
               <TouchableOpacity style={styles.action} onPress={() => navigation.navigate('Products')}>
                 <Text style={styles.actionIcon}>▦</Text>
                 <Text style={styles.actionText}>Manage products</Text>
