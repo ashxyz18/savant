@@ -2,6 +2,7 @@ import express from 'express';
 import {
   getProducts,
   getProduct,
+  getProductByBarcode,
   createProduct,
   bulkCreateProducts,
   updateProduct,
@@ -19,6 +20,8 @@ const router = express.Router();
 // Public routes
 router.get('/', getProducts);
 router.get('/low-stock', getLowStockProducts);
+// Barcode/SKU scan lookup (Sell Generator camera + HID scanners) — admin only.
+router.get('/barcode/:code', protect, adminOnly, getProductByBarcode);
 router.get('/:id/barcode', generateBarcode);
 router.get('/:id', getProduct);
 router.post('/barcodes/bulk', generateBulkBarcodes);

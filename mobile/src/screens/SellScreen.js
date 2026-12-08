@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, StyleSheet,
-  TouchableOpacity, RefreshControl, Alert, ActivityIndicator, Image,
+  TouchableOpacity, RefreshControl, Alert, ActivityIndicator, Image, Modal,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { api, formatBDT } from '../api';
 import BottomBar from '../components/BottomBar';
 
@@ -34,6 +35,14 @@ export default function SellScreen({ navigation }) {
   const [summary, setSummary] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const timer = useRef(null);
+
+  // Camera barcode scanner (expo-camera) + HID wedge scanners (they type
+  // into the focused search box and press Enter — see onSubmitEditing).
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanFeedback, setScanFeedback] = useState('');
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
+  const lastScanRef = useRef({ code: '', time: 0 });
+  const scanBusyRef = useRef(false);
 
   const loadResults = useCallback(async (q = '') => {
     try {
@@ -86,6 +95,34 @@ export default function SellScreen({ navigation }) {
       const quantity = Math.min((prev[product._id]?.quantity || 0) + 1, Number(product.stock) || 0);
       return { ...prev, [product._id]: { product, quantity: Math.max(quantity, 1) } };
     });
+  };
+
+  // Look a scanned code (camera or HID scanner) up and add it to the bill.
+  const handleScanCode = async (rawCode) => {
+    const code = String(rawCode || '').trim();
+    if (!code || scanBusyRef.current) return;
+    const now = Date.now();
+    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 1500) return;
+    lastScanRef.current = { code, time: now };
+    scanBusyRef.current = true;
+    try {
+      const product = await api.getProductByBarcode(code);
+      if (Number(product.stock) <= 0) {
+        setScanFeedback(`${product.name} is out of stock`);
+        return;
+      }
+      addToCart(product);
+      setScanFeedback(`${product.name} added to bill`);
+    } catch (e) {
+      setScanFeedback(e.message || 'No product found for that barcode');
+    } finally {
+      scanBusyRef.current = false;
+    }
+  };
+
+  const closeScanner = () => {
+    setShowScanner(false);
+    setScanFeedback('');
   };
 
   const updateQuantity = (id, quantity) => {
@@ -185,14 +222,33 @@ export default function SellScreen({ navigation }) {
         ) : null}
 
         <Text style={styles.section}>1 · Pick products</Text>
-        <TextInput
-          style={styles.search}
-          placeholder="Search products or SKU…"
-          placeholderTextColor="#7a5f6e"
-          value={search}
-          onChangeText={setSearch}
-          returnKeyType="search"
-        />
+        <View style={styles.scanRow}>
+          <TextInput
+            style={[styles.search, styles.scanInput]}
+            placeholder="Search products or SKU…"
+            placeholderTextColor="#7a5f6e"
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="characters"
+            onSubmitEditing={(e) => {
+              // Bluetooth/USB HID scanners type the code + Enter here.
+              handleScanCode(e.nativeEvent.text);
+              setSearch('');
+            }}
+          />
+          <TouchableOpacity
+            style={styles.scanBtn}
+            activeOpacity={0.85}
+            onPress={() => { setScanFeedback(''); setShowScanner(true); }}
+          >
+            <Text style={styles.scanBtnText}>▥ Scan</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.scanHint}>
+          Scan with the camera button, or tap the search box and use a Bluetooth/USB barcode scanner.
+        </Text>
         {error ? <Text style={styles.error}>{error}</Text> : null}
         {searching ? (
           <ActivityIndicator color="#d9c3a0" style={{ marginVertical: 16 }} />
@@ -346,6 +402,41 @@ export default function SellScreen({ navigation }) {
           ))
         )}
       </ScrollView>
+
+      <Modal visible={showScanner} animationType="slide" onRequestClose={closeScanner}>
+        <View style={styles.scannerScreen}>
+          <View style={styles.scannerHeader}>
+            <Text style={styles.scannerTitle}>Scan product barcode</Text>
+            <TouchableOpacity onPress={closeScanner} hitSlop={10}>
+              <Text style={styles.scannerClose}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          {cameraPermission?.granted ? (
+            <CameraView
+              style={styles.cameraView}
+              facing="back"
+              barcodeScannerSettings={{
+                barcodeTypes: ['code128', 'ean13', 'ean8', 'upc_a', 'upc_e', 'code39', 'qr'],
+              }}
+              onBarcodeScanned={({ data }) => handleScanCode(data)}
+            />
+          ) : (
+            <View style={styles.permissionBox}>
+              <Text style={styles.permissionText}>
+                SAVANT Admin needs camera access to scan barcodes.
+              </Text>
+              <TouchableOpacity style={styles.permissionBtn} onPress={requestCameraPermission} activeOpacity={0.85}>
+                <Text style={styles.permissionBtnText}>Allow camera</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          <Text style={styles.scanFeedback}>{scanFeedback || 'Point the camera at a barcode label…'}</Text>
+          <TouchableOpacity style={styles.doneBtn} onPress={closeScanner} activeOpacity={0.85}>
+            <Text style={styles.doneBtnText}>Done — back to bill</Text>
+          </TouchableOpacity>
+        </View>
+      </Modal>
+
       <BottomBar navigation={navigation} current="Sell" />
     </View>
   );
@@ -371,6 +462,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#2e1622', borderWidth: 1, borderColor: '#4a2b3d',
     borderRadius: 12, color: '#fff', paddingHorizontal: 14, paddingVertical: 11,
   },
+  scanRow: { flexDirection: 'row', gap: 10 },
+  scanInput: { flex: 1 },
+  scanBtn: { backgroundColor: '#7B1E3B', borderRadius: 12, paddingHorizontal: 16, justifyContent: 'center' },
+  scanBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  scanHint: { color: '#7a5f6e', fontSize: 12, marginTop: 8 },
+  scannerScreen: { flex: 1, backgroundColor: '#1a0b12' },
+  scannerHeader: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: 18, paddingTop: 22, paddingBottom: 14,
+  },
+  scannerTitle: { color: '#f4ece0', fontSize: 19, fontWeight: '800' },
+  scannerClose: { color: '#d9c3a0', fontSize: 20, fontWeight: '800', paddingHorizontal: 8 },
+  cameraView: { flex: 1, marginHorizontal: 18, borderRadius: 16, overflow: 'hidden' },
+  permissionBox: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
+  permissionText: { color: '#a8899b', textAlign: 'center', fontSize: 15, lineHeight: 21 },
+  permissionBtn: { backgroundColor: '#7B1E3B', borderRadius: 12, paddingHorizontal: 22, paddingVertical: 12, marginTop: 18 },
+  permissionBtnText: { color: '#fff', fontWeight: '800' },
+  scanFeedback: { color: '#d9c3a0', textAlign: 'center', fontSize: 15, fontWeight: '700', paddingHorizontal: 18, paddingVertical: 16, minHeight: 52 },
+  doneBtn: { backgroundColor: '#2e1622', borderWidth: 1, borderColor: '#4a2b3d', borderRadius: 12, marginHorizontal: 18, marginBottom: 26, paddingVertical: 13, alignItems: 'center' },
+  doneBtnText: { color: '#f4ece0', fontWeight: '800' },
   productRow: {
     flexDirection: 'row', backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230',
     borderRadius: 16, padding: 10, alignItems: 'center', marginTop: 10,

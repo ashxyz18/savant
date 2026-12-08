@@ -91,6 +91,7 @@ export const api = {
   },
 
   barcodeUrl: (id) => `${BASE_URL}/products/${id}/barcode`,
+  getProductByBarcode: (code) => request(`/products/barcode/${encodeURIComponent(code)}`),
 
   // Offline shop sales (Sell Generator) — creating deducts website stock,
   // deleting (undo) restores it.

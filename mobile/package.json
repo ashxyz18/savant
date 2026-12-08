@@ -12,6 +12,7 @@
     "@react-navigation/native": "^6.1.18",
     "@react-navigation/native-stack": "^6.11.0",
     "expo": "58",
+    "expo-camera": "~58.0.14",
     "expo-image-picker": "~58.0.10",
     "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",

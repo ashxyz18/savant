@@ -137,6 +137,10 @@ class ApiClient {
     return this.get('/products/low-stock', { threshold });
   }
 
+  getProductByBarcode(code) {
+    return this.get(`/products/barcode/${encodeURIComponent(code)}`);
+  }
+
   getBarcodeUrl(id) {
     return `${this.baseUrl}/products/${encodeURIComponent(id)}/barcode`;
   }

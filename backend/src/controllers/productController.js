@@ -118,6 +118,32 @@ export const getProduct = async (req, res) => {
   }
 };
 
+// Scan-to-product lookup: printed barcodes encode the SKU (Code 128), so a
+// scanned code matches sku first, then an optional barcode field, then the
+// product id (labels printed before SKUs existed encode the id).
+export const getProductByBarcode = async (req, res) => {
+  try {
+    const code = String(req.params.code || '').trim();
+    if (!code) {
+      return res.status(400).json({ message: 'Barcode code is required' });
+    }
+
+    const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const exact = new RegExp(`^${escaped}$`, 'i');
+    const or = [{ sku: exact }, { barcode: exact }];
+    if (/^[a-f\d]{24}$/i.test(code)) or.push({ _id: code });
+
+    const product = await Product.findOne({ $or: or });
+    if (!product) {
+      return res.status(404).json({ message: `No product found for barcode ${code}` });
+    }
+
+    res.json(product);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
 export const generateSKU = async (category = 'GEN') => {
   const prefix = {
     men: 'MN',

@@ -5,7 +5,7 @@ import api from '../../../lib/api';
 import { getImageUrl } from '../../../lib/image';
 import { formatBDT } from '../../../lib/format';
 import {
-  Search, Plus, Minus, X, Receipt, Printer, Undo2, CheckCircle2, Loader2, Package,
+  Search, Plus, Minus, X, Receipt, Printer, Undo2, CheckCircle2, Loader2, Package, ScanBarcode,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -40,6 +40,15 @@ export default function AdminSellPage() {
   const [summary, setSummary] = useState(null);
   const [undoingId, setUndoingId] = useState(null);
   const searchTimer = useRef(null);
+
+  // Barcode scanning: camera (html5-qrcode), the scan field (HID wedge
+  // scanners typing into it), and a global wedge listener for scanners
+  // while no input is focused.
+  const [scanCode, setScanCode] = useState('');
+  const [showScanner, setShowScanner] = useState(false);
+  const scanInputRef = useRef(null);
+  const scannerRef = useRef(null);
+  const lastScanRef = useRef({ code: '', time: 0 });
 
   const loadResults = useCallback(async (q) => {
     try {
@@ -103,6 +112,127 @@ export default function AdminSellPage() {
       };
     });
   };
+
+  // Look a scanned/typed code up and put the product straight on the bill.
+  const handleScanCode = useCallback(async (rawCode) => {
+    const code = String(rawCode || '').trim();
+    if (!code) return;
+    const now = Date.now();
+    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 1500) return;
+    lastScanRef.current = { code, time: now };
+    try {
+      const product = await api.getProductByBarcode(code);
+      if (Number(product.stock) <= 0) {
+        toast.error(`${product.name} is out of stock`);
+        return;
+      }
+      setCart((prev) => {
+        const existing = prev[product._id];
+        const quantity = Math.min((existing?.quantity || 0) + 1, Number(product.stock) || 0);
+        return {
+          ...prev,
+          [product._id]: {
+            product,
+            quantity: Math.max(quantity, 1),
+            price: existing?.price ?? Number(product.price) ?? 0,
+          },
+        };
+      });
+      toast.success(`${product.name} added to bill`);
+      setScanCode('');
+      scanInputRef.current?.focus();
+    } catch (error) {
+      toast.error(error.message || 'Product not found for that barcode');
+    }
+  }, []);
+
+  const stopScanner = useCallback(async () => {
+    if (scannerRef.current) {
+      try {
+        await scannerRef.current.stop();
+      } catch {
+        // Already stopped.
+      }
+      scannerRef.current = null;
+    }
+    setShowScanner(false);
+  }, []);
+
+  // Start the camera scanner once the modal (and its mount div) exists.
+  useEffect(() => {
+    if (!showScanner) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { Html5Qrcode, Html5QrcodeSupportedFormats } = await import('html5-qrcode');
+        if (cancelled || !document.getElementById('sell-barcode-reader')) return;
+        const scanner = new Html5Qrcode('sell-barcode-reader');
+        scannerRef.current = scanner;
+        const formats = [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.QR_CODE,
+        ].filter(Boolean);
+        const config = { fps: 10, qrbox: { width: 280, height: 180 }, formatsToSupport: formats };
+        try {
+          await scanner.start({ facingMode: { exact: 'environment' } }, config, (decodedText) => {
+            handleScanCode(decodedText);
+          }, () => {});
+        } catch {
+          await scanner.start({ facingMode: 'environment' }, config, (decodedText) => {
+            handleScanCode(decodedText);
+          }, () => {});
+        }
+      } catch (error) {
+        toast.error(error?.message || 'Could not open the camera — check browser permissions');
+        setShowScanner(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showScanner, handleScanCode]);
+
+  useEffect(() => () => {
+    if (scannerRef.current) {
+      scannerRef.current.stop().catch(() => {});
+      scannerRef.current = null;
+    }
+  }, []);
+
+  // HID wedge scanners (USB/Bluetooth) type very fast and end with Enter.
+  // Capture that burst anywhere on the page except inside form fields.
+  useEffect(() => {
+    if (showScanner) return undefined;
+    const wedge = { buffer: '', last: 0 };
+    const onKeyDown = (e) => {
+      const target = e.target;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+      const now = Date.now();
+      if (e.key === 'Enter') {
+        if (wedge.buffer.length >= 3 && now - wedge.last < 300) {
+          e.preventDefault();
+          handleScanCode(wedge.buffer);
+        }
+        wedge.buffer = '';
+        wedge.last = now;
+        return;
+      }
+      if (e.key?.length === 1) {
+        if (now - wedge.last > 100) wedge.buffer = '';
+        wedge.buffer += e.key;
+        wedge.last = now;
+        if (wedge.buffer.length > 64) wedge.buffer = wedge.buffer.slice(-64);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showScanner, handleScanCode]);
 
   const updateQuantity = (id, quantity) => {
     const max = Number(cart[id]?.product.stock) || 0;
@@ -320,6 +450,39 @@ export default function AdminSellPage() {
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
         {/* Product picker */}
         <div className="lg:col-span-3 bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
+          {/* Barcode scan: camera button + field for HID scanners */}
+          <div className="flex gap-2 mb-2">
+            <div className="relative flex-1">
+              <ScanBarcode className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
+              <input
+                ref={scanInputRef}
+                type="text"
+                inputMode="text"
+                autoComplete="off"
+                placeholder="Scan barcode here (camera or USB/Bluetooth scanner)…"
+                value={scanCode}
+                onChange={(e) => setScanCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleScanCode(scanCode);
+                  }
+                }}
+                className={`${inputClass} pl-12`}
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowScanner(true)}
+              className="inline-flex items-center gap-2 px-5 py-3 bg-primary-500 hover:bg-primary-600 text-white font-medium rounded-xl transition-colors flex-shrink-0"
+            >
+              <ScanBarcode className="w-5 h-5" />
+              <span className="hidden sm:inline">Camera scan</span>
+            </button>
+          </div>
+          <p className="text-[11px] text-neutral-500 mb-4">
+            Point the camera at a product barcode, or just scan with your USB/Bluetooth scanner — the product goes straight onto the bill. Works even without clicking anything.
+          </p>
           <div className="relative mb-4">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
             <input
@@ -571,6 +734,41 @@ export default function AdminSellPage() {
           </div>
         )}
       </div>
+
+      {/* Camera barcode scanner */}
+      {showScanner && (
+        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-neutral-900 border border-neutral-700 rounded-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
+              <h3 className="text-white font-bold flex items-center gap-2">
+                <ScanBarcode className="w-5 h-5 text-primary-400" />
+                Scan product barcode
+              </h3>
+              <button
+                type="button"
+                onClick={stopScanner}
+                className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                title="Close scanner"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div id="sell-barcode-reader" className="w-full min-h-[280px] bg-black" />
+            <p className="text-neutral-400 text-sm text-center px-5 py-4">
+              Point the camera at a barcode label. Products are added to the bill automatically — keep scanning for the next item.
+            </p>
+            <div className="px-5 pb-5">
+              <button
+                type="button"
+                onClick={stopScanner}
+                className="w-full px-6 py-3 bg-neutral-800 hover:bg-neutral-700 text-white font-medium rounded-xl transition-colors"
+              >
+                Done — back to bill
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
