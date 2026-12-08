@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { ThemeProvider } from '../context/ThemeContext';
+import { WishlistProvider } from '../context/WishlistContext';
 import { Toaster } from 'react-hot-toast';
 
 const ChatBox = dynamic(() => import('../components/ChatBox'), {
@@ -15,6 +16,7 @@ const ChatBox = dynamic(() => import('../components/ChatBox'), {
 export function Providers({ children }) {
   return (
     <ThemeProvider>
+    <WishlistProvider>
     <AuthProvider>
       <CartProvider>
         {children}
@@ -39,6 +41,7 @@ export function Providers({ children }) {
         <ChatBox />
       </CartProvider>
     </AuthProvider>
+    </WishlistProvider>
     </ThemeProvider>
   );
 }

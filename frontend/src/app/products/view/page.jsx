@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import api from '../../../lib/api';
 import { useCart } from '../../../context/CartContext';
+import { useWishlist } from '../../../context/WishlistContext';
 import { getImageUrl } from '../../../lib/image';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
@@ -69,6 +70,7 @@ function ProductDetailPage() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id');
   const { addItem } = useCart();
+  const { has: wishlistHas, toggle: wishlistToggle } = useWishlist();
 
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -76,7 +78,7 @@ function ProductDetailPage() {
   const [selectedColor, setSelectedColor] = useState(0);
   const [selectedSize, setSelectedSize] = useState(0);
   const [activeImage, setActiveImage] = useState(0);
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const isWishlisted = product ? wishlistHas(product._id) : false;
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [activeTab, setActiveTab] = useState('description');
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -160,7 +162,7 @@ function ProductDetailPage() {
     : product.discount || 0;
 
   return (
-    <div className="min-h-screen bg-white dark:bg-neutral-900 animate-fade-in">
+    <div className="min-h-screen bg-white dark:bg-neutral-900 animate-fade-in pb-24 lg:pb-0">
       {/* Back Navigation & Breadcrumb */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
         <button
@@ -223,7 +225,7 @@ function ProductDetailPage() {
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    setIsWishlisted(!isWishlisted);
+                    wishlistToggle(product._id);
                     toast.success(isWishlisted ? 'Removed from wishlist' : 'Added to wishlist!');
                   }}
                   className="p-2.5 bg-white/90 backdrop-blur-md rounded-xl shadow-md hover:bg-white dark:bg-neutral-900 transition-all active:scale-95"
@@ -410,6 +412,31 @@ function ProductDetailPage() {
                 >
                   Buy Now — Fast Checkout
                 </button>
+              </div>
+
+              {/* Sticky buy bar (mobile) */}
+              <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md border-t border-neutral-200 dark:border-neutral-800 pb-[env(safe-area-inset-bottom)]">
+                <div className="flex items-center gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-base font-extrabold text-neutral-900 dark:text-white leading-tight">{formatBDT(product.price)}</p>
+                    {product.originalPrice && (
+                      <p className="text-[11px] text-neutral-400 line-through leading-tight">{formatBDT(product.originalPrice)}</p>
+                    )}
+                  </div>
+                  <button
+                    onClick={handleAddToCart}
+                    className="flex items-center justify-center gap-1.5 px-4 py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 font-bold rounded-xl active:scale-[0.98] text-sm"
+                  >
+                    <ShoppingCart size={16} />
+                    Add
+                  </button>
+                  <button
+                    onClick={handleBuyNow}
+                    className="flex-1 py-3 bg-[#7B1E3B] text-white font-bold rounded-xl active:scale-[0.98] text-sm"
+                  >
+                    Buy Now
+                  </button>
+                </div>
               </div>
 
               {/* Share button & Delivery info */}

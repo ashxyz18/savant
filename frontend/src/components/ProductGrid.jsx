@@ -5,7 +5,7 @@ import ProductCard from './ProductCard';
 import api from '../lib/api';
 import { Filter, Grid, List, ChevronDown, Loader2, Package, SlidersHorizontal } from 'lucide-react';
 
-const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initialProducts = [], initialPagination = null }) => {
+const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initialProducts = [], initialPagination = null, initialSearch = '' }) => {
   const [viewMode, setViewMode] = useState('grid');
   const [sortBy, setSortBy] = useState('featured');
   const [showFilters, setShowFilters] = useState(false);
@@ -49,11 +49,15 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
         limit: pagination.limit,
         sort: sortBy,
       };
-      if (activeFilter && activeFilter !== 'all') {
-        params.category = activeFilter;
-      }
-      if (activeSubcategory) {
-        params.subcategory = activeSubcategory;
+      if (initialSearch) {
+        params.search = initialSearch;
+      } else {
+        if (activeFilter && activeFilter !== 'all') {
+          params.category = activeFilter;
+        }
+        if (activeSubcategory) {
+          params.subcategory = activeSubcategory;
+        }
       }
       const data = await api.getProducts(params);
       setProducts(data.products || []);
@@ -68,7 +72,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
     } finally {
       setLoading(false);
     }
-  }, [activeFilter, activeSubcategory, sortBy, pagination.page, pagination.limit]);
+  }, [activeFilter, activeSubcategory, sortBy, pagination.page, pagination.limit, initialSearch]);
 
   useEffect(() => {
     if (skipInitialFetchRef.current) {
@@ -83,6 +87,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
   }, [activeFilter, activeSubcategory, sortBy]);
 
   const getCategoryTitle = () => {
+    if (initialSearch) return `Results for “${initialSearch}”`;
     const subcategoryLabel = activeSubcategory ? ` — ${activeSubcategory}` : '';
     switch (activeFilter) {
       case 'all': return 'All Products';

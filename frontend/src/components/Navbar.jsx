@@ -6,6 +6,9 @@ import { Search, ShoppingCart, Heart, User, Menu, X, ChevronDown, Sun, Moon } fr
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import { useWishlist } from '../context/WishlistContext';
+import SearchOverlay from './SearchOverlay';
+import WishlistDrawer from './WishlistDrawer';
 
 const navCategories = [
   {
@@ -64,6 +67,9 @@ const Navbar = () => {
   const { itemCount } = useCart();
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { count: wishlistCount } = useWishlist();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [wishlistOpen, setWishlistOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
   const [mobileSubmenu, setMobileSubmenu] = useState(null);
@@ -102,6 +108,7 @@ const Navbar = () => {
   };
 
   return (
+    <>
     <nav className="sticky top-0 z-50 bg-primary-900 border-b border-primary-800">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
@@ -209,17 +216,25 @@ const Navbar = () => {
               )}
             </button>
             {/* Search */}
-            <div className="hidden md:block relative">
-              <input
-                type="text"
-                placeholder="Search..."
-                className="pl-9 pr-4 py-2 bg-primary-800 border border-primary-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent w-44 text-sm text-white placeholder-primary-400 transition-all duration-200 focus:w-56"
-              />
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-primary-400 w-4 h-4" />
-            </div>
+            <button
+              onClick={() => setSearchOpen(true)}
+              aria-label="Search products"
+              className="p-2 rounded-lg hover:bg-primary-800 transition-colors"
+            >
+              <Search className="w-5 h-5 text-primary-200" />
+            </button>
 
-            <button className="p-2 rounded-lg hover:bg-primary-800 transition-colors">
+            <button
+              onClick={() => setWishlistOpen(true)}
+              aria-label="Open wishlist"
+              className="relative p-2 rounded-lg hover:bg-primary-800 transition-colors"
+            >
               <Heart className="w-5 h-5 text-primary-200" />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 bg-white text-primary-900 text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                  {wishlistCount > 9 ? '9+' : wishlistCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -248,14 +263,13 @@ const Navbar = () => {
           <div className="lg:hidden bg-primary-900 border-t border-primary-800 py-4 max-h-[80vh] overflow-y-auto">
             {/* Mobile Search */}
             <div className="px-4 mb-4">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search products..."
-                  className="w-full pl-9 pr-4 py-2.5 bg-primary-800 border border-primary-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-400 focus:border-transparent text-sm text-white placeholder-primary-400"
-                />
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-primary-400 w-4 h-4" />
-              </div>
+              <button
+                onClick={() => { setIsMenuOpen(false); setSearchOpen(true); }}
+                className="w-full flex items-center gap-3 pl-3 pr-4 py-2.5 bg-primary-800 border border-primary-700 rounded-lg text-sm text-primary-300"
+              >
+                <Search className="text-primary-400 w-4 h-4" />
+                Search products…
+              </button>
             </div>
 
             {/* Mobile Nav Categories */}
@@ -322,6 +336,9 @@ const Navbar = () => {
         )}
       </div>
     </nav>
+    <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+    <WishlistDrawer open={wishlistOpen} onClose={() => setWishlistOpen(false)} />
+    </>
   );
 };
 

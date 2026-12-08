@@ -28,7 +28,7 @@ const FilterTabs = ({ activeFilter, setActiveFilter }) => {
   };
 
   return (
-    <section className="sticky top-0 z-30 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-b border-neutral-100 shadow-sm">
+    <section className="sticky top-16 z-30 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md border-b border-neutral-100 dark:border-neutral-800 shadow-sm">
       <div className="container">
         <div className="flex items-center gap-1 py-3 overflow-x-auto scrollbar-hide">
           {tabs.map((tab) => (

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Heart, ShoppingCart, Eye, Check, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useWishlist } from '../context/WishlistContext';
 import { getImageUrl } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
@@ -52,7 +53,8 @@ ProductImage.displayName = 'ProductImage';
 const ProductCard = React.memo(({ product, onQuickView }) => {
   const router = useRouter();
   const { addItem, items } = useCart();
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const { has: wishlistHas, toggle: wishlistToggle } = useWishlist();
+  const isWishlisted = wishlistHas(product._id);
   const [isHovered, setIsHovered] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
 
@@ -97,11 +99,11 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
   const handleWishlist = useCallback((e) => {
     e.stopPropagation();
-    setIsWishlisted(!isWishlisted);
+    wishlistToggle(product._id);
     if (!isWishlisted) {
       toast.success('Added to wishlist');
     }
-  }, [isWishlisted]);
+  }, [isWishlisted, wishlistToggle, product._id]);
 
   const handleAddToCart = useCallback((e) => {
     e.stopPropagation();
@@ -133,7 +135,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleCardClick}
     >
-      <div className="relative aspect-square bg-neutral-50 dark:bg-neutral-800 overflow-hidden">
+      <div className="relative aspect-[4/5] bg-neutral-50 dark:bg-neutral-800 overflow-hidden">
         {product.images && product.images.length > 0 ? (
           <>
             <ProductImage
@@ -141,7 +143,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
               alt={product.name}
               width={CARD_IMAGE_WIDTH}
               height={CARD_IMAGE_HEIGHT}
-              className="object-cover transition-transform duration-300 hover:scale-105"
+              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
               loading="lazy"
             />
             {hasSecondImage && isHovered && (
@@ -150,7 +152,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
                 alt={`${product.name} - alternate view`}
                 width={CARD_IMAGE_WIDTH}
                 height={CARD_IMAGE_HEIGHT}
-                className="absolute inset-0 object-cover transition-opacity duration-300"
+                className="absolute inset-0 h-full w-full object-cover transition-opacity duration-300"
                 loading="lazy"
               />
             )}

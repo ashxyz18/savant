@@ -6,8 +6,12 @@ import { ArrowUp } from 'lucide-react';
 import Navbar from './components/Navbar';
 import AnnouncementBar from './components/AnnouncementBar';
 import Hero from './components/Hero';
+import CategoryTiles from './components/CategoryTiles';
+import FeaturedRow from './components/FeaturedRow';
+import PromoBanner from './components/PromoBanner';
 import FilterTabs from './components/FilterTabs';
 import ProductGrid from './components/ProductGrid';
+import MobileBottomBar from './components/MobileBottomBar';
 import Footer from './components/Footer';
 import { useScrollPosition } from './hooks/useScrollReveal';
 
@@ -24,7 +28,7 @@ const QuickViewModal = dynamic(() => import('./components/QuickViewModal'), {
   loading: () => null,
 });
 
-function App({ initialFilter = 'all', initialSubcategory = '', initialProducts = [], initialPagination = null }) {
+function App({ initialFilter = 'all', initialSubcategory = '', initialSearch = '', initialProducts = [], initialPagination = null, featuredProducts = [], categoryImages = {} }) {
   const [activeFilter, setActiveFilter] = useState(initialFilter);
   const [activeSubcategory, setActiveSubcategory] = useState(initialSubcategory);
   const [quickViewProductId, setQuickViewProductId] = useState(null);
@@ -50,20 +54,40 @@ function App({ initialFilter = 'all', initialSubcategory = '', initialProducts =
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const scrollToShop = () => {
+    document.getElementById('product-section')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const selectCategory = (slug) => {
+    setActiveFilter(slug);
+    setActiveSubcategory('');
+    scrollToShop();
+  };
+
+  const shopSale = () => {
+    setActiveFilter('sale');
+    setActiveSubcategory('');
+    scrollToShop();
+  };
+
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white dark:bg-neutral-950 pb-16 lg:pb-0">
       <AnnouncementBar />
       <Navbar />
       <Hero />
+      <CategoryTiles categoryImages={categoryImages} onSelect={selectCategory} />
+      <FeaturedRow products={featuredProducts} onQuickView={openQuickView} />
+      <PromoBanner onShopSale={shopSale} />
       <FilterTabs
         activeFilter={activeFilter}
         setActiveFilter={handleFilterChange}
       />
-      <ProductGrid activeFilter={activeFilter} activeSubcategory={activeSubcategory} onQuickView={openQuickView} initialProducts={initialProducts} initialPagination={initialPagination} />
+      <ProductGrid activeFilter={activeFilter} activeSubcategory={activeSubcategory} onQuickView={openQuickView} initialProducts={initialProducts} initialPagination={initialPagination} initialSearch={initialSearch} />
       <Features />
       <RecentlyViewed />
       
       <Footer />
+      <MobileBottomBar onShop={scrollToShop} />
 
       {/* Quick View Modal */}
       <QuickViewModal
