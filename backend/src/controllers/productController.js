@@ -434,12 +434,14 @@ export const generateBulkBarcodes = async (req, res) => {
     const barcodeData = productList.map(item => {
       let sku = item.sku;
       let name = item.name || '';
+      let price = item.price;
 
       if (item.id) {
         const dbProduct = dbProducts.find(p => p._id.toString() === item.id);
         if (dbProduct) {
           sku = dbProduct.sku || dbProduct._id.toString();
           name = dbProduct.name || name;
+          price = dbProduct.price ?? price;
         }
       }
 
@@ -450,7 +452,7 @@ export const generateBulkBarcodes = async (req, res) => {
 
       const quantity = Math.max(1, Math.min(parseInt(item.quantity) || 1, 100));
 
-      return { sku, name, quantity };
+      return { sku, name, price, quantity };
     });
 
     // Generate each distinct barcode once as an inline SVG (vector-crisp at print size).
@@ -479,7 +481,7 @@ export const generateBulkBarcodes = async (req, res) => {
     for (const item of barcodeData) {
       const svg = await getBarcodeSvg(item.sku);
       for (let i = 0; i < item.quantity; i++) {
-        barcodes.push({ sku: item.sku, name: item.name, svg });
+        barcodes.push({ sku: item.sku, name: item.name, price: item.price, svg });
       }
     }
 
@@ -495,9 +497,20 @@ export const generateBulkBarcodes = async (req, res) => {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
+    const formatPrice = (v) => {
+      const p = Number(v);
+      if (!Number.isFinite(p)) return '';
+      try {
+        return `৳${new Intl.NumberFormat('en-BD', { maximumFractionDigits: 2 }).format(p)}`;
+      } catch {
+        return `৳${p.toLocaleString('en-US')}`;
+      }
+    };
+
     const labelHtml = (item) => `
       <div class="label">
         <div class="barcode">${item.svg}</div>
+        ${formatPrice(item.price) ? `<div class="price">${escapeHtml(formatPrice(item.price))}</div>` : ''}
         <div class="sku">${escapeHtml(item.sku)}</div>
         <div class="name">${item.name ? escapeHtml(item.name) : '&nbsp;'}</div>
       </div>`;
@@ -537,8 +550,14 @@ export const generateBulkBarcodes = async (req, res) => {
       overflow: hidden;
       text-align: center;
     }
-    .barcode { flex: none; width: 100%; height: 19mm; }
+    .barcode { flex: none; width: 100%; height: 15mm; }
     .barcode svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+    .price {
+      font-size: 11pt;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-top: 1.2mm;
+    }
     .sku {
       font-family: "Courier New", monospace;
       font-size: 10pt;

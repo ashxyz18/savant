@@ -2,6 +2,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
+import sharp from 'sharp';
 import { cloudinary, isCloudinaryConfigured } from '../lib/cloudinary.js';
 import { s3, isS3Configured, PutObjectCommand, S3_BUCKET_NAME } from '../lib/s3.js';
 
@@ -40,11 +41,46 @@ export const uploadMultiple = multer({
   limits: { fileSize: 10 * 1024 * 1024 },
 }).array('images', 5);
 
+// Resize + encode on the server before storing. Browsers downscaling huge
+// originals with naive filters is a common cause of moire/aliasing shimmer
+// on fine textures (leather grain, fabric). A high-quality Lanczos resize to
+// a sane max size plus a very slight blur removes those high frequencies
+// once, so every later display size stays clean.
+const processImageFile = async (file) => {
+  try {
+    const input = await fs.promises.readFile(file.path);
+    const output = await sharp(input)
+      .rotate()
+      .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .blur(0.5)
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+
+    await fs.promises.writeFile(file.path, output);
+    file.mimetype = 'image/jpeg';
+
+    const jpgName = file.filename.replace(/\.[^.]+$/, '.jpg');
+    if (jpgName !== file.filename) {
+      const newPath = path.join(uploadDir, jpgName);
+      await fs.promises.rename(file.path, newPath);
+      file.path = newPath;
+      file.filename = jpgName;
+    }
+    return true;
+  } catch (e) {
+    console.warn('[upload] image processing skipped:', e.message);
+    return false;
+  }
+};
+
 // Uploads the saved file to a persistent store when configured, returning a
 // public HTTPS URL. Preference: S3 (then Cloudinary), with a local /uploads
 // fallback (ephemeral on Render) so uploads never hard-fail.
-export const uploadToCloudinary = (file) => {
-  if (!file) return Promise.resolve({ secure_url: '' });
+export const uploadToCloudinary = async (file) => {
+  if (!file) return { secure_url: '' };
+
+  await processImageFile(file);
 
   if (isS3Configured) {
     return uploadToS3(file);
@@ -60,11 +96,11 @@ export const uploadToCloudinary = (file) => {
       .catch(() => ({ secure_url: `/uploads/${file.filename}` }));
   }
 
-  return Promise.resolve({ secure_url: `/uploads/${file.filename}` });
+  return { secure_url: `/uploads/${file.filename}` };
 };
 
 const uploadToS3 = async (file) => {
-  const key = `savant/${Date.now()}-${Math.round(Math.random() * 1e6)}${path.extname(file.originalname) || '.png'}`;
+  const key = `savant/${Date.now()}-${Math.round(Math.random() * 1e6)}.jpg`;
   try {
     const body = fs.readFileSync(file.path);
     await s3.send(

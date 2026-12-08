@@ -382,7 +382,7 @@ export default function AdminProductsPage() {
   const handleBulkPrint = async () => {
     const items = Object.entries(selectedProducts).map(([id, quantity]) => {
       const product = products.find(p => p._id === id);
-      return { id, sku: product?.sku, name: product?.name, quantity };
+      return { id, sku: product?.sku, name: product?.name, price: product?.price, quantity };
     });
 
     if (items.length === 0) {
@@ -459,8 +459,7 @@ export default function AdminProductsPage() {
         <div className="flex items-center gap-3">
           <button
             onClick={() => setShowBulkPrint(true)}
-            disabled={Object.keys(selectedProducts).length === 0}
-            className="inline-flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-medium rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-medium rounded-xl transition-colors"
           >
             <Printer className="w-5 h-5" />
             Bulk Print Barcodes
@@ -1096,16 +1095,21 @@ export default function AdminProductsPage() {
             </div>
 
             <p className="text-sm text-neutral-400 mb-4">
-              Select quantity for each product. 24 wide barcodes per A4 page (8 rows × 3 columns).
+              Tick the products on this page and set how many barcodes to print for each (with price). 24 wide barcodes per A4 page (8 rows × 3 columns).
             </p>
 
             <div className="space-y-3 max-h-96 overflow-y-auto">
-              {Object.entries(selectedProducts).map(([id, quantity]) => {
-                const product = products.find(p => p._id === id);
-                if (!product) return null;
+              {products.map((product) => {
+                const selected = !!selectedProducts[product._id];
                 return (
-                  <div key={id} className="flex items-center justify-between p-3 bg-neutral-800 rounded-xl border border-neutral-700">
-                    <div className="flex items-center gap-3">
+                  <div key={product._id} className={`flex items-center justify-between p-3 rounded-xl border transition-colors ${selected ? 'bg-neutral-800 border-primary-500/60' : 'bg-neutral-800/50 border-neutral-700'}`}>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        onChange={() => toggleProductSelection(product._id)}
+                        className="w-4 h-4 rounded border-neutral-600 bg-neutral-800 text-primary-500 focus:ring-primary-500 cursor-pointer flex-shrink-0"
+                      />
                       <div className="w-10 h-10 bg-neutral-700 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
                         {product.images && product.images[0] ? (
                           <img src={product.images[0].startsWith('http') ? product.images[0] : `${(process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '')}${product.images[0]}`} alt="" className="w-full h-full object-cover" />
@@ -1115,36 +1119,30 @@ export default function AdminProductsPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-white font-medium truncate">{product.name}</p>
-                        <p className="text-neutral-500 text-xs font-mono">{product.sku || '—'}</p>
+                        <p className="text-neutral-500 text-xs font-mono">{product.sku || '—'} · ৳{Number(product.price || 0).toLocaleString('en-BD')}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 flex-shrink-0">
                       <label className="text-neutral-300 text-sm w-20">Quantity:</label>
                       <input
                         type="number"
                         min="1"
                         max="100"
-                        value={quantity}
-                        onChange={(e) => updateProductQuantity(id, e.target.value)}
-                        className="w-20 px-3 py-2 bg-neutral-700 border border-neutral-600 rounded-lg text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500"
+                        disabled={!selected}
+                        value={selectedProducts[product._id] || 1}
+                        onChange={(e) => updateProductQuantity(product._id, e.target.value)}
+                        className="w-20 px-3 py-2 bg-neutral-700 border border-neutral-600 rounded-lg text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-40"
                       />
-                      <button
-                        onClick={() => toggleProductSelection(id)}
-                        className="text-red-400 hover:text-red-300 p-1"
-                        title="Remove"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
                 );
               })}
             </div>
 
-            {Object.keys(selectedProducts).length === 0 && (
+            {products.length === 0 && (
               <div className="text-center py-8 text-neutral-500">
                 <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                <p>No products selected</p>
+                <p>No products on this page — add a product first, then print its barcode here.</p>
               </div>
             )}
 
