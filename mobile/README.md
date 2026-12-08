@@ -6,6 +6,7 @@ view/share. Uses the same backend API and admin login as the website.
 
 - API: `https://savant-backend-kgxl.onrender.com/api` (change `BASE_URL` in `src/api.js` if it moves)
 - Package: `com.savant.admin`
+- Built on Expo SDK 58 (current Expo Go compatible)
 
 ## Get an APK (easiest — cloud build with EAS)
 
