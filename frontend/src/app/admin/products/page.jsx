@@ -407,18 +407,21 @@ export default function AdminProductsPage() {
       }
 
       const html = await response.text();
-      
-      // Debug: check if HTML contains base64 images
-      if (!html.includes('data:image/png;base64,')) {
+
+      // Backend returns a self-contained print sheet with inline SVG barcodes.
+      if (!html.includes('<svg') || !html.includes('class="sheet"')) {
         console.error('Backend returned unexpected format:', html.substring(0, 500));
-        throw new Error('Backend returned invalid format - please redeploy backend on Render');
+        throw new Error('Backend returned invalid barcode sheet - please redeploy the backend');
       }
-      
+
       const printWindow = window.open('', '_blank');
+      if (!printWindow) {
+        throw new Error('Allow pop-ups for this site to print barcodes');
+      }
       printWindow.document.write(html);
       printWindow.document.close();
       printWindow.focus();
-      printWindow.print();
+      // The sheet auto-opens the print dialog once loaded (see its inline script).
 
       setShowBulkPrint(false);
       setSelectedProducts({});

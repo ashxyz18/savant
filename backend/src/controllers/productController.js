@@ -434,46 +434,73 @@ export const generateBulkBarcodes = async (req, res) => {
     const barcodeData = productList.map(item => {
       let sku = item.sku;
       let name = item.name || '';
-      
+
       if (item.id) {
         const dbProduct = dbProducts.find(p => p._id.toString() === item.id);
         if (dbProduct) {
           sku = dbProduct.sku || dbProduct._id.toString();
-          name = dbProduct.name || '';
+          name = dbProduct.name || name;
         }
       }
-      
+
+      sku = String(sku || item.id || '').trim();
+      if (!sku) {
+        throw new Error('One of the selected products has no SKU');
+      }
+
       const quantity = Math.max(1, Math.min(parseInt(item.quantity) || 1, 100));
-      
+
       return { sku, name, quantity };
     });
 
-    // Generate barcodes server-side as base64 PNGs
+    // Generate each distinct barcode once as an inline SVG (vector-crisp at print size).
+    const svgBySku = new Map();
+    const getBarcodeSvg = async (sku) => {
+      if (!svgBySku.has(sku)) {
+        const raw = await bwipjs.toSVG({
+          bcid: 'code128',
+          text: String(sku),
+          scale: 3,
+          height: 30,
+          includetext: false,
+          paddingwidth: 0,
+          paddingheight: 0,
+        });
+        const sized = raw.replace(
+          '<svg ',
+          '<svg width="100%" height="100%" preserveAspectRatio="none" focusable="false" '
+        );
+        svgBySku.set(sku, sized);
+      }
+      return svgBySku.get(sku);
+    };
+
     const barcodes = [];
     for (const item of barcodeData) {
+      const svg = await getBarcodeSvg(item.sku);
       for (let i = 0; i < item.quantity; i++) {
-        const pngBuffer = await bwipjs.toBuffer({
-          bcid: 'code128',
-          text: item.sku,
-          scale: 2,
-          height: 10,
-          includetext: true,
-          textxalign: 'center',
-        });
-        const base64 = pngBuffer.toString('base64');
-        barcodes.push({ 
-          sku: item.sku, 
-          name: item.name, 
-          base64 
-        });
+        barcodes.push({ sku: item.sku, name: item.name, svg });
       }
     }
 
-    // Generate HTML with inline base64 images (no external dependencies)
     const pages = [];
     for (let i = 0; i < barcodes.length; i += 24) {
       pages.push(barcodes.slice(i, i + 24));
     }
+
+    const escapeHtml = (v) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const labelHtml = (item) => `
+      <div class="label">
+        <div class="barcode">${item.svg}</div>
+        <div class="sku">${escapeHtml(item.sku)}</div>
+        <div class="name">${item.name ? escapeHtml(item.name) : '&nbsp;'}</div>
+      </div>`;
 
     const html = `<!DOCTYPE html>
 <html>
@@ -481,81 +508,71 @@ export const generateBulkBarcodes = async (req, res) => {
   <meta charset="UTF-8">
   <title>Bulk Barcodes</title>
   <style>
-    @page { size: A4; margin: 8mm; }
+    @page { size: A4 portrait; margin: 0; }
     * { box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; margin: 0; padding: 0; }
-    .page { page-break-after: always; padding: 4mm; }
-    .page:last-child { page-break-after: auto; }
-    .grid { 
-      display: grid; 
-      grid-template-columns: repeat(6, 1fr); 
-      gap: 3mm; 
+    html, body { margin: 0; padding: 0; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #000; background: #fff; }
+    .sheet {
+      width: 210mm;
+      height: 296mm;
+      padding: 6mm;
+      overflow: hidden;
+      page-break-after: always;
     }
-    .barcode-item { 
-      border: 1px solid #ccc; 
-      padding: 2mm; 
-      text-align: center; 
+    .sheet:last-of-type { page-break-after: auto; }
+    .grid {
+      display: grid;
+      height: 100%;
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: 3mm;
+    }
+    .label {
+      border: 0.35mm solid #999;
       display: flex;
       flex-direction: column;
-      align-items: center;
+      align-items: stretch;
       justify-content: center;
-      min-height: 40mm;
-      height: 40mm;
-    }
-    .barcode-img { 
-      width: 100%; 
-      max-width: 100%; 
-      height: auto; 
-      max-height: 26mm;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-      display: block;
-      margin: 0 auto;
-    }
-    .sku-text { 
-      font-size: 7pt; 
-      margin-top: 1.5mm; 
-      font-family: monospace; 
-      word-break: break-all;
-      color: #000;
-      line-height: 1.2;
-    }
-    .name-text {
-      font-size: 6pt;
-      margin-top: 1mm;
-      color: #444;
-      white-space: nowrap;
+      padding: 2.5mm 2mm;
       overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
+      text-align: center;
+    }
+    .barcode { flex: 1 1 auto; min-height: 0; width: 100%; }
+    .barcode svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+    .sku {
+      font-family: "Courier New", monospace;
+      font-size: 9pt;
+      font-weight: 700;
+      line-height: 1.25;
+      margin-top: 1.5mm;
+      word-break: break-all;
+    }
+    .name {
+      font-size: 7pt;
+      line-height: 1.25;
+      margin-top: 0.8mm;
+      color: #333;
+      overflow: hidden;
+    }
+    .no-print { text-align: center; padding: 24px; color: #555; }
+    .no-print button {
+      padding: 12px 28px; font-size: 15px; background: #7B1E3B; color: #fff;
+      border: none; border-radius: 8px; cursor: pointer;
     }
     @media print {
-      .page { page-break-after: always; }
-      .page:last-child { page-break-after: auto; }
-      @page { margin: 5mm; }
-      .no-print { display: none; }
+      .no-print { display: none !important; }
+      .sheet { page-break-after: always; }
+      .sheet:last-of-type { page-break-after: auto; }
     }
   </style>
 </head>
 <body>
-  ${pages.map((page) => `
-    <div class="page">
-      <div class="grid">
-        ${page.map(item => `
-          <div class="barcode-item">
-            <img class="barcode-img" src="data:image/png;base64,${item.base64}" alt="${item.sku}" />
-            <div class="sku-text">${item.sku}</div>
-            ${item.name ? `<div class="name-text">${item.name}</div>` : ''}
-          </div>
-        `).join('')}
-        ${page.length < 24 ? Array(24 - page.length).fill('<div class="barcode-item"></div>').join('') : ''}
-      </div>
-    </div>
-  `).join('')}
-  <div class="no-print" style="text-align:center;padding:20px;color:#666;">
-    <button onclick="window.print()" style="padding:10px 20px;font-size:14px;background:#007bff;color:white;border:none;border-radius:4px;cursor:pointer;">Print Barcodes</button>
-    <p style="margin-top:10px;">Press Ctrl+P (Cmd+P on Mac) to print. 24 barcodes per A4 page.</p>
-  </div>
+${pages.map((page) => `<section class="sheet"><div class="grid">${page.map(labelHtml).join('')}${'<div class="label"></div>'.repeat(24 - page.length)}</div></section>`).join('\n')}
+<div class="no-print">
+  <button onclick="window.print()">Print barcodes</button>
+  <p>${barcodes.length} barcode(s) - 24 per A4 page. In the print dialog choose A4, scale 100%, margins: None.</p>
+</div>
+<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 800); });</script>
 </body>
 </html>`;
 
