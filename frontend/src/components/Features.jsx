@@ -10,14 +10,14 @@ const FeatureCard = ({ feature, index }) => {
   return (
     <div
       ref={ref}
-      className={`reveal stagger-${index + 1} group p-8 rounded-xl border border-neutral-200 dark:border-neutral-800 hover:border-primary-900 hover:shadow-glow transition-all duration-500 cursor-default ${
+      className={`reveal stagger-${index + 1} group p-8 rounded-xl border border-neutral-200  hover:border-primary-900 hover:shadow-glow transition-all duration-500 cursor-default ${
         isRevealed ? 'revealed' : ''
       }`}
     >
       <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center text-primary-900 mb-6 group-hover:bg-primary-900 group-hover:text-white group-hover:scale-110 group-hover:rotate-3 transition-all duration-500">
         {feature.icon}
       </div>
-      <h3 className="text-lg font-semibold text-neutral-900 dark:text-neutral-50 mb-2 group-hover:text-primary-900 dark:hover:text-primary-300 transition-colors duration-300">
+      <h3 className="text-lg font-semibold text-neutral-900  mb-2 group-hover:text-primary-900  transition-colors duration-300">
         {feature.title}
       </h3>
       <p className="text-sm text-neutral-500 leading-relaxed">{feature.description}</p>
@@ -39,11 +39,11 @@ const StatItem = ({ stat, index }) => {
   return (
     <div
       ref={ref}
-      className={`reveal stagger-${index + 1} bg-white dark:bg-neutral-900 p-8 text-center group cursor-default transition-all duration-300 hover:bg-primary-50/50 ${
+      className={`reveal stagger-${index + 1} bg-white  p-8 text-center group cursor-default transition-all duration-300 hover:bg-primary-50/50 ${
         isRevealed ? 'revealed' : ''
       }`}
     >
-      <div className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-neutral-50 mb-1 group-hover:text-primary-900 dark:hover:text-primary-300 transition-colors duration-300">
+      <div className="text-3xl md:text-4xl font-bold text-neutral-900  mb-1 group-hover:text-primary-900  transition-colors duration-300">
         {isRevealed ? count : 0}{suffix}
       </div>
       <div className="text-sm text-neutral-500 group-hover:text-primary-700 transition-colors duration-300">{stat.label}</div>
@@ -91,7 +91,7 @@ const Features = () => {
   ];
 
   return (
-    <section className="pt-20 pb-8 bg-white dark:bg-neutral-900 relative overflow-hidden">
+    <section className="pt-20 pb-8 bg-white  relative overflow-hidden">
       {/* Subtle background decoration */}
       <div className="absolute top-0 right-0 w-96 h-96 bg-primary-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-80 h-80 bg-primary-100/30 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none" />
@@ -106,7 +106,7 @@ const Features = () => {
             <Sparkles className="w-3.5 h-3.5" />
             Premium Benefits
           </div>
-          <h2 className="font-display text-3xl md:text-4xl font-bold text-neutral-900 dark:text-neutral-50 mb-4">
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-neutral-900  mb-4">
             Why Choose <span className="text-gradient-primary">SAVANT</span>
           </h2>
           <p className="text-neutral-500">
@@ -116,7 +116,7 @@ const Features = () => {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200 dark:bg-neutral-800 rounded-xl overflow-hidden mb-16">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200  rounded-xl overflow-hidden mb-16">
           {stats.map((stat, index) => (
             <StatItem key={index} stat={stat} index={index} />
           ))}
@@ -154,7 +154,7 @@ const Features = () => {
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <a
                 href="/signup"
-                className="group px-8 py-3.5 bg-[#f4ece0] text-primary-950 rounded-lg text-xs font-semibold uppercase tracking-[0.2em] hover:bg-white dark:bg-neutral-900 transition-all duration-300 flex items-center gap-2"
+                className="group px-8 py-3.5 bg-[#f4ece0] text-primary-950 rounded-lg text-xs font-semibold uppercase tracking-[0.2em] hover:bg-white  transition-all duration-300 flex items-center gap-2"
               >
                 Create Account
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200" />

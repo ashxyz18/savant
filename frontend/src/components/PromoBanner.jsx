@@ -5,7 +5,7 @@ import { ArrowRight } from 'lucide-react';
 
 export default function PromoBanner({ onShopSale }) {
   return (
-    <section className="bg-white dark:bg-neutral-950 pb-14 sm:pb-20">
+    <section className="bg-white  pb-14 sm:pb-20">
       <div className="container">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-800 via-primary-900 to-primary-950 px-6 py-12 sm:px-12 sm:py-16">
           <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#d9c3a0]/10 blur-2xl" />

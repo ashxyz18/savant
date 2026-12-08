@@ -34,14 +34,14 @@ export default function CategoryTiles({ categoryImages = {}, onSelect }) {
   }, []);
 
   return (
-    <section ref={ref} className="py-14 sm:py-20 bg-neutral-50 dark:bg-neutral-950">
+    <section ref={ref} className="py-14 sm:py-20 bg-neutral-50 ">
       <div className="container">
         <div className={`mb-8 sm:mb-10 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <div className="flex items-center gap-3 mb-2">
             <span className="block h-px w-8 bg-[#b98a44]" />
             <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#b98a44]">Shop by category</span>
           </div>
-          <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900 dark:text-white">
+          <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900 ">
             Find your piece
           </h2>
         </div>

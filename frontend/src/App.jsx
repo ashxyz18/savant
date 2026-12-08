@@ -71,7 +71,7 @@ function App({ initialFilter = 'all', initialSubcategory = '', initialSearch = '
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-neutral-950 pb-16 lg:pb-0">
+    <div className="min-h-screen bg-white  pb-16 lg:pb-0">
       <AnnouncementBar />
       <Navbar />
       <Hero />

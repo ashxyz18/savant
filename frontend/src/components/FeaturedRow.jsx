@@ -26,7 +26,7 @@ export default function FeaturedRow({ products = [], onQuickView }) {
   if (!products.length) return null;
 
   return (
-    <section ref={ref} className="py-14 sm:py-20 bg-white dark:bg-neutral-950 overflow-hidden">
+    <section ref={ref} className="py-14 sm:py-20 bg-white  overflow-hidden">
       <div className="container">
         <div className={`flex items-end justify-between gap-4 mb-8 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <div>
@@ -34,11 +34,11 @@ export default function FeaturedRow({ products = [], onQuickView }) {
               <span className="block h-px w-8 bg-[#b98a44]" />
               <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#b98a44]">Curated for you</span>
             </div>
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900 dark:text-white">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900 ">
               Featured pieces
             </h2>
           </div>
-          <p className="hidden md:block text-sm text-neutral-500 dark:text-neutral-400 max-w-xs text-right">
+          <p className="hidden md:block text-sm text-neutral-500  max-w-xs text-right">
             Our most-loved leather goods — handpicked by the SAVANT studio.
           </p>
         </div>

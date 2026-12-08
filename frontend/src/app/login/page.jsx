@@ -125,7 +125,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white dark:bg-neutral-900 flex">
+    <div className="min-h-screen bg-white  flex">
       {/* Left side - Form */}
       <div className="flex-1 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
@@ -151,7 +151,7 @@ export default function LoginPage() {
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="you@example.com"
-                    className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                    className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
                     required
                   />
                 </div>
@@ -163,7 +163,7 @@ export default function LoginPage() {
                     value={form.password}
                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                     placeholder="Enter your password"
-                    className="w-full px-4 py-3 rounded-xl border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                    className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
                     required
                   />
                 </div>
@@ -192,10 +192,10 @@ export default function LoginPage() {
 
                 <div className="relative my-6">
                   <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-neutral-200 dark:border-neutral-800" />
+                    <div className="w-full border-t border-neutral-200 " />
                   </div>
                   <div className="relative flex justify-center text-xs">
-                    <span className="bg-white dark:bg-neutral-900 px-3 text-neutral-400">or continue with</span>
+                    <span className="bg-white  px-3 text-neutral-400">or continue with</span>
                   </div>
                 </div>
 
@@ -204,7 +204,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => handleSocial('google')}
                     disabled={socialLoading === 'google'}
-                    className="flex items-center justify-center gap-2 py-3 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:bg-neutral-800 disabled:opacity-50 transition-colors"
+                    className="flex items-center justify-center gap-2 py-3 border border-neutral-200  rounded-lg text-sm font-medium text-neutral-700 hover:bg-neutral-50  disabled:opacity-50 transition-colors"
                   >
                     <svg className="w-4 h-4" viewBox="0 0 24 24">
                       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z"/>
@@ -218,7 +218,7 @@ export default function LoginPage() {
                     type="button"
                     onClick={() => handleSocial('facebook')}
                     disabled={socialLoading === 'facebook'}
-                    className="flex items-center justify-center gap-2 py-3 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:bg-neutral-800 disabled:opacity-50 transition-colors"
+                    className="flex items-center justify-center gap-2 py-3 border border-neutral-200  rounded-lg text-sm font-medium text-neutral-700 hover:bg-neutral-50  disabled:opacity-50 transition-colors"
                   >
                     <svg className="w-4 h-4" viewBox="0 0 24 24" fill="#1877F2">
                       <path d="M24 12a12 12 0 1 0-13.88 11.85v-8.38H7.08V12h3.04V9.36c0-3 1.79-4.67 4.53-4.67 1.31 0 2.68.24 2.68.24v2.95h-1.51c-1.49 0-1.95.92-1.95 1.87V12h3.32l-.53 3.47h-2.79v8.38A12 12 0 0 0 24 12z"/>
@@ -269,7 +269,7 @@ export default function LoginPage() {
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full px-4 py-3 rounded-lg border border-neutral-200 dark:border-neutral-800 text-sm focus:outline-none focus:border-[#7B1E3B] transition-colors"
+                      className="w-full px-4 py-3 rounded-lg border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] transition-colors"
                       required
                     />
                   </div>
@@ -310,7 +310,7 @@ export default function LoginPage() {
       {/* Right side - Visual */}
       <div className="hidden lg:flex flex-1 bg-[#7B1E3B] items-center justify-center p-12">
         <div className="max-w-md text-center">
-          <div className="w-20 h-20 bg-white dark:bg-neutral-900 rounded-2xl flex items-center justify-center mx-auto mb-8">
+          <div className="w-20 h-20 bg-white  rounded-2xl flex items-center justify-center mx-auto mb-8">
             <span className="text-[#7B1E3B] font-bold text-3xl">S</span>
           </div>
           <h2 className="text-3xl font-bold text-white mb-4">

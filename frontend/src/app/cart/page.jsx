@@ -30,7 +30,7 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-screen bg-white dark:bg-neutral-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-white  flex items-center justify-center px-4">
         <div className="text-center">
           <ShoppingBag size={64} className="mx-auto text-neutral-300 mb-4" />
           <h2 className="text-2xl font-bold text-neutral-800 mb-2">Your cart is empty</h2>
@@ -48,11 +48,11 @@ export default function CartPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-800">
+    <div className="min-h-screen bg-neutral-50 ">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50">Shopping Cart</h1>
+            <h1 className="text-3xl font-bold text-neutral-900 ">Shopping Cart</h1>
             <p className="text-neutral-500 mt-1">{itemCount} item{itemCount !== 1 ? 's' : ''} in your cart</p>
           </div>
           <button
@@ -71,7 +71,7 @@ export default function CartPage() {
               return (
                 <div
                   key={`${product._id}-${item.selectedSize || ''}-${item.selectedColor || ''}`}
-                  className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4 sm:p-6 flex gap-4 sm:gap-6"
+                  className="bg-white  rounded-xl border border-neutral-200  p-4 sm:p-6 flex gap-4 sm:gap-6"
                 >
                 <button
                   onClick={() => router.push(productUrl(product._id))}
@@ -97,7 +97,7 @@ export default function CartPage() {
                     onClick={() => router.push(productUrl(product._id))}
                     className="text-left"
                   >
-                    <h3 className="font-semibold text-neutral-900 dark:text-neutral-50 hover:text-primary-400 transition-colors truncate">
+                    <h3 className="font-semibold text-neutral-900  hover:text-primary-400 transition-colors truncate">
                       {product.name}
                     </h3>
                   </button>
@@ -106,22 +106,22 @@ export default function CartPage() {
                   )}
                   <div className="flex items-center gap-2 flex-wrap mt-1">
                     {item.selectedSize && (
-                      <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-700 border border-neutral-200 dark:border-neutral-800">
+                      <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100  text-neutral-700 border border-neutral-200 ">
                         Size: {item.selectedSize}
                       </span>
                     )}
                     {item.selectedColor && (
-                      <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-700 border border-neutral-200 dark:border-neutral-800">
+                      <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100  text-neutral-700 border border-neutral-200 ">
                         Color: {item.selectedColor}
                       </span>
                     )}
                   </div>
 
                   <div className="flex items-end justify-between mt-4">
-                    <div className="flex items-center border border-neutral-200 dark:border-neutral-800 rounded-lg">
+                    <div className="flex items-center border border-neutral-200  rounded-lg">
                       <button
                         onClick={() => updateQuantity(product._id, quantity - 1)}
-                        className="p-2 hover:bg-neutral-50 dark:bg-neutral-800 transition-colors rounded-l-lg"
+                        className="p-2 hover:bg-neutral-50  transition-colors rounded-l-lg"
                       >
                         <Minus size={14} />
                       </button>
@@ -130,7 +130,7 @@ export default function CartPage() {
                       </span>
                       <button
                         onClick={() => updateQuantity(product._id, quantity + 1)}
-                        className="p-2 hover:bg-neutral-50 dark:bg-neutral-800 transition-colors rounded-r-lg"
+                        className="p-2 hover:bg-neutral-50  transition-colors rounded-r-lg"
                       >
                         <Plus size={14} />
                       </button>
@@ -138,7 +138,7 @@ export default function CartPage() {
 
                     <div className="flex items-center gap-4">
                       <div className="text-right">
-                        <p className="font-bold text-neutral-900 dark:text-neutral-50">
+                        <p className="font-bold text-neutral-900 ">
                           {formatBDT(product.price * quantity)}
                         </p>
                         {quantity > 1 && (
@@ -175,8 +175,8 @@ export default function CartPage() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-6 sticky top-24">
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-50 mb-4">Order Summary</h2>
+            <div className="bg-white  rounded-xl border border-neutral-200  p-6 sticky top-24">
+              <h2 className="text-lg font-bold text-neutral-900  mb-4">Order Summary</h2>
 
               <div className="flex gap-2 mb-6">
                 <div className="flex-1 relative">
@@ -184,7 +184,7 @@ export default function CartPage() {
                   <input
                     type="text"
                     placeholder="Coupon code"
-                    className="w-full pl-9 pr-3 py-2 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                    className="w-full pl-9 pr-3 py-2 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                   />
                 </div>
                 <button className="px-4 py-2 bg-neutral-900 text-white text-sm font-medium rounded-lg hover:bg-neutral-800 transition-colors">
@@ -205,7 +205,7 @@ export default function CartPage() {
                   <span>Tax</span>
                   <span>{formatBDT(tax)}</span>
                 </div>
-                <div className="border-t border-neutral-200 dark:border-neutral-800 pt-3 flex justify-between font-bold text-neutral-900 dark:text-neutral-50 text-base">
+                <div className="border-t border-neutral-200  pt-3 flex justify-between font-bold text-neutral-900  text-base">
                   <span>Total</span>
                   <span>{formatBDT(total)}</span>
                 </div>

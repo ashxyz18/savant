@@ -136,7 +136,7 @@ export default function CheckoutPage() {
 
   if (items.length === 0 && step !== 3) {
     return (
-      <div className="min-h-screen bg-white dark:bg-neutral-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-white  flex items-center justify-center px-4">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-neutral-800 mb-2">No items to checkout</h2>
           <p className="text-neutral-500 mb-6">Add some products to your cart first.</p>
@@ -154,12 +154,12 @@ export default function CheckoutPage() {
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-white dark:bg-neutral-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-white  flex items-center justify-center px-4">
         <div className="text-center max-w-md">
           <div className="w-20 h-20 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <Lock size={40} className="text-primary-600" />
           </div>
-          <h2 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-2">Sign in to checkout</h2>
+          <h2 className="text-2xl font-bold text-neutral-900  mb-2">Sign in to checkout</h2>
           <p className="text-neutral-500 mb-6">You need an account to place an order. Please login or create one.</p>
           <div className="flex gap-4 justify-center">
             <button
@@ -170,7 +170,7 @@ export default function CheckoutPage() {
             </button>
             <button
               onClick={() => router.push('/signup')}
-              className="px-6 py-3 border border-neutral-300 text-neutral-700 font-semibold rounded-lg hover:bg-neutral-50 dark:bg-neutral-800 transition-colors"
+              className="px-6 py-3 border border-neutral-300 text-neutral-700 font-semibold rounded-lg hover:bg-neutral-50  transition-colors"
             >
               Create Account
             </button>
@@ -182,16 +182,16 @@ export default function CheckoutPage() {
 
   if (step === 3) {
     return (
-      <div className="min-h-screen bg-white dark:bg-neutral-900 flex items-center justify-center px-4">
+      <div className="min-h-screen bg-white  flex items-center justify-center px-4">
         <div className="text-center max-w-md">
           <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
             <Check size={40} className="text-green-600" />
           </div>
-          <h2 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50 mb-2">Order Confirmed!</h2>
+          <h2 className="text-3xl font-bold text-neutral-900  mb-2">Order Confirmed!</h2>
           <p className="text-neutral-500 mb-2">Thank you for your purchase.</p>
           {orderId && (
             <p className="text-sm text-neutral-600 mb-6">
-              Order Number: <span className="font-mono font-bold text-neutral-900 dark:text-neutral-50">{orderId}</span>
+              Order Number: <span className="font-mono font-bold text-neutral-900 ">{orderId}</span>
             </p>
           )}
           <p className="text-sm text-neutral-400 mb-8">
@@ -211,16 +211,16 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-800">
+    <div className="min-h-screen bg-neutral-50 ">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="flex items-center gap-4 mb-8">
           <button
             onClick={() => router.push('/cart')}
-            className="p-2 hover:bg-neutral-200 dark:bg-neutral-800 rounded-lg transition-colors"
+            className="p-2 hover:bg-neutral-200  rounded-lg transition-colors"
           >
             <ArrowLeft size={20} />
           </button>
-          <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50">Checkout</h1>
+          <h1 className="text-2xl font-bold text-neutral-900 ">Checkout</h1>
         </div>
 
         <div className="flex items-center justify-center gap-4 mb-10">
@@ -233,14 +233,14 @@ export default function CheckoutPage() {
                 className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
                   step >= s.num
                     ? 'bg-primary-600 text-white'
-                    : 'bg-neutral-200 dark:bg-neutral-800 text-neutral-500'
+                    : 'bg-neutral-200  text-neutral-500'
                 }`}
               >
                 {step > s.num ? <Check size={16} /> : s.num}
               </div>
               <span
                 className={`text-sm font-medium ${
-                  step >= s.num ? 'text-neutral-900 dark:text-neutral-50' : 'text-neutral-400'
+                  step >= s.num ? 'text-neutral-900 ' : 'text-neutral-400'
                 }`}
               >
                 {s.label}
@@ -248,7 +248,7 @@ export default function CheckoutPage() {
               {s.num < 2 && (
                 <div
                   className={`w-16 sm:w-24 h-0.5 ${
-                    step > s.num ? 'bg-primary-600' : 'bg-neutral-200 dark:bg-neutral-800'
+                    step > s.num ? 'bg-primary-600' : 'bg-neutral-200 '
                   }`}
                 />
               )}
@@ -259,14 +259,14 @@ export default function CheckoutPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2">
             {step === 1 && (
-              <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-6">
+              <div className="bg-white  rounded-xl border border-neutral-200  p-6">
                 <div className="flex items-center gap-2 mb-6">
                   <MapPin size={20} className="text-[#7B1E3B]" />
-                  <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-50">Shipping & Delivery Zone</h2>
+                  <h2 className="text-lg font-bold text-neutral-900 ">Shipping & Delivery Zone</h2>
                 </div>
 
                 {/* Delivery Zone Selector */}
-                <div className="mb-6 bg-neutral-50 dark:bg-neutral-800 p-4 rounded-xl border border-neutral-200 dark:border-neutral-800">
+                <div className="mb-6 bg-neutral-50  p-4 rounded-xl border border-neutral-200 ">
                   <label className="block text-sm font-bold text-neutral-800 mb-2.5">
                     Select Delivery Location *
                   </label>
@@ -276,12 +276,12 @@ export default function CheckoutPage() {
                       onClick={() => setDeliveryZone('inside_dhaka')}
                       className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition-all ${
                         deliveryZone === 'inside_dhaka'
-                          ? 'border-[#7B1E3B] bg-white dark:bg-neutral-900 ring-2 ring-[#7B1E3B]/20 shadow-sm'
-                          : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-neutral-300'
+                          ? 'border-[#7B1E3B] bg-white  ring-2 ring-[#7B1E3B]/20 shadow-sm'
+                          : 'border-neutral-200  bg-white  hover:border-neutral-300'
                       }`}
                     >
                       <div>
-                        <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50">Inside Dhaka</p>
+                        <p className="text-sm font-bold text-neutral-900 ">Inside Dhaka</p>
                         <p className="text-xs text-neutral-500">Dhaka City Delivery</p>
                       </div>
                       <span className="text-sm font-extrabold text-[#7B1E3B] bg-[#7B1E3B]/10 px-2.5 py-1 rounded-lg">
@@ -294,12 +294,12 @@ export default function CheckoutPage() {
                       onClick={() => setDeliveryZone('outside_dhaka')}
                       className={`p-3.5 rounded-xl border text-left flex items-center justify-between transition-all ${
                         deliveryZone === 'outside_dhaka'
-                          ? 'border-[#7B1E3B] bg-white dark:bg-neutral-900 ring-2 ring-[#7B1E3B]/20 shadow-sm'
-                          : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:border-neutral-300'
+                          ? 'border-[#7B1E3B] bg-white  ring-2 ring-[#7B1E3B]/20 shadow-sm'
+                          : 'border-neutral-200  bg-white  hover:border-neutral-300'
                       }`}
                     >
                       <div>
-                        <p className="text-sm font-bold text-neutral-900 dark:text-neutral-50">Outside Dhaka</p>
+                        <p className="text-sm font-bold text-neutral-900 ">Outside Dhaka</p>
                         <p className="text-xs text-neutral-500">All Other Districts</p>
                       </div>
                       <span className="text-sm font-extrabold text-[#7B1E3B] bg-[#7B1E3B]/10 px-2.5 py-1 rounded-lg">
@@ -321,7 +321,7 @@ export default function CheckoutPage() {
                         name="firstName"
                         value={shipping.firstName}
                         onChange={handleShippingChange}
-                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                         placeholder="John"
                         required
                       />
@@ -336,7 +336,7 @@ export default function CheckoutPage() {
                       name="lastName"
                       value={shipping.lastName}
                       onChange={handleShippingChange}
-                      className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                      className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                       placeholder="Doe"
                       required
                     />
@@ -352,7 +352,7 @@ export default function CheckoutPage() {
                         name="email"
                         value={shipping.email}
                         onChange={handleShippingChange}
-                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                         placeholder="john@example.com"
                         required
                       />
@@ -369,7 +369,7 @@ export default function CheckoutPage() {
                         name="phone"
                         value={shipping.phone}
                         onChange={handleShippingChange}
-                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                         placeholder="+1 (555) 000-0000"
                         required
                       />
@@ -386,7 +386,7 @@ export default function CheckoutPage() {
                         name="address"
                         value={shipping.address}
                         onChange={handleShippingChange}
-                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                        className="w-full pl-9 pr-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                         placeholder="123 Main St, Apt 4B"
                         required
                       />
@@ -401,7 +401,7 @@ export default function CheckoutPage() {
                       name="city"
                       value={shipping.city}
                       onChange={handleShippingChange}
-                      className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                      className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                       placeholder="New York"
                       required
                     />
@@ -415,7 +415,7 @@ export default function CheckoutPage() {
                       name="state"
                       value={shipping.state}
                       onChange={handleShippingChange}
-                      className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                      className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                       placeholder="NY"
                       required
                     />
@@ -429,7 +429,7 @@ export default function CheckoutPage() {
                       name="zipCode"
                       value={shipping.zipCode}
                       onChange={handleShippingChange}
-                      className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                      className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                       placeholder="10001"
                       required
                     />
@@ -442,7 +442,7 @@ export default function CheckoutPage() {
                       name="country"
                       value={shipping.country}
                       onChange={handleShippingChange}
-                      className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                      className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                     >
                       <option value="Bangladesh">Bangladesh</option>
                       <option value="United States">United States</option>
@@ -468,10 +468,10 @@ export default function CheckoutPage() {
 
             {step === 2 && (
               <div className="space-y-6">
-                <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-6">
+                <div className="bg-white  rounded-xl border border-neutral-200  p-6">
                   <div className="flex items-center gap-2 mb-6">
                     <CreditCard size={20} className="text-primary-400" />
-                    <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-50">Payment Method</h2>
+                    <h2 className="text-lg font-bold text-neutral-900 ">Payment Method</h2>
                   </div>
 
                   <div className="space-y-3">
@@ -479,7 +479,7 @@ export default function CheckoutPage() {
                       className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                         payment.method === 'card'
                           ? 'border-primary-500 bg-primary-50'
-                          : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300'
+                          : 'border-neutral-200  hover:border-neutral-300'
                       }`}
                     >
                       <input
@@ -497,7 +497,7 @@ export default function CheckoutPage() {
                       className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                         payment.method === 'cod'
                           ? 'border-primary-500 bg-primary-50'
-                          : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300'
+                          : 'border-neutral-200  hover:border-neutral-300'
                       }`}
                     >
                       <input
@@ -515,7 +515,7 @@ export default function CheckoutPage() {
                       className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                         payment.method === 'sslcommerz'
                           ? 'border-primary-500 bg-primary-50'
-                          : 'border-neutral-200 dark:border-neutral-800 hover:border-neutral-300'
+                          : 'border-neutral-200  hover:border-neutral-300'
                       }`}
                     >
                       <input
@@ -544,7 +544,7 @@ export default function CheckoutPage() {
                             name="cardNumber"
                             value={payment.cardNumber}
                             onChange={handlePaymentChange}
-                            className="w-full pl-9 pr-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                            className="w-full pl-9 pr-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                             placeholder="1234 5678 9012 3456"
                             maxLength={19}
                           />
@@ -559,7 +559,7 @@ export default function CheckoutPage() {
                           name="cardName"
                           value={payment.cardName}
                           onChange={handlePaymentChange}
-                          className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                          className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                           placeholder="John Doe"
                         />
                       </div>
@@ -573,7 +573,7 @@ export default function CheckoutPage() {
                             name="expiry"
                             value={payment.expiry}
                             onChange={handlePaymentChange}
-                            className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                            className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                             placeholder="MM/YY"
                             maxLength={5}
                           />
@@ -587,7 +587,7 @@ export default function CheckoutPage() {
                             name="cvv"
                             value={payment.cvv}
                             onChange={handlePaymentChange}
-                            className="w-full px-3 py-2.5 border border-neutral-200 dark:border-neutral-800 rounded-lg text-sm focus:outline-none focus:border-primary-500"
+                            className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
                             placeholder="123"
                             maxLength={4}
                           />
@@ -597,10 +597,10 @@ export default function CheckoutPage() {
                   )}
                 </div>
 
-                <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-6">
+                <div className="bg-white  rounded-xl border border-neutral-200  p-6">
                   <div className="flex items-center gap-2 mb-4">
                     <MapPin size={18} className="text-primary-400" />
-                    <h3 className="font-semibold text-neutral-900 dark:text-neutral-50">Shipping Address</h3>
+                    <h3 className="font-semibold text-neutral-900 ">Shipping Address</h3>
                     <button
                       onClick={() => setStep(1)}
                       className="ml-auto text-sm text-primary-400 hover:text-primary-500"
@@ -624,7 +624,7 @@ export default function CheckoutPage() {
                 <div className="flex items-center justify-between">
                   <button
                     onClick={() => setStep(1)}
-                    className="flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900 dark:text-neutral-50 transition-colors"
+                    className="flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900  transition-colors"
                   >
                     <ArrowLeft size={16} />
                     Back to Shipping
@@ -652,8 +652,8 @@ export default function CheckoutPage() {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-6 sticky top-24">
-              <h2 className="text-lg font-bold text-neutral-900 dark:text-neutral-50 mb-4">
+            <div className="bg-white  rounded-xl border border-neutral-200  p-6 sticky top-24">
+              <h2 className="text-lg font-bold text-neutral-900  mb-4">
                 Order Summary ({itemCount} item{itemCount !== 1 ? 's' : ''})
               </h2>
 
@@ -662,7 +662,7 @@ export default function CheckoutPage() {
                   const { product, quantity, selectedSize, selectedColor } = item;
                   return (
                     <div key={`${product._id}-${idx}`} className="flex items-center gap-3">
-                      <div className="w-12 h-12 bg-neutral-100 dark:bg-neutral-800 rounded-lg flex-shrink-0 overflow-hidden relative">
+                      <div className="w-12 h-12 bg-neutral-100  rounded-lg flex-shrink-0 overflow-hidden relative">
                         {product.images?.[0] ? (
                           <Image
                             src={getImageUrl(product.images[0])}
@@ -679,11 +679,11 @@ export default function CheckoutPage() {
                         <p className="text-sm font-medium text-neutral-800 truncate">{product.name}</p>
                         <div className="flex items-center gap-1.5 text-xs text-neutral-500 flex-wrap">
                           <span>Qty: {quantity}</span>
-                          {selectedSize && <span className="font-semibold text-neutral-700 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.2 rounded border">Size: {selectedSize}</span>}
-                          {selectedColor && <span className="font-semibold text-neutral-700 bg-neutral-100 dark:bg-neutral-800 px-1.5 py-0.2 rounded border">Color: {selectedColor}</span>}
+                          {selectedSize && <span className="font-semibold text-neutral-700 bg-neutral-100  px-1.5 py-0.2 rounded border">Size: {selectedSize}</span>}
+                          {selectedColor && <span className="font-semibold text-neutral-700 bg-neutral-100  px-1.5 py-0.2 rounded border">Color: {selectedColor}</span>}
                         </div>
                       </div>
-                      <p className="text-sm font-medium text-neutral-900 dark:text-neutral-50">
+                      <p className="text-sm font-medium text-neutral-900 ">
                         {formatBDT(product.price * quantity)}
                       </p>
                     </div>
@@ -691,22 +691,22 @@ export default function CheckoutPage() {
                 })}
               </div>
 
-              <div className="border-t border-neutral-200 dark:border-neutral-800 pt-4 space-y-2 text-sm">
+              <div className="border-t border-neutral-200  pt-4 space-y-2 text-sm">
                 <div className="flex justify-between text-neutral-600">
                   <span>Subtotal</span>
                   <span>{formatBDT(subtotal)}</span>
                 </div>
                 <div className="flex justify-between text-neutral-600">
                   <span>Shipping ({deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'})</span>
-                  <span className="font-bold text-neutral-900 dark:text-neutral-50">{formatBDT(shippingCost)}</span>
+                  <span className="font-bold text-neutral-900 ">{formatBDT(shippingCost)}</span>
                 </div>
-                <div className="border-t border-neutral-200 dark:border-neutral-800 pt-2 flex justify-between font-bold text-neutral-900 dark:text-neutral-50 text-base">
+                <div className="border-t border-neutral-200  pt-2 flex justify-between font-bold text-neutral-900  text-base">
                   <span>Total</span>
                   <span>{formatBDT(total)}</span>
                 </div>
               </div>
 
-              <div className="mt-6 flex items-center gap-2 text-xs text-neutral-500 bg-neutral-50 dark:bg-neutral-800 p-3 rounded-lg">
+              <div className="mt-6 flex items-center gap-2 text-xs text-neutral-500 bg-neutral-50  p-3 rounded-lg">
                 <Shield size={14} className="text-green-500 flex-shrink-0" />
                 Your payment information is encrypted and secure.
               </div>

@@ -51,15 +51,15 @@ export default function WishlistDrawer({ open, onClose }) {
   return (
     <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm" onClick={onClose}>
       <aside
-        className="absolute right-0 top-0 h-full w-full max-w-sm bg-white dark:bg-neutral-900 border-l border-neutral-200 dark:border-neutral-800 shadow-2xl flex flex-col animate-in slide-in-right"
+        className="absolute right-0 top-0 h-full w-full max-w-sm bg-white  border-l border-neutral-200  shadow-2xl flex flex-col animate-in slide-in-right"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
-          <h3 className="font-display text-lg font-bold text-neutral-900 dark:text-white flex items-center gap-2">
-            <Heart className="w-5 h-5 text-primary-900 dark:text-primary-300 fill-primary-900 dark:fill-primary-300" />
+        <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-200 ">
+          <h3 className="font-display text-lg font-bold text-neutral-900  flex items-center gap-2">
+            <Heart className="w-5 h-5 text-primary-900  fill-primary-900 " />
             Wishlist ({ids.length})
           </h3>
-          <button onClick={onClose} aria-label="Close wishlist" className="p-1 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
+          <button onClick={onClose} aria-label="Close wishlist" className="p-1 rounded-lg hover:bg-neutral-100  transition-colors">
             <X className="w-5 h-5 text-neutral-500" />
           </button>
         </div>
@@ -73,9 +73,9 @@ export default function WishlistDrawer({ open, onClose }) {
             </p>
           ) : (
             products.map((p) => (
-              <div key={p._id} className="flex items-center gap-3 rounded-xl border border-neutral-200 dark:border-neutral-800 p-2.5">
+              <div key={p._id} className="flex items-center gap-3 rounded-xl border border-neutral-200  p-2.5">
                 <button onClick={() => goToProduct(p._id)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
-                  <div className="w-14 h-14 rounded-lg bg-neutral-100 dark:bg-neutral-800 overflow-hidden shrink-0">
+                  <div className="w-14 h-14 rounded-lg bg-neutral-100  overflow-hidden shrink-0">
                     {p.images?.[0] ? (
                       <Image src={getImageUrl(p.images[0])} alt="" width={56} height={56} className="w-full h-full object-cover" />
                     ) : (
@@ -83,8 +83,8 @@ export default function WishlistDrawer({ open, onClose }) {
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-neutral-900 dark:text-white truncate">{p.name}</p>
-                    <p className="text-sm font-bold text-primary-900 dark:text-primary-300">{formatBDT(p.price)}</p>
+                    <p className="text-sm font-semibold text-neutral-900  truncate">{p.name}</p>
+                    <p className="text-sm font-bold text-primary-900 ">{formatBDT(p.price)}</p>
                   </div>
                 </button>
                 <button
@@ -97,7 +97,7 @@ export default function WishlistDrawer({ open, onClose }) {
                 <button
                   onClick={() => toggle(p._id)}
                   aria-label="Remove from wishlist"
-                  className="p-2 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="p-2 rounded-lg text-neutral-400 hover:text-red-500 hover:bg-neutral-100  transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
