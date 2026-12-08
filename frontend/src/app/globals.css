@@ -15,6 +15,10 @@
     @apply border-neutral-200;
   }
 
+  .dark * {
+    border-color: #262626;
+  }
+
   html {
     scroll-behavior: smooth;
   }
@@ -37,8 +41,16 @@
     @apply bg-neutral-50;
   }
 
+  .dark ::-webkit-scrollbar-track {
+    background: #171717;
+  }
+
   ::-webkit-scrollbar-thumb {
     @apply bg-neutral-300 rounded-full;
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background: #404040;
   }
 
   ::-webkit-scrollbar-thumb:hover {

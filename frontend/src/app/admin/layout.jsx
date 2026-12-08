@@ -19,6 +19,8 @@ import {
   ChevronRight,
   Bell,
   Settings,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
@@ -41,6 +43,21 @@ export default function AdminLayout({ children }) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [theme, setTheme] = useState('light'); // default light / white mode
+
+  useEffect(() => {
+    const saved = localStorage.getItem('adminTheme');
+    if (saved) {
+      setTheme(saved);
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem('adminTheme', next);
+    toast.success(`Switched to ${next === 'light' ? 'Light (White)' : 'Dark (Black)'} Mode`);
+  };
 
   const isLoginPage = pathname === '/admin/login';
 
@@ -56,7 +73,7 @@ export default function AdminLayout({ children }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
         <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
       </div>
     );
@@ -73,7 +90,7 @@ export default function AdminLayout({ children }) {
   };
 
   return (
-    <div className="min-h-screen flex admin-light-mode bg-slate-50 text-slate-900">
+    <div className={`min-h-screen flex ${theme === 'light' ? 'admin-light-mode bg-slate-50 text-slate-900' : 'bg-neutral-950 text-white'}`}>
       <Toaster position="top-right" />
 
       {/* Mobile overlay */}
@@ -186,6 +203,25 @@ export default function AdminLayout({ children }) {
                 <span>Live Store</span>
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               </a>
+
+              {/* Theme Toggle Button (Light / White vs Dark / Black) */}
+              <button
+                onClick={toggleTheme}
+                className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold bg-neutral-800 hover:bg-neutral-700 text-white border border-neutral-700 transition-all active:scale-95"
+                title="Switch Light/Dark Mode"
+              >
+                {theme === 'light' ? (
+                  <>
+                    <Sun className="w-4 h-4 text-amber-400" />
+                    <span>White Mode</span>
+                  </>
+                ) : (
+                  <>
+                    <Moon className="w-4 h-4 text-indigo-400" />
+                    <span>Black Mode</span>
+                  </>
+                )}
+              </button>
 
               <button
                 onClick={() => toast('System Notifications: All systems running smoothly')}

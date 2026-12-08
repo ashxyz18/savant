@@ -2,9 +2,10 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, ShoppingCart, Heart, User, Menu, X, ChevronDown } from 'lucide-react';
+import { Search, ShoppingCart, Heart, User, Menu, X, ChevronDown, Sun, Moon } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { useWishlist } from '../context/WishlistContext';
 import SearchOverlay from './SearchOverlay';
 import WishlistDrawer from './WishlistDrawer';
@@ -65,6 +66,7 @@ const Navbar = () => {
   const router = useRouter();
   const { itemCount } = useCart();
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { count: wishlistCount } = useWishlist();
   const [searchOpen, setSearchOpen] = useState(false);
   const [wishlistOpen, setWishlistOpen] = useState(false);
@@ -200,6 +202,19 @@ const Navbar = () => {
 
           {/* Right Side */}
           <div className="flex items-center gap-1">
+            {/* Dark mode toggle */}
+            <button
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              className="p-2 rounded-lg hover:bg-primary-800 transition-colors"
+            >
+              {theme === 'dark' ? (
+                <Sun className="w-5 h-5 text-[#d9c3a0]" />
+              ) : (
+                <Moon className="w-5 h-5 text-primary-200" />
+              )}
+            </button>
             {/* Search */}
             <button
               onClick={() => setSearchOpen(true)}
