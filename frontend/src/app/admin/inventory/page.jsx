@@ -516,7 +516,7 @@ export default function AdminInventoryPage() {
               </button>
             </div>
             <p className="text-sm text-neutral-400 mb-4">
-              Tick products and set quantities. 24 wide barcodes with price per A4 page (8 rows × 3 columns).
+              Tick products and set quantities. 48 barcodes with price per A4 page (12 rows × 4 columns).
             </p>
             <div className="space-y-3 max-h-96 overflow-y-auto">
               {products.map((product) => {

@@ -531,8 +531,8 @@ export const generateBulkBarcodes = async (req, res) => {
     }
 
     const pages = [];
-    for (let i = 0; i < barcodes.length; i += 24) {
-      pages.push(barcodes.slice(i, i + 24));
+    for (let i = 0; i < barcodes.length; i += 48) {
+      pages.push(barcodes.slice(i, i + 48));
     }
 
     const escapeHtml = (v) =>
@@ -573,7 +573,7 @@ export const generateBulkBarcodes = async (req, res) => {
     .sheet {
       width: 210mm;
       height: 296mm;
-      padding: 6mm;
+      padding: 4mm;
       overflow: hidden;
       page-break-after: always;
     }
@@ -581,9 +581,9 @@ export const generateBulkBarcodes = async (req, res) => {
     .grid {
       display: grid;
       height: 100%;
-      grid-template-columns: repeat(3, 1fr);
-      grid-template-rows: repeat(8, 1fr);
-      gap: 3mm;
+      grid-template-columns: repeat(4, 1fr);
+      grid-template-rows: repeat(12, 1fr);
+      gap: 2mm;
     }
     .label {
       border: 0.35mm solid #999;
@@ -591,32 +591,34 @@ export const generateBulkBarcodes = async (req, res) => {
       flex-direction: column;
       align-items: stretch;
       justify-content: center;
-      padding: 2mm 3mm;
+      padding: 1.2mm 2mm;
       overflow: hidden;
       text-align: center;
     }
-    .barcode { flex: none; width: 100%; height: 15mm; }
+    .barcode { flex: none; width: 100%; height: 8.5mm; }
     .barcode svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
     .price {
-      font-size: 11pt;
+      font-size: 9pt;
       font-weight: 700;
-      line-height: 1.2;
-      margin-top: 1.2mm;
+      line-height: 1.1;
+      margin-top: 0.7mm;
     }
     .sku {
       font-family: "Courier New", monospace;
-      font-size: 10pt;
+      font-size: 7.5pt;
       font-weight: 700;
-      line-height: 1.25;
-      margin-top: 1.2mm;
+      line-height: 1.15;
+      margin-top: 0.7mm;
       word-break: break-all;
     }
     .name {
-      font-size: 8pt;
-      line-height: 1.25;
-      margin-top: 0.8mm;
+      font-size: 7pt;
+      line-height: 1.1;
+      margin-top: 0.5mm;
       color: #333;
       overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
     .no-print { text-align: center; padding: 24px; color: #555; }
     .no-print button {
@@ -631,10 +633,10 @@ export const generateBulkBarcodes = async (req, res) => {
   </style>
 </head>
 <body>
-${pages.map((page) => `<section class="sheet"><div class="grid">${page.map(labelHtml).join('')}${'<div class="label"></div>'.repeat(24 - page.length)}</div></section>`).join('\n')}
+${pages.map((page) => `<section class="sheet"><div class="grid">${page.map(labelHtml).join('')}${'<div class="label"></div>'.repeat(48 - page.length)}</div></section>`).join('\n')}
 <div class="no-print">
   <button onclick="window.print()">Print barcodes</button>
-  <p>${barcodes.length} barcode(s) - 24 per A4 page. In the print dialog choose A4, scale 100%, margins: None.</p>
+  <p>${barcodes.length} barcode(s) - 48 per A4 page. In the print dialog choose A4, scale 100%, margins: None.</p>
 </div>
 <script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 800); });</script>
 </body>

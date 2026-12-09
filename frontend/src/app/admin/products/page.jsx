@@ -1095,7 +1095,7 @@ export default function AdminProductsPage() {
             </div>
 
             <p className="text-sm text-neutral-400 mb-4">
-              Tick the products on this page and set how many barcodes to print for each (with price). 24 wide barcodes per A4 page (8 rows × 3 columns).
+              Tick the products on this page and set how many barcodes to print for each (with price). 48 barcodes per A4 page (12 rows × 4 columns).
             </p>
 
             <div className="space-y-3 max-h-96 overflow-y-auto">

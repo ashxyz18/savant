@@ -21,7 +21,7 @@ export default function BarcodeScreen({ route }) {
   const onPrintHint = () => {
     Alert.alert(
       'Print labels in bulk',
-      'For A4 sheets with 24 labels (with price), use Admin → Products or Inventory → Bulk Print Barcodes on the website, or open this barcode link in a browser and print it.'
+      'For A4 sheets with 48 labels (with price), use Admin → Products or Inventory → Bulk Print Barcodes on the website, or open this barcode link in a browser and print it.'
     );
   };
 
@@ -40,7 +40,7 @@ export default function BarcodeScreen({ route }) {
         <Text style={styles.primaryText}>Share barcode</Text>
       </TouchableOpacity>
       <TouchableOpacity style={styles.secondaryBtn} onPress={onPrintHint} activeOpacity={0.85}>
-        <Text style={styles.secondaryText}>Print 24 labels on A4?</Text>
+        <Text style={styles.secondaryText}>Print 48 labels on A4?</Text>
       </TouchableOpacity>
       <Text style={styles.note}>
         Scan this code with any barcode scanner — it reads the product SKU.
