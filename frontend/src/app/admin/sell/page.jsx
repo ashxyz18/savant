@@ -54,7 +54,7 @@ export default function AdminSellPage() {
     try {
       setSearching(true);
       const data = await api.getProducts({
-        search: q || undefined,
+        ...(q ? { search: q } : {}),
         isActive: null,
         sort: 'name',
         order: 'asc',

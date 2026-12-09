@@ -48,7 +48,14 @@ class ApiClient {
   }
 
   get(endpoint, params = {}) {
-    const query = new URLSearchParams(params).toString();
+    // URLSearchParams stringifies undefined to the literal "undefined",
+    // which the backend then treats as a real search term (matching
+    // nothing). Drop undefined params; keep null, which serializes to
+    // "null" — the backend's convention for "do not filter on this".
+    const clean = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined)
+    );
+    const query = new URLSearchParams(clean).toString();
     const url = query ? `${endpoint}?${query}` : endpoint;
     return this.request(url, { method: 'GET' });
   }
