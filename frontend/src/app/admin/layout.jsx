@@ -26,6 +26,8 @@ import {
   Search,
   CheckCheck,
   AlertTriangle,
+  Users,
+  BadgePercent,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -37,6 +39,7 @@ const NAV_GROUPS = [
       { label: 'Products', icon: Package, href: '/admin/products' },
       { label: 'Inventory', icon: Package2, href: '/admin/inventory', badgeKey: 'lowStock' },
       { label: 'Orders', icon: ShoppingCart, href: '/admin/orders', badgeKey: 'pendingOrders' },
+      { label: 'Customers', icon: Users, href: '/admin/customers' },
     ],
   },
   {
@@ -51,6 +54,7 @@ const NAV_GROUPS = [
       { label: 'Banners', icon: Image, href: '/admin/banners' },
       { label: 'Brands', icon: Award, href: '/admin/brands' },
       { label: 'Categories', icon: Tags, href: '/admin/categories' },
+      { label: 'Coupons', icon: BadgePercent, href: '/admin/coupons' },
     ],
   },
   {

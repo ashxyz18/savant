@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useCart } from '../../context/CartContext';
@@ -56,7 +56,35 @@ export default function CheckoutPage() {
 
   const shippingCost = deliveryZone === 'inside_dhaka' ? 80 : 120;
   const tax = 0;
-  const total = subtotal + shippingCost;
+
+  // Promo code (validated server-side; final discount recomputed on order creation)
+  const [promoCode, setPromoCode] = useState('');
+  const [promoApplying, setPromoApplying] = useState(false);
+  const [appliedPromo, setAppliedPromo] = useState(null); // { code, discount, subtotalSnapshot }
+  const promoDiscount = appliedPromo ? Math.min(appliedPromo.discount, subtotal) : 0;
+  const total = Math.max(0, subtotal + shippingCost - promoDiscount);
+
+  useEffect(() => {
+    if (appliedPromo && subtotal !== appliedPromo.subtotalSnapshot) {
+      setAppliedPromo(null);
+    }
+  }, [subtotal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleApplyPromo = async () => {
+    const code = promoCode.trim();
+    if (!code) return;
+    try {
+      setPromoApplying(true);
+      const res = await api.validateCoupon({ code, subtotal });
+      setAppliedPromo({ code: res.code, discount: res.discount, subtotalSnapshot: subtotal });
+      toast.success(`Coupon ${res.code} applied — you save ${formatBDT(res.discount)}`);
+    } catch (error) {
+      setAppliedPromo(null);
+      toast.error(error.message);
+    } finally {
+      setPromoApplying(false);
+    }
+  };
 
   const handleShippingChange = (e) => {
     setShipping({ ...shipping, [e.target.name]: e.target.value });
@@ -113,6 +141,7 @@ export default function CheckoutPage() {
         tax,
         total,
         paymentMethod: payment.method,
+        couponCode: appliedPromo?.code || undefined,
       };
 
       const order = await api.createOrder(orderData);
@@ -691,6 +720,43 @@ export default function CheckoutPage() {
                 })}
               </div>
 
+              {/* Promo code */}
+              <div className="border-t border-neutral-200 pt-4">
+                {appliedPromo ? (
+                  <div className="flex items-center justify-between gap-2 bg-green-50 border border-green-200 rounded-lg px-3.5 py-2.5">
+                    <span className="text-sm text-green-800">
+                      <span className="font-mono font-bold">{appliedPromo.code}</span> applied · −{formatBDT(promoDiscount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setAppliedPromo(null); setPromoCode(''); }}
+                      className="text-xs font-semibold text-green-700 hover:text-green-900"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoCode}
+                      onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyPromo(); } }}
+                      placeholder="Promo code"
+                      className="flex-1 min-w-0 px-3.5 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:border-[#7B1E3B] uppercase"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      disabled={promoApplying || !promoCode.trim()}
+                      className="px-4 py-2.5 bg-neutral-900 hover:bg-neutral-800 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-40 flex-shrink-0"
+                    >
+                      {promoApplying ? 'Checking…' : 'Apply'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
               <div className="border-t border-neutral-200  pt-4 space-y-2 text-sm">
                 <div className="flex justify-between text-neutral-600">
                   <span>Subtotal</span>
@@ -700,6 +766,12 @@ export default function CheckoutPage() {
                   <span>Shipping ({deliveryZone === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'})</span>
                   <span className="font-bold text-neutral-900 ">{formatBDT(shippingCost)}</span>
                 </div>
+                {appliedPromo && promoDiscount > 0 && (
+                  <div className="flex justify-between text-green-700 font-medium">
+                    <span>Coupon ({appliedPromo.code})</span>
+                    <span>−{formatBDT(promoDiscount)}</span>
+                  </div>
+                )}
                 <div className="border-t border-neutral-200  pt-2 flex justify-between font-bold text-neutral-900  text-base">
                   <span>Total</span>
                   <span>{formatBDT(total)}</span>

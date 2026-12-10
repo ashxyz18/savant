@@ -282,6 +282,44 @@ class ApiClient {
     return this.get('/audit-logs', params);
   }
 
+  // Customers (admin)
+  getCustomers(params = {}) {
+    return this.get('/customers', params);
+  }
+
+  getCustomer(id) {
+    return this.get(`/customers/${id}`);
+  }
+
+  setCustomerStatus(id, isActive) {
+    return this.patch(`/customers/${id}/status`, { isActive });
+  }
+
+  // Coupons
+  getCoupons() {
+    return this.get('/coupons');
+  }
+
+  createCoupon(data) {
+    return this.post('/coupons', data);
+  }
+
+  updateCoupon(id, data) {
+    return this.put(`/coupons/${id}`, data);
+  }
+
+  deleteCoupon(id) {
+    return this.delete(`/coupons/${id}`);
+  }
+
+  toggleCoupon(id) {
+    return this.patch(`/coupons/${id}/toggle`);
+  }
+
+  validateCoupon(data) {
+    return this.post('/coupons/validate', data);
+  }
+
   // Categories
   getCategories() {
     return this.get('/categories');

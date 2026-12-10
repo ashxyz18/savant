@@ -2,6 +2,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { initiateSSLCOMMERZ } from '../lib/sslcommerz.js';
 import { createNotification, notifyLowStock, getLowStockThreshold } from '../utils/notify.js';
+import { findValidCoupon, incrementCouponUsage } from './couponController.js';
 import { logAudit } from '../utils/audit.js';
 import { sendOrderStatusEmail } from '../utils/email.js';
 
@@ -174,7 +175,7 @@ export const getOrder = async (req, res) => {
 
 export const createOrder = async (req, res) => {
   try {
-    const { items, shippingAddress, paymentMethod } = req.body;
+    const { items, shippingAddress, paymentMethod, couponCode } = req.body;
 
     // Require a phone number and a complete shipping address before any order
     // can be placed. This is enforced server-side so it cannot be bypassed
@@ -224,9 +225,28 @@ export const createOrder = async (req, res) => {
       deductedProducts.push(product);
     }
 
+    // Coupon (optional): validate against the server-computed subtotal.
+    // Usage is consumed only after the order exists; on validation failure
+    // everything deducted above is restocked before responding.
+    let discount = 0;
+    let couponDoc = null;
+    if (couponCode) {
+      try {
+        const validated = await findValidCoupon(couponCode, subtotal);
+        couponDoc = validated.coupon;
+        discount = validated.discount;
+      } catch (e) {
+        for (const p of deductedProducts) {
+          const orig = items.find((i) => String(i.product) === String(p._id));
+          await Product.model.updateOne({ _id: p._id }, { $inc: { stock: Number(orig?.quantity) || 0 } });
+        }
+        return res.status(400).json({ message: e.message });
+      }
+    }
+
     const shippingCost = subtotal > 100 ? 0 : 10;
     const tax = subtotal * 0.08;
-    const total = subtotal + shippingCost + tax;
+    const total = Math.max(0, subtotal + shippingCost + tax - discount);
 
     // Generate order number
     const orderCount = await Order.countDocuments();
@@ -243,10 +263,26 @@ export const createOrder = async (req, res) => {
       subtotal,
       shippingCost,
       tax,
+      discount,
+      couponCode: couponDoc?.code || '',
       total,
       currency,
       paymentMethod: paymentMethod || 'card',
     });
+
+    // Consume one coupon usage now that the order exists; if the limit was
+    // hit in the meantime, remove the just-created order and fail cleanly.
+    if (couponDoc) {
+      const incremented = await incrementCouponUsage(couponDoc._id);
+      if (!incremented) {
+        await Order.findByIdAndDelete(order._id);
+        for (const p of deductedProducts) {
+          const orig = items.find((i) => String(i.product) === String(p._id));
+          await Product.model.updateOne({ _id: p._id }, { $inc: { stock: Number(orig?.quantity) || 0 } });
+        }
+        return res.status(400).json({ message: 'This coupon has reached its usage limit' });
+      }
+    }
 
     // Admin bell notification + low-stock alerts (fire-and-forget).
     createNotification({
