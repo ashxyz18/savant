@@ -4,10 +4,13 @@ import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { Plus, Pencil, Trash2, Upload, X, Globe, Eye, EyeOff, GripVertical } from 'lucide-react';
 import toast from 'react-hot-toast';
+import PageHeader from '../../../components/admin/PageHeader';
+import { useConfirm } from '../../../components/admin/ConfirmDialog';
 
 const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
 
 export default function AdminBrandsPage() {
+  const confirm = useConfirm();
   const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -123,7 +126,8 @@ export default function AdminBrandsPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this brand?')) return;
+    const ok = await confirm({ title: 'Delete this brand?', message: 'This cannot be undone.', confirmText: 'Delete', danger: true });
+    if (!ok) return;
     try {
       await api.deleteBrand(id);
       toast.success('Brand deleted');
@@ -153,19 +157,20 @@ export default function AdminBrandsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-8">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Brands</h1>
-          <p className="text-sm text-neutral-400 mt-1">Manage brand logos and information</p>
-        </div>
-        <button
-          onClick={openCreate}
-          className="flex items-center gap-2 px-4 py-2.5 bg-primary-500 hover:bg-primary-600 text-white rounded-lg font-medium text-sm transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add Brand
-        </button>
-      </div>
+      <PageHeader
+        title="Brands"
+        subtitle="Manage brand logos and information"
+        actions={(
+          <button
+            type="button"
+            onClick={openCreate}
+            className="flex items-center gap-2 px-4 py-2.5 bg-primary-500 hover:bg-primary-600 text-white rounded-lg font-medium text-sm transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Add Brand
+          </button>
+        )}
+      />
 
       {/* Brands Grid */}
       {brands.length === 0 ? (

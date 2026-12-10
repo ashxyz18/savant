@@ -1,6 +1,7 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import { uploadToCloudinary } from '../middleware/upload.js';
+import { logAudit } from '../utils/audit.js';
 
 export const getCategories = async (req, res) => {
   try {
@@ -50,6 +51,7 @@ export const createCategory = async (req, res) => {
     }
 
     const category = await Category.create(categoryData);
+    logAudit(req, { action: 'category.create', entityType: 'category', entityId: category._id, entityLabel: category.name, changes: { slug: category.slug } });
     res.status(201).json(category);
   } catch (error) {
     if (error.code === 11000) {
@@ -85,6 +87,7 @@ export const updateCategory = async (req, res) => {
       return res.status(404).json({ message: 'Category not found' });
     }
 
+    logAudit(req, { action: 'category.update', entityType: 'category', entityId: category._id, entityLabel: category.name, changes: { slug: category.slug } });
     res.json(category);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -105,6 +108,7 @@ export const deleteCategory = async (req, res) => {
       return res.status(404).json({ message: 'Category not found' });
     }
 
+    logAudit(req, { action: 'category.delete', entityType: 'category', entityId: category._id, entityLabel: category.name, changes: { slug: category.slug } });
     res.json({ message: 'Category deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -1,5 +1,8 @@
 import Banner from '../models/Banner.js';
 import { uploadToCloudinary } from '../middleware/upload.js';
+import { logAudit } from '../utils/audit.js';
+
+const bannerLabel = (b) => `${b?.title || 'Banner'} (${b?.position || '?'})`;
 
 export const getBanners = async (req, res) => {
   try {
@@ -37,6 +40,7 @@ export const createBanner = async (req, res) => {
     }
 
     const banner = await Banner.create(bannerData);
+    logAudit(req, { action: 'banner.create', entityType: 'banner', entityId: banner._id, entityLabel: bannerLabel(banner), changes: { position: banner.position, isActive: banner.isActive } });
     res.status(201).json(banner);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -62,6 +66,7 @@ export const updateBanner = async (req, res) => {
       return res.status(404).json({ message: 'Banner not found' });
     }
 
+    logAudit(req, { action: 'banner.update', entityType: 'banner', entityId: banner._id, entityLabel: bannerLabel(banner), changes: { position: banner.position, isActive: banner.isActive } });
     res.json(banner);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -74,6 +79,7 @@ export const deleteBanner = async (req, res) => {
     if (!banner) {
       return res.status(404).json({ message: 'Banner not found' });
     }
+    logAudit(req, { action: 'banner.delete', entityType: 'banner', entityId: banner._id, entityLabel: bannerLabel(banner), changes: { position: banner.position } });
     res.json({ message: 'Banner deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -88,6 +94,7 @@ export const toggleBannerStatus = async (req, res) => {
     }
     banner.isActive = !banner.isActive;
     await banner.save();
+    logAudit(req, { action: 'banner.toggle', entityType: 'banner', entityId: banner._id, entityLabel: bannerLabel(banner), changes: { isActive: banner.isActive } });
     res.json(banner);
   } catch (error) {
     res.status(500).json({ message: error.message });

@@ -4,13 +4,14 @@ import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { Plus, Edit3, Trash2, X, Upload, Image, ToggleLeft, ToggleRight, Calendar, Link, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
+import PageHeader from '../../../components/admin/PageHeader';
+import { useConfirm } from '../../../components/admin/ConfirmDialog';
 
 const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
 
 const POSITIONS = [
   { value: 'hero', label: 'Hero Banner' },
   { value: 'promo', label: 'Promo Banner' },
-  { value: 'sidebar', label: 'Sidebar' },
   { value: 'popup', label: 'Popup' },
   { value: 'footer', label: 'Footer' },
   { value: 'category', label: 'Category Page' },
@@ -26,6 +27,7 @@ const POSITION_COLORS = {
 };
 
 export default function AdminBannersPage() {
+  const confirm = useConfirm();
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterPosition, setFilterPosition] = useState('all');
@@ -155,7 +157,8 @@ export default function AdminBannersPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this banner?')) return;
+    const ok = await confirm({ title: 'Delete this banner?', message: 'It will be removed from the storefront immediately. This cannot be undone.', confirmText: 'Delete', danger: true });
+    if (!ok) return;
     try {
       await api.deleteBanner(id);
       toast.success('Banner deleted');
@@ -189,20 +192,20 @@ export default function AdminBannersPage() {
 
   return (
     <div>
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Banners</h1>
-          <p className="text-neutral-400 text-sm mt-1">{banners.length} total banners</p>
-        </div>
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
-        >
-          <Plus size={18} />
-          Add Banner
-        </button>
-      </div>
+      <PageHeader
+        title="Banners"
+        subtitle={`${banners.length} total banners`}
+        actions={(
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="flex items-center gap-2 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
+          >
+            <Plus size={18} />
+            Add Banner
+          </button>
+        )}
+      />
 
       {/* Position Filter */}
       <div className="flex flex-wrap gap-2 mb-6">

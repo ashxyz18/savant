@@ -4,10 +4,13 @@ import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
 import { Plus, Edit3, Trash2, X, Upload, Tags, ToggleLeft, ToggleRight } from 'lucide-react';
 import toast from 'react-hot-toast';
+import PageHeader from '../../../components/admin/PageHeader';
+import { useConfirm } from '../../../components/admin/ConfirmDialog';
 
 const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '');
 
 export default function AdminCategoriesPage() {
+  const confirm = useConfirm();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -112,7 +115,8 @@ export default function AdminCategoriesPage() {
   };
 
   const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this category?')) return;
+    const ok = await confirm({ title: 'Delete this category?', message: 'This cannot be undone.', confirmText: 'Delete', danger: true });
+    if (!ok) return;
     try {
       await api.deleteCategory(id);
       toast.success('Category deleted');
@@ -124,20 +128,20 @@ export default function AdminCategoriesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Categories</h1>
-          <p className="text-neutral-400 text-sm mt-1">{categories.length} categories</p>
-        </div>
-        <button
-          onClick={openCreate}
-          className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-500 hover:bg-primary-600 text-white font-medium rounded-xl transition-colors"
-        >
-          <Plus className="w-5 h-5" />
-          Add Category
-        </button>
-      </div>
+      <PageHeader
+        title="Categories"
+        subtitle={`${categories.length} categories`}
+        actions={(
+          <button
+            type="button"
+            onClick={openCreate}
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-500 hover:bg-primary-600 text-white font-medium rounded-xl transition-colors"
+          >
+            <Plus className="w-5 h-5" />
+            Add Category
+          </button>
+        )}
+      />
 
       {/* Categories Grid */}
       {loading ? (

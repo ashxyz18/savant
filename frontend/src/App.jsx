@@ -11,6 +11,8 @@ import FeaturedRow from './components/FeaturedRow';
 import PromoBanner from './components/PromoBanner';
 import FilterTabs from './components/FilterTabs';
 import ProductGrid from './components/ProductGrid';
+import CategoryBanner from './components/CategoryBanner';
+import PopupBanner from './components/PopupBanner';
 import MobileBottomBar from './components/MobileBottomBar';
 import Footer from './components/Footer';
 import { useScrollPosition } from './hooks/useScrollReveal';
@@ -82,6 +84,7 @@ function App({ initialFilter = 'all', initialSubcategory = '', initialSearch = '
         activeFilter={activeFilter}
         setActiveFilter={handleFilterChange}
       />
+      <CategoryBanner activeFilter={activeFilter} />
       <ProductGrid activeFilter={activeFilter} activeSubcategory={activeSubcategory} onQuickView={openQuickView} initialProducts={initialProducts} initialPagination={initialPagination} initialSearch={initialSearch} />
       <Features />
       <RecentlyViewed />
@@ -95,6 +98,8 @@ function App({ initialFilter = 'all', initialSubcategory = '', initialSearch = '
         isOpen={quickViewOpen}
         onClose={closeQuickView}
       />
+
+      <PopupBanner />
 
       {/* Scroll to Top Button */}
       <button
