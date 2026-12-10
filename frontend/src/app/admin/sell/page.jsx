@@ -118,7 +118,7 @@ export default function AdminSellPage() {
     const code = String(rawCode || '').trim();
     if (!code) return;
     const now = Date.now();
-    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 1500) return;
+    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 4000) return;
     lastScanRef.current = { code, time: now };
     try {
       const product = await api.getProductByBarcode(code);
@@ -178,14 +178,27 @@ export default function AdminSellPage() {
           Html5QrcodeSupportedFormats.QR_CODE,
         ].filter(Boolean);
         const config = { fps: 10, qrbox: { width: 280, height: 180 }, formatsToSupport: formats };
+        // Pause after each successful decode so the same label held in
+        // front of the camera can't add the item over and over.
+        const onScan = (decodedText) => {
+          handleScanCode(decodedText);
+          try {
+            scanner.pause();
+          } catch {
+            // Older builds without pause() — the 4s same-code guard still applies.
+          }
+          setTimeout(() => {
+            try {
+              scanner.resume();
+            } catch {
+              // Scanner closed meanwhile.
+            }
+          }, 2000);
+        };
         try {
-          await scanner.start({ facingMode: { exact: 'environment' } }, config, (decodedText) => {
-            handleScanCode(decodedText);
-          }, () => {});
+          await scanner.start({ facingMode: { exact: 'environment' } }, config, onScan, () => {});
         } catch {
-          await scanner.start({ facingMode: 'environment' }, config, (decodedText) => {
-            handleScanCode(decodedText);
-          }, () => {});
+          await scanner.start({ facingMode: 'environment' }, config, onScan, () => {});
         }
       } catch (error) {
         toast.error(error?.message || 'Could not open the camera — check browser permissions');
@@ -370,7 +383,7 @@ export default function AdminSellPage() {
     'w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-28 lg:pb-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -495,7 +508,7 @@ export default function AdminSellPage() {
             {searching && <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500 animate-spin" />}
           </div>
           <p className="text-xs text-neutral-500 mb-3">Only in-stock products are listed. Tap + to add to the bill.</p>
-          <div className="space-y-2 max-h-[560px] overflow-y-auto pr-1">
+          <div className="space-y-2 max-h-[38vh] lg:max-h-[560px] overflow-y-auto pr-1">
             {results.length === 0 && !searching && (
               <div className="text-center py-10 text-neutral-500">
                 <Package className="w-10 h-10 mx-auto mb-2 opacity-50" />
@@ -537,7 +550,7 @@ export default function AdminSellPage() {
         </div>
 
         {/* Bill */}
-        <div className="lg:col-span-2 bg-neutral-900 border border-neutral-800 rounded-2xl p-5 lg:sticky lg:top-6">
+        <div id="sell-bill" className="lg:col-span-2 bg-neutral-900 border border-neutral-800 rounded-2xl p-5 lg:sticky lg:top-6 scroll-mt-24">
           <h2 className="text-white font-bold text-lg mb-4">Bill</h2>
 
           {cartLines.length === 0 ? (
@@ -733,6 +746,35 @@ export default function AdminSellPage() {
             ))}
           </div>
         )}
+      </div>
+
+      {/* Mobile sticky bill bar — total + checkout without scrolling past the product list */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-neutral-900 border-t border-neutral-700 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-3 shadow-[0_-8px_24px_rgba(0,0,0,0.35)]">
+        <div className="flex-1 min-w-0">
+          <p className="text-[11px] text-neutral-400 leading-tight">
+            {cartLines.length === 0
+              ? 'No items yet'
+              : `${cartLines.length} item${cartLines.length === 1 ? '' : 's'} · ${paymentLabel(paymentMethod)}`}
+          </p>
+          <p className="text-white font-bold text-lg leading-tight">{formatBDT(total)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => document.getElementById('sell-bill')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className="px-4 py-3 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-medium rounded-xl transition-colors flex-shrink-0 disabled:opacity-40"
+          disabled={cartLines.length === 0}
+        >
+          View bill
+        </button>
+        <button
+          type="button"
+          onClick={handleGenerateSale}
+          disabled={submitting || cartLines.length === 0}
+          className="inline-flex items-center gap-2 px-5 py-3 bg-primary-500 hover:bg-primary-600 text-white text-sm font-bold rounded-xl transition-colors disabled:opacity-40 flex-shrink-0"
+        >
+          {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Receipt className="w-4 h-4" />}
+          Generate
+        </button>
       </div>
 
       {/* Camera barcode scanner */}

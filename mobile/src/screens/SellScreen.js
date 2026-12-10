@@ -40,6 +40,8 @@ export default function SellScreen({ navigation }) {
   // into the focused search box and press Enter — see onSubmitEditing).
   const [showScanner, setShowScanner] = useState(false);
   const [scanFeedback, setScanFeedback] = useState('');
+  const [scanPaused, setScanPaused] = useState(false);
+  const scanPauseTimer = useRef(null);
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const lastScanRef = useRef({ code: '', time: 0 });
   const scanBusyRef = useRef(false);
@@ -102,7 +104,7 @@ export default function SellScreen({ navigation }) {
     const code = String(rawCode || '').trim();
     if (!code || scanBusyRef.current) return;
     const now = Date.now();
-    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 1500) return;
+    if (lastScanRef.current.code === code && now - lastScanRef.current.time < 4000) return;
     lastScanRef.current = { code, time: now };
     scanBusyRef.current = true;
     try {
@@ -120,7 +122,19 @@ export default function SellScreen({ navigation }) {
     }
   };
 
+  // Camera fires continuously while a label is in view — pause after each
+  // decode (plus the 4s same-code guard) so one label can't add repeatedly.
+  const handleCameraScan = ({ data }) => {
+    if (scanPaused) return;
+    setScanPaused(true);
+    handleScanCode(data);
+    if (scanPauseTimer.current) clearTimeout(scanPauseTimer.current);
+    scanPauseTimer.current = setTimeout(() => setScanPaused(false), 2500);
+  };
+
   const closeScanner = () => {
+    if (scanPauseTimer.current) clearTimeout(scanPauseTimer.current);
+    setScanPaused(false);
     setShowScanner(false);
     setScanFeedback('');
   };
@@ -412,14 +426,20 @@ export default function SellScreen({ navigation }) {
             </TouchableOpacity>
           </View>
           {cameraPermission?.granted ? (
-            <CameraView
-              style={styles.cameraView}
-              facing="back"
-              barcodeScannerSettings={{
-                barcodeTypes: ['code128', 'ean13', 'ean8', 'upc_a', 'upc_e', 'code39', 'qr'],
-              }}
-              onBarcodeScanned={({ data }) => handleScanCode(data)}
-            />
+            scanPaused ? (
+              <View style={[styles.cameraView, styles.cameraPaused]}>
+                <Text style={styles.cameraPausedText}>{scanFeedback || '✓ Scanned'}</Text>
+              </View>
+            ) : (
+              <CameraView
+                style={styles.cameraView}
+                facing="back"
+                barcodeScannerSettings={{
+                  barcodeTypes: ['code128', 'ean13', 'ean8', 'upc_a', 'upc_e', 'code39', 'qr'],
+                }}
+                onBarcodeScanned={handleCameraScan}
+              />
+            )
           ) : (
             <View style={styles.permissionBox}>
               <Text style={styles.permissionText}>
@@ -475,6 +495,8 @@ const styles = StyleSheet.create({
   scannerTitle: { color: '#f4ece0', fontSize: 19, fontWeight: '800' },
   scannerClose: { color: '#d9c3a0', fontSize: 20, fontWeight: '800', paddingHorizontal: 8 },
   cameraView: { flex: 1, marginHorizontal: 18, borderRadius: 16, overflow: 'hidden' },
+  cameraPaused: { backgroundColor: '#241019', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#3a2230' },
+  cameraPausedText: { color: '#9ee6a8', fontSize: 17, fontWeight: '800' },
   permissionBox: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
   permissionText: { color: '#a8899b', textAlign: 'center', fontSize: 15, lineHeight: 21 },
   permissionBtn: { backgroundColor: '#7B1E3B', borderRadius: 12, paddingHorizontal: 22, paddingVertical: 12, marginTop: 18 },

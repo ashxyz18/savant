@@ -2,8 +2,16 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { ArrowRight, ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import api from '../lib/api';
+import { getImageUrl } from '../lib/image';
+
+const isBannerLive = (b) => {
+  const now = Date.now();
+  return (!b.startDate || new Date(b.startDate).getTime() <= now)
+    && (!b.endDate || new Date(b.endDate).getTime() >= now);
+};
 
 // Words that cycle (italic serif) under the main headline line
 const DEFAULT_WORDS = ['daily commute.', 'long weekend.', 'boardroom.', 'open road.'];
@@ -30,7 +38,8 @@ const Hero = () => {
     const loadHeroBanner = async () => {
       try {
         const banners = await api.getBanners({ position: 'hero', isActive: 'true' });
-        if (banners && banners.length > 0) setHeroBanner(banners[0]);
+        const live = (banners || []).find(isBannerLive);
+        if (live) setHeroBanner(live);
       } catch (error) {
         console.error('Failed to load hero banner:', error);
       }
@@ -55,6 +64,19 @@ const Hero = () => {
     setTimeout(scrollToProducts, 150);
   };
 
+  const handlePrimaryCta = () => {
+    const link = heroBanner?.link;
+    if (!link) {
+      scrollToProducts();
+      return;
+    }
+    if (/^https?:\/\//i.test(link)) {
+      window.open(link, '_blank', 'noopener,noreferrer');
+    } else {
+      router.push(link);
+    }
+  };
+
   const heroTitle = heroBanner?.title || 'Built for the';
   const heroDescription =
     heroBanner?.description ||
@@ -69,16 +91,27 @@ const Hero = () => {
     <section className="relative overflow-hidden bg-primary-950 min-h-[70vh] sm:min-h-[85vh] flex flex-col">
       {/* Background video (gradient underneath shows while it loads) */}
       <div className="absolute inset-0 z-0 overflow-hidden bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800">
-        <video
-          className="hero-video h-full w-full object-cover object-center"
-          src="/hero-video.mp4"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          disablePictureInPicture
-        />
+        {heroBanner?.image ? (
+          <Image
+            src={getImageUrl(heroBanner.image)}
+            alt={heroBanner.title || ''}
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover object-center"
+          />
+        ) : (
+          <video
+            className="hero-video h-full w-full object-cover object-center"
+            src="/hero-video.mp4"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            disablePictureInPicture
+          />
+        )}
       </div>
 
       {/* Cinematic overlays */}
@@ -94,7 +127,7 @@ const Hero = () => {
             <div className={`flex items-center gap-4 mb-6 sm:mb-8 ${reveal('delay-150')}`}>
               <span className="hero-line block h-px w-10 sm:w-14 bg-[#d9c3a0]" />
               <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.32em] text-white/75">
-                {heroBanner?.buttonText || 'The 2025 Collection'}
+                {heroBanner?.link ? 'Limited time' : (heroBanner?.buttonText || 'The 2025 Collection')}
               </span>
             </div>
 
@@ -115,10 +148,10 @@ const Hero = () => {
             {/* CTAs */}
             <div className={`flex flex-wrap items-center gap-x-8 gap-y-4 ${reveal('delay-700')}`}>
               <button
-                onClick={scrollToProducts}
+                onClick={handlePrimaryCta}
                 className="group inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
               >
-                Shop the Collection
+                {heroBanner?.link ? (heroBanner.buttonText || 'Shop now') : 'Shop the Collection'}
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
               </button>
               <button

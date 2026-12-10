@@ -9,6 +9,7 @@ const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/a
 
 const POSITIONS = [
   { value: 'hero', label: 'Hero Banner' },
+  { value: 'promo', label: 'Promo Banner' },
   { value: 'sidebar', label: 'Sidebar' },
   { value: 'popup', label: 'Popup' },
   { value: 'footer', label: 'Footer' },
@@ -17,6 +18,7 @@ const POSITIONS = [
 
 const POSITION_COLORS = {
   hero: 'bg-purple-500/20 text-purple-400',
+  promo: 'bg-rose-500/20 text-rose-400',
   sidebar: 'bg-blue-500/20 text-blue-400',
   popup: 'bg-amber-500/20 text-amber-400',
   footer: 'bg-green-500/20 text-green-400',

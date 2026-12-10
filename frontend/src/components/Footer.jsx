@@ -27,11 +27,11 @@ const Footer = () => {
   };
 
   return (
-    <footer className="bg-primary-950 text-white border-t border-primary-900/60 pt-16 pb-10">
+    <footer className="bg-primary-950 text-white border-t border-primary-900/60 pt-10 pb-8">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         
         {/* Brand Hallmarks */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-12 mb-12 border-b border-white/10">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-8 mb-8 border-b border-white/10">
           <div className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/5">
             <div className="w-10 h-10 rounded-lg bg-primary-900/80 flex items-center justify-center text-[#d9c3a0] shrink-0">
               <Truck className="w-5 h-5" strokeWidth={1.5} />
@@ -64,7 +64,7 @@ const Footer = () => {
         </div>
 
         {/* Main Footer Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8 pb-12 border-b border-white/10">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 lg:gap-8 pb-8 border-b border-white/10">
           
           {/* Brand Column (2 cols on lg) */}
           <div className="lg:col-span-2">
@@ -208,7 +208,7 @@ const Footer = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/50">
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/50">
           <p className="tracking-wide">
             &copy; {new Date().getFullYear()} SAVANT. Handcrafted in Bangladesh.
           </p>

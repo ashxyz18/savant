@@ -14,6 +14,8 @@ import {
   ArrowUpRight,
   Receipt,
   Banknote,
+  RefreshCw,
+  CalendarDays,
 } from 'lucide-react';
 import {
   AreaChart,
@@ -79,7 +81,7 @@ function CustomTooltip({ active, payload, label }) {
       <p className="text-xs text-neutral-400 mb-1">{label}</p>
       {payload.map((entry, i) => (
         <p key={i} className="text-sm font-semibold text-white">
-          {entry.name === 'revenue' ? '৳' : ''}
+          {entry.name === 'revenue' || entry.name === 'offline' ? '৳' : ''}
           {entry.value.toLocaleString()}
         </p>
       ))}
@@ -96,10 +98,14 @@ export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [recentSales, setRecentSales] = useState([]);
+  const [lowStockItems, setLowStockItems] = useState([]);
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState('');
 
   useEffect(() => {
     loadStats();
     loadRecentSales();
+    loadLowStock();
   }, []);
 
   const loadStats = async () => {
@@ -122,6 +128,25 @@ export default function AdminDashboard() {
     }
   };
 
+  const loadLowStock = async () => {
+    try {
+      const data = await api.getLowStockProducts(10);
+      setLowStockItems(Array.isArray(data) ? data : data?.products || []);
+    } catch {
+      setLowStockItems([]);
+    }
+  };
+
+  const handleRefresh = async () => {
+    try {
+      setRefreshing(true);
+      await Promise.all([loadStats(), loadRecentSales(), loadLowStock()]);
+      setLastUpdated(new Date().toLocaleTimeString('en-BD', { hour: '2-digit', minute: '2-digit' }));
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-96">
@@ -141,6 +166,7 @@ export default function AdminDashboard() {
   const revenueChartData = stats.charts.revenue.map((item) => ({
     date: new Date(item._id).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
     revenue: item.revenue,
+    offline: item.offline || 0,
     orders: item.orders,
   }));
 
@@ -162,9 +188,21 @@ export default function AdminDashboard() {
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-gradient-to-r from-neutral-900 via-neutral-900 to-[#7B1E3B]/20 p-6 rounded-2xl border border-neutral-800">
         <div>
           <h1 className="text-2xl font-bold text-white mb-1">Admin Control Center</h1>
-          <p className="text-xs text-neutral-400">Manage orders, product inventory, categories & system settings</p>
+          <p className="text-xs text-neutral-400">
+            Manage orders, product inventory, categories & system settings
+            {lastUpdated && <span className="text-neutral-500"> · Updated {lastUpdated}</span>}
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRefresh}
+            disabled={refreshing}
+            className="px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-xl border border-neutral-700 transition-all flex items-center gap-2 disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
           <a
             href="/admin/sell"
             className="px-4 py-2.5 bg-[#7B1E3B] hover:bg-[#651828] text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2"
@@ -231,6 +269,46 @@ export default function AdminDashboard() {
         />
       </div>
 
+      {/* Today at a glance */}
+      <div>
+        <h3 className="text-sm font-semibold text-neutral-400 uppercase tracking-wide flex items-center gap-2 mb-3">
+          <CalendarDays className="w-4 h-4 text-primary-400" /> Today
+        </h3>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl px-5 py-4">
+            <p className="text-xs text-neutral-400">Revenue today</p>
+            <p className="text-xl font-bold text-white mt-1">
+              {taka((stats.today?.revenue || 0) + (stats.offlineSales?.today || 0))}
+            </p>
+            <p className="text-[11px] text-neutral-500 mt-0.5">
+              Online {taka(stats.today?.revenue)} · Shop {taka(stats.offlineSales?.today)}
+            </p>
+          </div>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl px-5 py-4">
+            <p className="text-xs text-neutral-400">Online orders today</p>
+            <p className="text-xl font-bold text-white mt-1">{stats.today?.orders || 0}</p>
+            <p className="text-[11px] text-neutral-500 mt-0.5">{stats.orders.monthly} this month</p>
+          </div>
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl px-5 py-4">
+            <p className="text-xs text-neutral-400">Shop sales today</p>
+            <p className="text-xl font-bold text-emerald-400 mt-1">
+              {stats.offlineSales?.todayCount || 0} sale{stats.offlineSales?.todayCount === 1 ? '' : 's'}
+            </p>
+            <p className="text-[11px] text-neutral-500 mt-0.5">{taka(stats.offlineSales?.today)} in shop</p>
+          </div>
+          <a
+            href="/admin/orders"
+            className={`rounded-2xl px-5 py-4 border transition-colors ${stats.orders.pending > 0 ? 'bg-amber-500/10 border-amber-500/30 hover:border-amber-500/50' : 'bg-neutral-900 border-neutral-800 hover:border-neutral-700'}`}
+          >
+            <p className="text-xs text-neutral-400">Pending orders</p>
+            <p className={`text-xl font-bold mt-1 ${stats.orders.pending > 0 ? 'text-amber-400' : 'text-white'}`}>
+              {stats.orders.pending}
+            </p>
+            <p className="text-[11px] text-neutral-500 mt-0.5">{stats.orders.pending > 0 ? 'Tap to review & ship' : 'All caught up'}</p>
+          </a>
+        </div>
+      </div>
+
       {/* Offline Shop Sales */}
       <div>
         <div className="flex items-center justify-between mb-3">
@@ -270,7 +348,17 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Revenue Chart */}
         <div className="lg:col-span-2 bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
-          <h3 className="text-lg font-semibold text-white mb-6">Revenue Overview</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+            <h3 className="text-lg font-semibold text-white">Revenue Overview</h3>
+            <div className="flex items-center gap-4 text-xs text-neutral-400">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#ef6c2e]" /> Online revenue
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#14b8a6]" /> Shop sales
+              </span>
+            </div>
+          </div>
           {revenueChartData.length > 0 ? (
             <ResponsiveContainer width="100%" height={300}>
               <AreaChart data={revenueChartData}>
@@ -278,6 +366,10 @@ export default function AdminDashboard() {
                   <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#ef6c2e" stopOpacity={0.3} />
                     <stop offset="95%" stopColor="#ef6c2e" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="offlineGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#14b8a6" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#14b8a6" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#262626" />
@@ -291,6 +383,14 @@ export default function AdminDashboard() {
                   strokeWidth={2}
                   fill="url(#revenueGradient)"
                   name="revenue"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="offline"
+                  stroke="#14b8a6"
+                  strokeWidth={2}
+                  fill="url(#offlineGradient)"
+                  name="offline"
                 />
               </AreaChart>
             </ResponsiveContainer>
@@ -522,24 +622,52 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* Low Stock Alert */}
+      {/* Low Stock Panel */}
       {stats.products.lowStock > 0 && (
         <div className="bg-amber-500/10 border border-amber-500/20 rounded-2xl p-6">
-          <div className="flex items-center gap-3 mb-3">
-            <AlertTriangle className="w-5 h-5 text-amber-400" />
-            <h3 className="text-lg font-semibold text-amber-400">Low Stock Alert</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-400" />
+              <h3 className="text-lg font-semibold text-amber-400">
+                Low Stock — {stats.products.lowStock} item{stats.products.lowStock > 1 ? 's' : ''}
+                {stats.products.outOfStock > 0 && (
+                  <span className="text-red-400"> · {stats.products.outOfStock} out of stock</span>
+                )}
+              </h3>
+            </div>
+            <a href="/admin/inventory" className="text-sm text-amber-300 hover:text-amber-200 flex items-center gap-1">
+              Open inventory <ArrowUpRight className="w-3 h-3" />
+            </a>
           </div>
-          <p className="text-sm text-amber-200/70">
-            {stats.products.lowStock} product{stats.products.lowStock > 1 ? 's' : ''} running low on stock
-            {stats.products.outOfStock > 0 &&
-              ` · ${stats.products.outOfStock} out of stock`}
-          </p>
-          <a
-            href="/admin/products"
-            className="inline-flex items-center gap-1 mt-3 text-sm text-amber-400 hover:text-amber-300"
-          >
-            View products <ArrowUpRight className="w-3 h-3" />
-          </a>
+          {lowStockItems.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {lowStockItems.slice(0, 9).map((item) => {
+                const stock = Number(item.stock) || 0;
+                const out = stock === 0;
+                return (
+                  <a
+                    key={item._id}
+                    href="/admin/inventory"
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl bg-neutral-900/60 border border-amber-500/10 hover:border-amber-500/40 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">{item.name}</p>
+                      <p className="text-xs text-neutral-500 font-mono">{item.sku || '—'}</p>
+                    </div>
+                    <span
+                      className={`flex-shrink-0 text-xs font-bold px-2.5 py-1 rounded-full ${out ? 'bg-red-500/20 text-red-400' : 'bg-amber-500/20 text-amber-300'}`}
+                    >
+                      {out ? 'Out of stock' : `${stock} left`}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-sm text-amber-200/70">
+              Restock soon to avoid sold-out listings on the storefront.
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -1,32 +1,105 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
+import api from '../lib/api';
+import { getImageUrl } from '../lib/image';
 
+const isBannerLive = (b) => {
+  const now = Date.now();
+  return (!b.startDate || new Date(b.startDate).getTime() <= now)
+    && (!b.endDate || new Date(b.endDate).getTime() >= now);
+};
+
+// The mid-page promo band. Content is managed in Admin → Banners with
+// position "Promo Banner"; when none is configured the original
+// Sale Archive artwork remains as the fallback.
 export default function PromoBanner({ onShopSale }) {
+  const router = useRouter();
+  const [banner, setBanner] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const banners = await api.getBanners({ position: 'promo', isActive: 'true' });
+        const live = (banners || []).find(isBannerLive);
+        if (live) setBanner(live);
+      } catch {
+        // Keep the fallback promo if the API is unreachable.
+      }
+    })();
+  }, []);
+
+  const handleClick = () => {
+    if (banner?.link) {
+      if (/^https?:\/\//i.test(banner.link)) {
+        window.open(banner.link, '_blank', 'noopener,noreferrer');
+      } else {
+        router.push(banner.link);
+      }
+      return;
+    }
+    onShopSale?.();
+  };
+
+  const eyebrow = banner?.subtitle || 'Limited time';
+  const title = banner?.title || 'The Sale Archive';
+  const body = banner?.description
+    || 'Past-season leather icons at special prices — while stock lasts. Same craftsmanship, friendlier tags.';
+  const buttonText = banner?.buttonText || 'Shop the sale';
+
   return (
-    <section className="bg-white  pb-14 sm:pb-20">
+    <section className="bg-white pb-8 sm:pb-10">
       <div className="container">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-800 via-primary-900 to-primary-950 px-6 py-12 sm:px-12 sm:py-16">
-          <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#d9c3a0]/10 blur-2xl" />
-          <div className="absolute -left-10 -bottom-20 w-56 h-56 rounded-full bg-white/5 blur-2xl" />
-          <div className="relative max-w-xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">Limited time</p>
-            <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
-              The Sale Archive
-            </h3>
-            <p className="text-white/70 mt-3 text-sm sm:text-base leading-relaxed">
-              Past-season leather icons at special prices — while stock lasts. Same craftsmanship, friendlier tags.
-            </p>
-            <button
-              onClick={onShopSale}
-              className="group mt-7 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
-            >
-              Shop the sale
-              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
-            </button>
+        {banner?.image ? (
+          <div className="group relative overflow-hidden rounded-3xl h-72 sm:h-96 bg-primary-950">
+            <Image
+              src={getImageUrl(banner.image)}
+              alt={banner.title || ''}
+              fill
+              sizes="(max-width: 1280px) 100vw, 1280px"
+              className="object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-primary-950/90 via-primary-950/30 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 max-w-xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">{eyebrow}</p>
+              <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
+                {title}
+              </h3>
+              {body && <p className="text-white/75 mt-3 text-sm sm:text-base leading-relaxed">{body}</p>}
+              <button
+                onClick={handleClick}
+                className="mt-6 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
+              >
+                {buttonText}
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
+              </button>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-800 via-primary-900 to-primary-950 px-6 py-12 sm:px-12 sm:py-16">
+            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#d9c3a0]/10 blur-2xl" />
+            <div className="absolute -left-10 -bottom-20 w-56 h-56 rounded-full bg-white/5 blur-2xl" />
+            <div className="relative max-w-xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">{eyebrow}</p>
+              <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
+                {title}
+              </h3>
+              <p className="text-white/70 mt-3 text-sm sm:text-base leading-relaxed">
+                {body}
+              </p>
+              <button
+                onClick={handleClick}
+                className="group mt-7 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
+              >
+                {buttonText}
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );
