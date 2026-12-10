@@ -1,9 +1,19 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import { Search, Eye, Truck, CreditCard, X, ChevronLeft, ChevronRight, Package, Clock, CheckCircle, XCircle, AlertCircle, Printer } from 'lucide-react';
+import {
+  Eye, Truck, X, Package, Clock, CheckCircle, XCircle, AlertCircle, Printer, Download, RotateCcw,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
+import PageHeader from '../../../components/admin/PageHeader';
+import SearchInput from '../../../components/admin/SearchInput';
+import AdminPagination from '../../../components/admin/AdminPagination';
+import { SkeletonRows } from '../../../components/admin/Skeleton';
+import EmptyState from '../../../components/admin/EmptyState';
+import StatusBadge from '../../../components/admin/StatusBadge';
+import { useConfirm } from '../../../components/admin/ConfirmDialog';
 
 const STATUS_CONFIG = {
   pending: { color: 'bg-yellow-500/20 text-yellow-400', icon: Clock, label: 'Pending' },
@@ -22,30 +32,115 @@ const PAYMENT_CONFIG = {
   refunded: 'bg-neutral-500/20 text-neutral-400',
 };
 
+// Mirrors the backend STATUS_TRANSITIONS guard.
+const TRANSITIONS = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: [],
+  refunded: [],
+};
+
+const imgUrlOf = (item) => {
+  const img = item.image || item.images?.[0] || item.productDetails?.images?.[0] || item.product?.images?.[0];
+  return img ? (img.startsWith('http') ? img : (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '') + (img.startsWith('/') ? img : `/${img}`)) : null;
+};
+
+const escapeHtml = (v) =>
+  String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function printInvoice(order) {
+  const a = order.shippingAddress || {};
+  const rows = (order.items || [])
+    .map((item) => {
+      const variant = [item.selectedSize || item.size, item.selectedColor || item.color].filter(Boolean).join(' / ');
+      return `<tr><td>${escapeHtml(item.name || 'Item')}${variant ? `<div style="color:#777;font-size:11px;">${escapeHtml(variant)}</div>` : ''}</td><td style="text-align:center">${escapeHtml(item.quantity)}</td><td style="text-align:right">${escapeHtml(Number(item.price || 0).toFixed(2))}</td><td style="text-align:right">${escapeHtml(((Number(item.price) || 0) * (Number(item.quantity) || 0)).toFixed(2))}</td></tr>`;
+    })
+    .join('');
+  const html = `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Invoice ${escapeHtml(order.orderNumber || '')}</title>
+<style>
+  body { font-family: Arial, sans-serif; color: #111; margin: 24px; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { text-align: center; font-size: 22px; margin: 0; letter-spacing: 2px; }
+  .sub { text-align: center; color: #555; font-size: 12px; margin-top: 4px; }
+  hr { border: none; border-top: 1px dashed #999; margin: 14px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 5px 4px; }
+  .total { font-size: 16px; font-weight: 700; }
+  .meta { font-size: 13px; color: #333; line-height: 1.6; }
+  .thanks { text-align: center; font-size: 12px; margin-top: 18px; color: #555; }
+</style></head><body><div class="wrap">
+  <h1>SAVANT</h1>
+  <div class="sub">Premium Leather Goods · Bangladesh</div>
+  <hr>
+  <div class="meta">
+    <div><strong>Invoice:</strong> ${escapeHtml(order.orderNumber || '')}</div>
+    <div><strong>Date:</strong> ${escapeHtml(new Date(order.createdAt).toLocaleString('en-BD'))}</div>
+    <div><strong>Customer:</strong> ${escapeHtml(`${a.firstName || ''} ${a.lastName || ''}`.trim())} · ${escapeHtml(a.phone || '')}</div>
+    <div><strong>Deliver to:</strong> ${escapeHtml(`${a.address || ''}, ${a.city || ''} ${a.zipCode || ''}`.trim())}</div>
+    <div><strong>Payment:</strong> ${escapeHtml(order.paymentMethod || '')} (${escapeHtml(order.paymentStatus || '')})</div>
+    ${order.trackingNumber ? `<div><strong>Tracking:</strong> ${escapeHtml(order.trackingNumber)}</div>` : ''}
+  </div>
+  <hr>
+  <table><thead><tr><th style="text-align:left">Item</th><th>Qty</th><th style="text-align:right">Price</th><th style="text-align:right">Amount</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <hr>
+  <table>
+    <tr><td>Subtotal</td><td style="text-align:right">${escapeHtml(Number(order.subtotal || 0).toFixed(2))}</td></tr>
+    <tr><td>Shipping</td><td style="text-align:right">${Number(order.shippingCost || 0) === 0 ? 'Free' : escapeHtml(Number(order.shippingCost || 0).toFixed(2))}</td></tr>
+    <tr><td>Tax</td><td style="text-align:right">${escapeHtml(Number(order.tax || 0).toFixed(2))}</td></tr>
+    <tr class="total"><td>Total (BDT)</td><td style="text-align:right">${escapeHtml(Number(order.total || 0).toFixed(2))}</td></tr>
+  </table>
+  <div class="thanks">Thank you for shopping at SAVANT</div>
+</div>
+<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 500); });</script>
+</body></html>`;
+  const win = window.open('', '_blank');
+  if (!win) {
+    toast.error('Allow pop-ups to print the invoice');
+    return;
+  }
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+}
+
+const initialParam = (key, fallback = '') => {
+  if (typeof window === 'undefined') return fallback;
+  return new URLSearchParams(window.location.search).get(key) || fallback;
+};
+
 export default function AdminOrdersPage() {
+  const router = useRouter();
+  const confirm = useConfirm();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [paymentFilter, setPaymentFilter] = useState('');
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(() => initialParam('search'));
+  const [statusFilter, setStatusFilter] = useState(() => initialParam('status'));
+  const [paymentFilter, setPaymentFilter] = useState(() => initialParam('paymentStatus'));
+  const [page, setPage] = useState(() => Math.max(1, parseInt(initialParam('page', '1'), 10) || 1));
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
 
-  // Detail modal
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
-
-  // Tracking modal
   const [trackingNumber, setTrackingNumber] = useState('');
   const [showTracking, setShowTracking] = useState(false);
   const [trackingOrderId, setTrackingOrderId] = useState(null);
 
-  useEffect(() => {
-    loadOrders();
-  }, [page, search, statusFilter, paymentFilter]);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkStatus, setBulkStatus] = useState('confirmed');
+  const [bulkApplying, setBulkApplying] = useState(false);
 
-  const loadOrders = async () => {
+  const [showRefund, setShowRefund] = useState(false);
+  const [refundReason, setRefundReason] = useState('');
+  const [refundRestock, setRefundRestock] = useState(true);
+  const [refundSubmitting, setRefundSubmitting] = useState(false);
+
+  const loadOrders = useCallback(async () => {
     try {
       setLoading(true);
       const params = { page, limit: 15 };
@@ -53,15 +148,43 @@ export default function AdminOrdersPage() {
       if (statusFilter) params.status = statusFilter;
       if (paymentFilter) params.paymentStatus = paymentFilter;
       const data = await api.getOrders(params);
-      setOrders(data.orders);
-      setTotalPages(data.pagination.pages);
-      setTotal(data.pagination.total);
+      setOrders(data.orders || []);
+      setTotalPages(data.pagination?.pages || 1);
+      setTotal(data.pagination?.total || 0);
+      setSelectedIds([]);
     } catch (error) {
       toast.error(error.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, search, statusFilter, paymentFilter]);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  // Keep filters in the URL (shareable links, back-button friendly).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (statusFilter) params.set('status', statusFilter);
+    if (paymentFilter) params.set('paymentStatus', paymentFilter);
+    if (page > 1) params.set('page', String(page));
+    const qs = params.toString();
+    router.replace(`/admin/orders${qs ? `?${qs}` : ''}`, { scroll: false });
+  }, [search, statusFilter, paymentFilter, page, router]);
+
+  // Deep link: /admin/orders?open=<id> (dashboard/global search)
+  useEffect(() => {
+    const openId = initialParam('open');
+    if (!openId) return;
+    api.getOrder(openId)
+      .then((full) => {
+        setSelectedOrder(full);
+        setShowDetail(true);
+      })
+      .catch(() => {});
+  }, []);
 
   const openDetail = async (order) => {
     try {
@@ -73,17 +196,23 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const refreshSelected = async (orderId) => {
+    if (selectedOrder?._id === orderId) {
+      try {
+        setSelectedOrder(await api.getOrder(orderId));
+      } catch {}
+    }
+  };
+
   const handleStatusChange = async (orderId, newStatus) => {
     try {
       await api.updateOrderStatus(orderId, newStatus);
       toast.success('Order status updated');
       loadOrders();
-      if (selectedOrder?._id === orderId) {
-        const updated = await api.getOrder(orderId);
-        setSelectedOrder(updated);
-      }
+      refreshSelected(orderId);
     } catch (error) {
       toast.error(error.message);
+      loadOrders();
     }
   };
 
@@ -92,10 +221,7 @@ export default function AdminOrdersPage() {
       await api.updatePaymentStatus(orderId, paymentStatus);
       toast.success('Payment status updated');
       loadOrders();
-      if (selectedOrder?._id === orderId) {
-        const updated = await api.getOrder(orderId);
-        setSelectedOrder(updated);
-      }
+      refreshSelected(orderId);
     } catch (error) {
       toast.error(error.message);
     }
@@ -113,46 +239,114 @@ export default function AdminOrdersPage() {
       toast.success('Tracking number added');
       setShowTracking(false);
       loadOrders();
-      if (selectedOrder?._id === trackingOrderId) {
-        const updated = await api.getOrder(trackingOrderId);
-        setSelectedOrder(updated);
-      }
+      refreshSelected(trackingOrderId);
     } catch (error) {
       toast.error(error.message);
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this order?')) return;
+  const handleDelete = async (order) => {
+    const ok = await confirm({
+      title: `Delete order ${order.orderNumber}?`,
+      message: 'This permanently deletes the order record. This cannot be undone.',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     try {
-      await api.deleteOrder(id);
+      await api.deleteOrder(order._id);
       toast.success('Order deleted');
+      setShowDetail(false);
       loadOrders();
     } catch (error) {
       toast.error(error.message);
     }
   };
 
+  const handleRefund = async () => {
+    if (!selectedOrder) return;
+    try {
+      setRefundSubmitting(true);
+      await api.refundOrder(selectedOrder._id, { reason: refundReason.trim(), restock: refundRestock });
+      toast.success(`Order ${selectedOrder.orderNumber} refunded`);
+      setShowRefund(false);
+      setRefundReason('');
+      setRefundRestock(true);
+      loadOrders();
+      refreshSelected(selectedOrder._id);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setRefundSubmitting(false);
+    }
+  };
+
+  const toggleSelect = (id) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+
+  const toggleSelectAll = () => {
+    const ids = orders.map((o) => o._id);
+    setSelectedIds((prev) => (prev.length === ids.length && ids.every((id) => prev.includes(id)) ? [] : ids));
+  };
+
+  const applyBulkStatus = async () => {
+    if (selectedIds.length === 0) return;
+    try {
+      setBulkApplying(true);
+      const result = await api.bulkUpdateOrderStatus(selectedIds, bulkStatus);
+      const skipped = result.skipped?.length || 0;
+      toast.success(`${result.updated?.length || 0} order(s) moved to ${bulkStatus}${skipped ? ` · ${skipped} skipped (invalid move or missing)` : ''}`);
+      setSelectedIds([]);
+      loadOrders();
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setBulkApplying(false);
+    }
+  };
+
+  const handleExportCsv = async () => {
+    try {
+      await api.exportOrdersCsv({
+        search: search || undefined,
+        status: statusFilter || undefined,
+        paymentStatus: paymentFilter || undefined,
+      });
+      toast.success('Orders CSV downloaded');
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const statusOptionsFor = (order) => {
+    const allowed = TRANSITIONS[order.status] || [];
+    return [order.status, ...allowed.filter((s) => s !== order.status)];
+  };
+
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-white">Orders</h1>
-        <p className="text-neutral-400 text-sm mt-1">{total} total orders</p>
-      </div>
+      <PageHeader
+        title="Orders"
+        subtitle={`${total} total orders`}
+        actions={(
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 px-4 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-xl border border-neutral-700 transition-all"
+          >
+            <Download className="w-4 h-4" /> Export CSV
+          </button>
+        )}
+      />
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
-          <input
-            type="text"
-            placeholder="Search by order #, name, or email..."
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="w-full pl-12 pr-4 py-3 bg-neutral-900 border border-neutral-800 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-          />
-        </div>
+        <SearchInput
+          className="flex-1"
+          placeholder="Search by order #, name, or email..."
+          value={search}
+          onChange={(v) => { setSearch(v); setPage(1); }}
+        />
         <select
           value={statusFilter}
           onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
@@ -176,58 +370,119 @@ export default function AdminOrdersPage() {
         </select>
       </div>
 
+      {/* Bulk actions bar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 bg-primary-500/10 border border-primary-500/30 rounded-2xl px-5 py-3.5">
+          <p className="text-sm font-semibold text-white">
+            {selectedIds.length} selected
+          </p>
+          <select
+            value={bulkStatus}
+            onChange={(e) => setBulkStatus(e.target.value)}
+            className="px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+          >
+            {Object.entries(STATUS_CONFIG)
+              .filter(([key]) => key !== 'refunded')
+              .map(([key, cfg]) => (
+                <option key={key} value={key}>{cfg.label}</option>
+              ))}
+          </select>
+          <button
+            type="button"
+            onClick={applyBulkStatus}
+            disabled={bulkApplying}
+            className="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white text-sm font-bold rounded-lg transition-colors disabled:opacity-50"
+          >
+            {bulkApplying ? 'Applying…' : 'Apply status'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedIds([])}
+            className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-medium rounded-lg transition-colors"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
       {/* Orders Table */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="border-b border-neutral-800">
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Order</th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Customer</th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Items</th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Total</th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Status</th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Payment</th>
-                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Date</th>
-                <th className="text-right px-6 py-4 text-sm font-medium text-neutral-400">Actions</th>
+                <th className="px-4 py-4 w-10">
+                  <input
+                    type="checkbox"
+                    checked={orders.length > 0 && selectedIds.length === orders.length}
+                    onChange={toggleSelectAll}
+                    className="w-4 h-4 accent-[#7B1E3B]"
+                    aria-label="Select all orders on this page"
+                  />
+                </th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Order</th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Customer</th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Items</th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Total</th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Status</th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Payment</th>
+                <th className="text-left px-4 py-4 text-sm font-medium text-neutral-400">Date</th>
+                <th className="text-right px-4 py-4 text-sm font-medium text-neutral-400">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center">
-                    <div className="flex justify-center">
-                      <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
-                    </div>
+                  <td colSpan={9} className="px-6 py-6">
+                    <SkeletonRows rows={6} />
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
-                    <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                    <p>No orders found</p>
+                  <td colSpan={9}>
+                    <EmptyState
+                      icon={Package}
+                      title="No orders found"
+                      message="Try a different search or clear the filters."
+                      action={(
+                        <button
+                          type="button"
+                          onClick={() => { setSearch(''); setStatusFilter(''); setPaymentFilter(''); setPage(1); }}
+                          className="px-4 py-2 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-medium rounded-lg transition-colors"
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    />
                   </td>
                 </tr>
               ) : (
                 orders.map((order) => {
                   const statusCfg = STATUS_CONFIG[order.status] || STATUS_CONFIG.pending;
-                  const StatusIcon = statusCfg.icon;
                   return (
                     <tr key={order._id} className="border-b border-neutral-800/50 hover:bg-neutral-800/30 transition-colors">
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(order._id)}
+                          onChange={() => toggleSelect(order._id)}
+                          className="w-4 h-4 accent-[#7B1E3B]"
+                          aria-label={`Select order ${order.orderNumber}`}
+                        />
+                      </td>
+                      <td className="px-4 py-4">
                         <span className="text-white font-mono text-sm">{order.orderNumber}</span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <div>
                           <p className="text-white text-sm">{order.shippingAddress?.firstName} {order.shippingAddress?.lastName}</p>
                           <p className="text-neutral-500 text-xs">{order.shippingAddress?.email}</p>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <div className="flex flex-col gap-2 max-w-xs">
                           {order.items?.map((item, idx) => {
-                            const img = item.image || item.images?.[0] || item.productDetails?.images?.[0] || item.product?.images?.[0];
-                            const imgUrl = img ? (img.startsWith('http') ? img : (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '') + (img.startsWith('/') ? img : `/${img}`)) : null;
+                            const imgUrl = imgUrlOf(item);
                             const sku = item.sku || item.productDetails?.sku || item.product?.sku;
                             const size = item.selectedSize || item.size;
                             return (
@@ -263,21 +518,21 @@ export default function AdminOrdersPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <span className="text-white font-medium">৳{order.total?.toFixed(2)}</span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <select
                           value={order.status}
                           onChange={(e) => handleStatusChange(order._id, e.target.value)}
                           className={`text-xs font-medium px-2.5 py-1.5 rounded-full border-0 cursor-pointer ${statusCfg.color}`}
                         >
-                          {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                            <option key={key} value={key}>{cfg.label}</option>
+                          {statusOptionsFor(order).map((key) => (
+                            <option key={key} value={key}>{STATUS_CONFIG[key]?.label || key}</option>
                           ))}
                         </select>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <select
                           value={order.paymentStatus}
                           onChange={(e) => handlePaymentStatus(order._id, e.target.value)}
@@ -289,14 +544,15 @@ export default function AdminOrdersPage() {
                           <option value="refunded">Refunded</option>
                         </select>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <span className="text-neutral-400 text-sm">
                           {new Date(order.createdAt).toLocaleDateString()}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 py-4">
                         <div className="flex items-center justify-end gap-1">
                           <button
+                            type="button"
                             onClick={() => openDetail(order)}
                             className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
                             title="View Details"
@@ -304,6 +560,15 @@ export default function AdminOrdersPage() {
                             <Eye className="w-4 h-4" />
                           </button>
                           <button
+                            type="button"
+                            onClick={() => printInvoice(order)}
+                            className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                            title="Print invoice"
+                          >
+                            <Printer className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openTracking(order._id)}
                             className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
                             title="Add Tracking"
@@ -311,7 +576,8 @@ export default function AdminOrdersPage() {
                             <Truck className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => handleDelete(order._id)}
+                            type="button"
+                            onClick={() => handleDelete(order)}
                             className="p-2 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg transition-colors"
                             title="Delete"
                           >
@@ -327,20 +593,9 @@ export default function AdminOrdersPage() {
           </table>
         </div>
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-800">
-            <p className="text-sm text-neutral-400">Page {page} of {totalPages}</p>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1} className="p-2 text-neutral-400 hover:text-white disabled:opacity-30 transition-colors">
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="p-2 text-neutral-400 hover:text-white disabled:opacity-30 transition-colors">
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="px-6 pb-5">
+          <AdminPagination page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
+        </div>
       </div>
 
       {/* Order Detail Modal */}
@@ -350,24 +605,19 @@ export default function AdminOrdersPage() {
           <div className="relative bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto">
             <div className="sticky top-0 bg-neutral-900 border-b border-neutral-800 px-6 py-4 flex items-center justify-between z-10">
               <h2 className="text-xl font-bold text-white">Order {selectedOrder.orderNumber}</h2>
-              <button onClick={() => setShowDetail(false)} className="text-neutral-400 hover:text-white">
+              <button type="button" onClick={() => setShowDetail(false)} className="text-neutral-400 hover:text-white" aria-label="Close">
                 <X className="w-6 h-6" />
               </button>
             </div>
             <div className="p-6 space-y-6">
-              {/* Status Row */}
               <div className="flex flex-wrap gap-4">
                 <div className="flex-1 min-w-[200px] bg-neutral-800 rounded-xl p-4">
                   <p className="text-neutral-400 text-sm mb-1">Order Status</p>
-                  <span className={`inline-flex px-3 py-1 rounded-full text-sm font-medium ${STATUS_CONFIG[selectedOrder.status]?.color}`}>
-                    {STATUS_CONFIG[selectedOrder.status]?.label || selectedOrder.status}
-                  </span>
+                  <StatusBadge status={selectedOrder.status} />
                 </div>
                 <div className="flex-1 min-w-[200px] bg-neutral-800 rounded-xl p-4">
                   <p className="text-neutral-400 text-sm mb-1">Payment Status</p>
-                  <span className={`inline-flex px-3 py-1 rounded-full text-sm font-medium ${PAYMENT_CONFIG[selectedOrder.paymentStatus]}`}>
-                    {selectedOrder.paymentStatus}
-                  </span>
+                  <StatusBadge status={selectedOrder.paymentStatus} />
                 </div>
                 <div className="flex-1 min-w-[200px] bg-neutral-800 rounded-xl p-4">
                   <p className="text-neutral-400 text-sm mb-1">Payment Method</p>
@@ -375,7 +625,6 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
-              {/* Tracking */}
               {selectedOrder.trackingNumber && (
                 <div className="bg-neutral-800 rounded-xl p-4">
                   <p className="text-neutral-400 text-sm mb-1">Tracking Number</p>
@@ -383,7 +632,16 @@ export default function AdminOrdersPage() {
                 </div>
               )}
 
-              {/* Customer */}
+              {selectedOrder.status === 'refunded' && (
+                <div className="bg-neutral-800 rounded-xl p-4">
+                  <p className="text-neutral-400 text-sm mb-1">Refund</p>
+                  <p className="text-white text-sm">
+                    {selectedOrder.refundedAt ? `${new Date(selectedOrder.refundedAt).toLocaleString('en-BD')} · ` : ''}
+                    {selectedOrder.refundReason || 'No reason recorded'}
+                  </p>
+                </div>
+              )}
+
               <div className="bg-neutral-800 rounded-xl p-4">
                 <h3 className="text-white font-semibold mb-3">Customer & Shipping</h3>
                 <div className="grid grid-cols-2 gap-4 text-sm">
@@ -406,13 +664,11 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
-              {/* Items */}
               <div className="bg-neutral-800 rounded-xl p-4">
                 <h3 className="text-white font-semibold mb-3">Ordered Products ({selectedOrder.items?.length || 0})</h3>
                 <div className="space-y-3">
                   {selectedOrder.items?.map((item, i) => {
-                    const img = item.image || item.images?.[0] || item.productDetails?.images?.[0] || item.product?.images?.[0];
-                    const imgUrl = img ? (img.startsWith('http') ? img : (process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '') + (img.startsWith('/') ? img : `/${img}`)) : null;
+                    const imgUrl = imgUrlOf(item);
                     const sku = item.sku || item.productDetails?.sku || item.product?.sku;
                     const size = item.selectedSize || item.size;
                     const color = item.selectedColor || item.color;
@@ -458,7 +714,6 @@ export default function AdminOrdersPage() {
                 </div>
               </div>
 
-              {/* Totals */}
               <div className="bg-neutral-800 rounded-xl p-4">
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
@@ -487,18 +742,65 @@ export default function AdminOrdersPage() {
                 </div>
               )}
 
-              {/* Invoice Action */}
-              <div className="flex justify-end pt-2">
+              <div className="flex flex-wrap justify-end gap-2 pt-2">
+                {selectedOrder.status === 'delivered' && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRefund(true)}
+                    className="px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-xl transition-all flex items-center gap-2"
+                  >
+                    <RotateCcw size={14} /> Refund / Return
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    window.print();
-                  }}
+                  onClick={() => printInvoice(selectedOrder)}
                   className="px-5 py-2.5 bg-[#7B1E3B] hover:bg-[#651828] text-white text-xs font-bold rounded-xl transition-all shadow-md flex items-center gap-2"
                 >
-                  <Printer size={14} /> Print Order Invoice
+                  <Printer size={14} /> Print Invoice
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Refund Modal */}
+      {showRefund && selectedOrder && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setShowRefund(false)} />
+          <div className="relative bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md p-6">
+            <h2 className="text-xl font-bold text-white mb-1">Refund order {selectedOrder.orderNumber}</h2>
+            <p className="text-neutral-400 text-sm mb-4">
+              Marks the order refunded (৳{selectedOrder.total?.toFixed(2)}). The customer is emailed automatically.
+            </p>
+            <label className="block text-xs font-medium text-neutral-400 mb-1.5">Reason (optional)</label>
+            <input
+              type="text"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              placeholder="e.g. Damaged item returned"
+              className="w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 mb-4"
+            />
+            <label className="flex items-center gap-2.5 text-sm text-neutral-300 cursor-pointer mb-5">
+              <input
+                type="checkbox"
+                checked={refundRestock}
+                onChange={(e) => setRefundRestock(e.target.checked)}
+                className="w-4 h-4 accent-[#7B1E3B]"
+              />
+              Put items back in stock
+            </label>
+            <div className="flex justify-end gap-3">
+              <button type="button" onClick={() => setShowRefund(false)} className="px-4 py-2 text-neutral-400 hover:text-white transition-colors">Cancel</button>
+              <button
+                type="button"
+                onClick={handleRefund}
+                disabled={refundSubmitting}
+                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl transition-colors disabled:opacity-50"
+              >
+                {refundSubmitting ? 'Refunding…' : 'Refund order'}
+              </button>
             </div>
           </div>
         </div>
@@ -514,12 +816,13 @@ export default function AdminOrdersPage() {
               type="text"
               value={trackingNumber}
               onChange={(e) => setTrackingNumber(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleAddTracking(); }}
               placeholder="Enter tracking number..."
               className="w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 mb-4"
             />
             <div className="flex justify-end gap-3">
-              <button onClick={() => setShowTracking(false)} className="px-4 py-2 text-neutral-400 hover:text-white transition-colors">Cancel</button>
-              <button onClick={handleAddTracking} className="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl transition-colors">Save & Mark Shipped</button>
+              <button type="button" onClick={() => setShowTracking(false)} className="px-4 py-2 text-neutral-400 hover:text-white transition-colors">Cancel</button>
+              <button type="button" onClick={handleAddTracking} className="px-4 py-2 bg-primary-500 hover:bg-primary-600 text-white rounded-xl transition-colors">Save & Mark Shipped</button>
             </div>
           </div>
         </div>

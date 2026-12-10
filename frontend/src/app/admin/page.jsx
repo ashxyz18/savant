@@ -16,7 +16,9 @@ import {
   Banknote,
   RefreshCw,
   CalendarDays,
+  Download,
 } from 'lucide-react';
+import { SkeletonCards, SkeletonRows, Skeleton } from '../../components/admin/Skeleton';
 import {
   AreaChart,
   Area,
@@ -101,22 +103,29 @@ export default function AdminDashboard() {
   const [lowStockItems, setLowStockItems] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState('');
+  const [rangeDays, setRangeDays] = useState(30);
 
   useEffect(() => {
-    loadStats();
+    loadStats(30);
     loadRecentSales();
     loadLowStock();
   }, []);
 
-  const loadStats = async () => {
+  const loadStats = async (range = rangeDays) => {
     try {
-      const data = await api.getDashboardStats();
+      setLoading(true);
+      const data = await api.getDashboardStats({ rangeDays: range });
       setStats(data);
     } catch (error) {
       console.error('Failed to load dashboard stats:', error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const changeRange = (days) => {
+    setRangeDays(days);
+    loadStats(days);
   };
 
   const loadRecentSales = async () => {
@@ -147,18 +156,30 @@ export default function AdminDashboard() {
     }
   };
 
-  if (loading) {
+  if (loading && !stats) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
+      <div className="space-y-6">
+        <Skeleton className="h-24 rounded-2xl" />
+        <SkeletonCards count={4} />
+        <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
+          <SkeletonRows rows={6} />
+        </div>
       </div>
     );
   }
 
   if (!stats) {
     return (
-      <div className="flex items-center justify-center h-96">
-        <p className="text-neutral-400">Failed to load dashboard data</p>
+      <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-10 text-center">
+        <p className="text-white font-semibold mb-1">Couldn’t load dashboard data</p>
+        <p className="text-neutral-400 text-sm mb-5">The server may be waking up — try again in a moment.</p>
+        <button
+          type="button"
+          onClick={() => loadStats(rangeDays)}
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-primary-500 hover:bg-primary-600 text-white text-sm font-bold rounded-xl transition-colors"
+        >
+          <RefreshCw className="w-4 h-4" /> Retry
+        </button>
       </div>
     );
   }
@@ -350,13 +371,46 @@ export default function AdminDashboard() {
         <div className="lg:col-span-2 bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
             <h3 className="text-lg font-semibold text-white">Revenue Overview</h3>
-            <div className="flex items-center gap-4 text-xs text-neutral-400">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#ef6c2e]" /> Online revenue
-              </span>
-              <span className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#14b8a6]" /> Shop sales
-              </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-4 text-xs text-neutral-400">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#ef6c2e]" /> Online revenue
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#14b8a6]" /> Shop sales
+                </span>
+              </div>
+              <div className="flex items-center gap-1 bg-neutral-800 border border-neutral-700 rounded-lg p-1">
+                {[7, 30, 90].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => changeRange(d)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-bold transition-colors ${rangeDays === d ? 'bg-[#7B1E3B] text-white' : 'text-neutral-400 hover:text-white'}`}
+                  >
+                    {d}D
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const rows = [
+                    ['Date', 'Online revenue (BDT)', 'Shop sales (BDT)', 'Orders'],
+                    ...revenueChartData.map((d) => [d.date, d.revenue, d.offline, d.orders]),
+                  ];
+                  const csv = rows.map((r) => r.join(',')).join('\n');
+                  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `revenue-last-${rangeDays}-days.csv`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 hover:bg-neutral-700 border border-neutral-700 rounded-lg text-xs font-semibold text-white transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" /> CSV
+              </button>
             </div>
           </div>
           {revenueChartData.length > 0 ? (
@@ -464,8 +518,9 @@ export default function AdminDashboard() {
           {stats.recentOrders.length > 0 ? (
             <div className="space-y-3">
               {stats.recentOrders.map((order) => (
-                <div
+                <a
                   key={order._id}
+                  href={`/admin/orders?open=${order._id}`}
                   className="flex items-center justify-between p-3 rounded-xl bg-neutral-800/50 hover:bg-neutral-800 transition-colors"
                 >
                   <div className="flex items-center gap-3">
@@ -494,7 +549,7 @@ export default function AdminDashboard() {
                       {order.status}
                     </span>
                   </div>
-                </div>
+                </a>
               ))}
             </div>
           ) : (
@@ -647,7 +702,7 @@ export default function AdminDashboard() {
                 return (
                   <a
                     key={item._id}
-                    href="/admin/inventory"
+                    href={`/admin/inventory?search=${encodeURIComponent(item.sku || item.name)}`}
                     className="flex items-center justify-between gap-3 p-3 rounded-xl bg-neutral-900/60 border border-amber-500/10 hover:border-amber-500/40 transition-colors"
                   >
                     <div className="min-w-0">

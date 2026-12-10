@@ -3,6 +3,26 @@ import Product from '../models/Product.js';
 import { initiateSSLCOMMERZ } from '../lib/sslcommerz.js';
 import { createNotification, notifyLowStock, getLowStockThreshold } from '../utils/notify.js';
 import { logAudit } from '../utils/audit.js';
+import { sendOrderStatusEmail } from '../utils/email.js';
+
+// Allowed order status flow. `refunded` is handled by the dedicated refund
+// endpoint (it may restock), never as a plain status change.
+export const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+export const STATUS_TRANSITIONS = {
+  pending: ['confirmed', 'cancelled'],
+  confirmed: ['processing', 'cancelled'],
+  processing: ['shipped', 'cancelled'],
+  shipped: ['delivered'],
+  delivered: [],
+  cancelled: [],
+  refunded: [],
+};
+export const canTransitionOrder = (from, to) =>
+  from === to || (STATUS_TRANSITIONS[from] || []).includes(to);
+
+const mailStatus = (order) => {
+  sendOrderStatusEmail(order).catch((e) => console.warn('[email] order status mail failed:', e.message));
+};
 
 // Helper to batch-populate item product details (name, image, sizes, colors, sku)
 async function populateOrderItems(orderList) {
@@ -277,10 +297,20 @@ export const createOrder = async (req, res) => {
 export const updateOrderStatus = async (req, res) => {
   try {
     const { status } = req.body;
+    if (!ORDER_STATUSES.includes(status)) {
+      return res.status(400).json({ message: `Invalid status: ${status}` });
+    }
     const order = await Order.findById(req.params.id);
 
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
+    }
+
+    if (!canTransitionOrder(order.status, status)) {
+      return res.status(400).json({
+        message: `Cannot move order from ${order.status} to ${status}`,
+        allowed: STATUS_TRANSITIONS[order.status] || [],
+      });
     }
 
     order.status = status;
@@ -298,6 +328,7 @@ export const updateOrderStatus = async (req, res) => {
       entityLabel: order.orderNumber || String(order._id),
       changes: { status },
     });
+    if (status !== 'pending') mailStatus(order);
     res.json(order);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -333,24 +364,185 @@ export const updatePaymentStatus = async (req, res) => {
 export const addTrackingNumber = async (req, res) => {
   try {
     const { trackingNumber } = req.body;
-    const order = await Order.findByIdAndUpdate(
-      req.params.id,
-      { trackingNumber, status: 'shipped' },
-      { new: true }
-    );
+    if (!trackingNumber || !String(trackingNumber).trim()) {
+      return res.status(400).json({ message: 'Tracking number is required' });
+    }
 
-    if (!order) {
+    const existing = await Order.findById(req.params.id);
+    if (!existing) {
       return res.status(404).json({ message: 'Order not found' });
     }
+    if (!['confirmed', 'processing', 'shipped'].includes(existing.status)) {
+      return res.status(400).json({
+        message: `Add tracking after confirming the order (current status: ${existing.status})`,
+      });
+    }
+
+    const order = await Order.findByIdAndUpdate(
+      req.params.id,
+      { trackingNumber: String(trackingNumber).trim(), status: 'shipped' },
+      { new: true }
+    );
 
     logAudit(req, {
       action: 'order.tracking',
       entityType: 'order',
       entityId: order._id,
       entityLabel: order.orderNumber || String(order._id),
-      changes: { trackingNumber },
+      changes: { trackingNumber: String(trackingNumber).trim() },
     });
+    mailStatus(order);
     res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Bulk status update: valid transitions are applied (with the usual
+// side-effects), invalid ones are reported back as skipped.
+export const bulkUpdateOrderStatus = async (req, res) => {
+  try {
+    const { ids, status } = req.body || {};
+    if (!ORDER_STATUSES.includes(status) || status === 'refunded') {
+      return res.status(400).json({ message: 'Invalid target status (use the refund action for refunds)' });
+    }
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) {
+      return res.status(400).json({ message: 'Provide between 1 and 100 order ids' });
+    }
+
+    const updated = [];
+    const skipped = [];
+    for (const id of ids) {
+      const order = await Order.findById(id);
+      if (!order) {
+        skipped.push({ id, reason: 'Not found' });
+        continue;
+      }
+      if (!canTransitionOrder(order.status, status)) {
+        skipped.push({ id, orderNumber: order.orderNumber, reason: `${order.status} → ${status} not allowed` });
+        continue;
+      }
+      order.status = status;
+      if (status === 'delivered' && order.paymentStatus === 'pending') {
+        order.paymentStatus = 'paid';
+      }
+      await order.save();
+      updated.push(order._id);
+      mailStatus(order);
+    }
+
+    if (updated.length > 0) {
+      logAudit(req, {
+        action: 'order.bulk-status',
+        entityType: 'order',
+        entityId: '',
+        entityLabel: `${updated.length} order(s) → ${status}`,
+        changes: { status, ids: updated },
+      });
+    }
+
+    res.json({ updated, skipped, message: `${updated.length} order(s) updated to ${status}` });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Refund/return for delivered orders, optionally restocking the items.
+export const refundOrder = async (req, res) => {
+  try {
+    const { reason = '', restock = false } = req.body || {};
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+    if (order.status !== 'delivered') {
+      return res.status(400).json({ message: 'Only delivered orders can be refunded (current status: ' + order.status + ')' });
+    }
+
+    if (restock) {
+      for (const item of order.items || []) {
+        const qty = Number(item.quantity) || 0;
+        if (!item.product || qty <= 0) continue;
+        const before = await Product.findById(item.product);
+        if (!before) continue;
+        const stockBefore = Number(before.stock) || 0;
+        const update = { $inc: { stock: qty } };
+        // Mirror the offline-sale rule: an inactive product that was at
+        // zero stock comes back to the website once it has stock again.
+        if (before.isActive === false && stockBefore === 0) update.$set = { isActive: true };
+        await Product.model.updateOne({ _id: item.product }, update);
+      }
+    }
+
+    order.status = 'refunded';
+    order.paymentStatus = 'refunded';
+    order.refundReason = String(reason || '').slice(0, 300);
+    order.refundedAt = new Date();
+    await order.save();
+
+    logAudit(req, {
+      action: 'order.refund',
+      entityType: 'order',
+      entityId: order._id,
+      entityLabel: order.orderNumber || String(order._id),
+      changes: { reason: String(reason || ''), restock: Boolean(restock), total: order.total },
+    });
+    mailStatus(order);
+    res.json(order);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const csvCell = (v) => {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+// Orders CSV export (same filters as the admin list).
+export const exportOrdersCsv = async (req, res) => {
+  try {
+    const { status, paymentStatus, search } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    if (paymentStatus) filter.paymentStatus = paymentStatus;
+    if (search) {
+      filter.$or = [
+        { orderNumber: { $regex: search, $options: 'i' } },
+        { 'shippingAddress.firstName': { $regex: search, $options: 'i' } },
+        { 'shippingAddress.lastName': { $regex: search, $options: 'i' } },
+        { 'shippingAddress.email': { $regex: search, $options: 'i' } },
+        { 'items.name': { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const orders = await Order.find(filter).sort({ createdAt: -1 }).limit(5000);
+    const header = ['Order', 'Date', 'Customer', 'Phone', 'Email', 'Status', 'Payment status', 'Payment method', 'Subtotal', 'Shipping', 'Tax', 'Total', 'Items', 'Tracking'];
+    const lines = [header.join(',')];
+    for (const o of orders) {
+      const a = o.shippingAddress || {};
+      lines.push([
+        o.orderNumber || '',
+        o.createdAt ? new Date(o.createdAt).toISOString().slice(0, 10) : '',
+        `${a.firstName || ''} ${a.lastName || ''}`.trim(),
+        a.phone || '',
+        a.email || '',
+        o.status || '',
+        o.paymentStatus || '',
+        o.paymentMethod || '',
+        o.subtotal ?? '',
+        o.shippingCost ?? '',
+        o.tax ?? '',
+        o.total ?? '',
+        (o.items || []).reduce((s, i) => s + (Number(i.quantity) || 0), 0),
+        o.trackingNumber || '',
+      ].map(csvCell).join(','));
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="orders.csv"');
+    res.send(lines.join('\n'));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

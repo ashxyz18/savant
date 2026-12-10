@@ -76,6 +76,31 @@ class ApiClient {
     return this.request(endpoint, { method: 'DELETE' });
   }
 
+  // Authenticated file download (CSV exports): fetch as blob so the
+  // Authorization header is sent, then trigger a browser download.
+  async downloadFile(endpoint, filename = 'download.csv') {
+    const headers = this.getHeaders();
+    delete headers['Content-Type'];
+    const response = await fetch(`${this.baseUrl}${endpoint}`, { headers });
+    if (!response.ok) {
+      let message = 'Download failed';
+      try {
+        const data = await response.json();
+        message = data.message || message;
+      } catch {}
+      throw new Error(message);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   // Auth
   login(email, password) {
     return this.post('/auth/login', { email, password });
@@ -183,6 +208,20 @@ class ApiClient {
 
   deleteOrder(id) {
     return this.delete(`/orders/${id}`);
+  }
+
+  bulkUpdateOrderStatus(ids, status) {
+    return this.patch('/orders/bulk-status', { ids, status });
+  }
+
+  refundOrder(id, data) {
+    return this.post(`/orders/${id}/refund`, data);
+  }
+
+  exportOrdersCsv(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+    const query = new URLSearchParams(clean).toString();
+    return this.downloadFile(`/orders/export.csv${query ? `?${query}` : ''}`, 'orders.csv');
   }
 
   // Offline shop sales (Sell Generator) — creating a sale deducts website
@@ -307,8 +346,8 @@ class ApiClient {
   }
 
   // Dashboard
-  getDashboardStats() {
-    return this.get('/dashboard');
+  getDashboardStats(params = {}) {
+    return this.get('/dashboard', params);
   }
 
   // Chat
