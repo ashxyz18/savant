@@ -1,23 +1,31 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import { printBarcodeLabel } from '../../../lib/barcode';
+import { SkeletonRows } from '../../../components/admin/Skeleton';
 import { 
   Search, Filter, ChevronLeft, ChevronRight, 
   AlertTriangle, TrendingUp, TrendingDown, 
   Minus, Plus, Package, Download,
   RefreshCw, Eye, MoreVertical,
-  Loader2, BarChart2, Printer, X
+  Loader2, BarChart2, Printer, X, History
 } from 'lucide-react';
+
+const initialParam = (key, fallback = '') => {
+  if (typeof window === 'undefined') return fallback;
+  return new URLSearchParams(window.location.search).get(key) || fallback;
+};
 import toast from 'react-hot-toast';
 
 const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/api\/?$/, '');
 
 export default function AdminInventoryPage() {
+  const router = useRouter();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => initialParam('search'));
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
@@ -29,12 +37,23 @@ export default function AdminInventoryPage() {
   const [showBulkPrint, setShowBulkPrint] = useState(false);
   const [selectedProducts, setSelectedProducts] = useState({});
   const [bulkPrintLoading, setBulkPrintLoading] = useState(false);
+  const [historyProduct, setHistoryProduct] = useState(null);
+  const [historyLogs, setHistoryLogs] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
 
   useEffect(() => {
     loadInventory();
   }, [page, search, sortBy, sortOrder, stockFilter, categoryFilter]);
+
+  // Keep search in the URL (dashboard/global-search deep links ?search=<sku>).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    const qs = params.toString();
+    router.replace(`/admin/inventory${qs ? `?${qs}` : ''}`, { scroll: false });
+  }, [search, router]);
 
   const loadInventory = async () => {
     try {
@@ -105,53 +124,52 @@ export default function AdminInventoryPage() {
 
   const adjustStock = async (product, change) => {
     try {
-      const newStock = Math.max(0, product.stock + change);
-      const formData = new FormData();
-      formData.append('stock', newStock.toString());
-      formData.append('isActive', product.isActive.toString());
-      
-      await api.updateProduct(product._id, formData);
-      toast.success(`Stock updated to ${newStock}`);
+      const updated = await api.adjustProductStock(product._id, { delta: change, reason: 'Inventory quick adjust' });
+      toast.success(`Stock updated to ${updated.stock}`);
       loadInventory();
     } catch (error) {
       toast.error(error.message);
+    }
+  };
+
+  const openHistory = async (product) => {
+    setHistoryProduct(product);
+    setHistoryLogs([]);
+    try {
+      setHistoryLoading(true);
+      const data = await api.getAuditLogs({ entityType: 'product', entityId: product._id, limit: 20 });
+      setHistoryLogs(data.logs || []);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
   const handleBulkStockUpdate = async (updates) => {
     try {
-      const promises = updates.map(({ id, stock }) => {
-        const formData = new FormData();
-        formData.append('stock', stock.toString());
-        return api.updateProduct(id, formData);
-      });
-      await Promise.all(promises);
-      toast.success('Bulk stock update completed');
+      const results = await Promise.allSettled(
+        updates.map(({ id, stock }) => api.adjustProductStock(id, { stock, reason: 'Bulk stock update' }))
+      );
+      const ok = results.filter((r) => r.status === 'fulfilled').length;
+      const failed = results.length - ok;
+      toast.success(`Bulk stock update completed (${ok} updated${failed ? `, ${failed} failed` : ''})`);
       loadInventory();
     } catch (error) {
       toast.error(error.message);
     }
   };
 
-  const exportInventory = () => {
-    const headers = ['SKU', 'Product Name', 'Category', 'Stock', 'Status', 'Price', 'Active'];
-    const rows = products.map(p => [
-      p.sku || '',
-      p.name,
-      p.category,
-      p.stock,
-      getStockStatus(p.stock).label,
-      p.price,
-      p.isActive ? 'Yes' : 'No'
-    ]);
-    const csv = [headers.join(','), ...rows.map(r => r.map(v => `"${v}"`).join(','))].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `inventory-${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const exportInventory = async () => {
+    try {
+      await api.exportProductsCsv({
+        search: search || undefined,
+        category: categoryFilter || undefined,
+      });
+      toast.success('Inventory CSV downloaded');
+    } catch (error) {
+      toast.error(error.message);
+    }
   };
 
   const toggleProductSelection = (productId) => {
@@ -364,10 +382,8 @@ export default function AdminInventoryPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center">
-                    <div className="flex justify-center">
-                      <Loader2 className="w-8 h-8 text-primary-500 animate-spin" />
-                    </div>
+                  <td colSpan={8} className="px-6 py-6">
+                    <SkeletonRows rows={6} />
                   </td>
                 </tr>
               ) : products.length === 0 ? (
@@ -460,6 +476,14 @@ export default function AdminInventoryPage() {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v12M4 4h12M4 4l4 4" />
                               <rect x="8" y="8" width="12" height="12" stroke="currentColor" strokeWidth={2} />
                             </svg>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openHistory(product)}
+                            className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                            title="Stock history"
+                          >
+                            <History className="w-4 h-4" />
                           </button>
                           <button
                             onClick={() => window.location.href = `/admin/products?edit=${product._id}`}
@@ -579,6 +603,49 @@ export default function AdminInventoryPage() {
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stock history drawer */}
+      {historyProduct && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/70" onClick={() => setHistoryProduct(null)} />
+          <div className="relative bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg max-h-[85vh] overflow-y-auto p-6">
+            <div className="flex items-start justify-between mb-1">
+              <h2 className="text-lg font-bold text-white">Stock history</h2>
+              <button type="button" onClick={() => setHistoryProduct(null)} className="text-neutral-400 hover:text-white" aria-label="Close">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-neutral-400 text-sm mb-4">
+              {historyProduct.name} <span className="font-mono text-xs">{historyProduct.sku || ''}</span>
+            </p>
+            {historyLoading ? (
+              <SkeletonRows rows={4} />
+            ) : historyLogs.length === 0 ? (
+              <p className="text-neutral-500 text-sm py-6 text-center">No recorded changes yet. Future stock edits will appear here.</p>
+            ) : (
+              <div className="space-y-3">
+                {historyLogs.map((log) => (
+                  <div key={log._id} className="p-3 rounded-xl bg-neutral-800/60 border border-neutral-700/60">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-white">{log.action}</p>
+                      <span className="text-[11px] text-neutral-500">{new Date(log.createdAt).toLocaleString('en-BD')}</span>
+                    </div>
+                    <p className="text-xs text-neutral-400 mt-0.5">by {log.actorName || 'System'}</p>
+                    {log.changes && Object.keys(log.changes).length > 0 && (
+                      <p className="text-xs text-neutral-400 font-mono mt-1 break-words">
+                        {Object.entries(log.changes)
+                          .slice(0, 4)
+                          .map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`)
+                          .join(' · ')}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

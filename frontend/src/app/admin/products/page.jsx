@@ -1,10 +1,22 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import { printBarcodeLabel } from '../../../lib/barcode';
-import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer, CheckSquare, FileText } from 'lucide-react';
+import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer, CheckSquare, FileText, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
+import PageHeader from '../../../components/admin/PageHeader';
+import SearchInput from '../../../components/admin/SearchInput';
+import AdminPagination from '../../../components/admin/AdminPagination';
+import { SkeletonRows } from '../../../components/admin/Skeleton';
+import EmptyState from '../../../components/admin/EmptyState';
+import { useConfirm } from '../../../components/admin/ConfirmDialog';
+
+const initialParam = (key, fallback = '') => {
+  if (typeof window === 'undefined') return fallback;
+  return new URLSearchParams(window.location.search).get(key) || fallback;
+};
 
 const CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
 const DRESS_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
@@ -19,10 +31,13 @@ const SUBCATEGORIES = {
 const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/api\/?$/, '');
 
 export default function AdminProductsPage() {
+  const router = useRouter();
+  const confirm = useConfirm();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
+
+  const [search, setSearch] = useState(() => initialParam('search'));
+  const [page, setPage] = useState(() => Math.max(1, parseInt(initialParam('page', '1'), 10) || 1));
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
 
@@ -67,6 +82,25 @@ export default function AdminProductsPage() {
   useEffect(() => {
     loadProducts();
   }, [page, search]);
+
+  // Keep search/page in the URL (dashboard & global-search deep links).
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (search) params.set('search', search);
+    if (page > 1) params.set('page', String(page));
+    const qs = params.toString();
+    router.replace(`/admin/products${qs ? `?${qs}` : ''}`, { scroll: false });
+  }, [search, page, router]);
+
+  // Deep link: /admin/products?edit=<id> (Inventory "Edit" button).
+  useEffect(() => {
+    const editId = initialParam('edit');
+    if (!editId) return;
+    api.getProduct(editId)
+      .then((product) => { if (product?._id) openEdit(product); })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const loadProducts = async () => {
     try {
@@ -323,11 +357,57 @@ export default function AdminProductsPage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm('Are you sure you want to delete this product?')) return;
+  const openDuplicate = (product) => {
+    openEdit(product);
+    setEditing(null);
+    setForm((f) => ({ ...f, sku: '', name: `${f.name} (Copy)` }));
+    toast('Duplicating — review and save as a new product');
+  };
+
+  const handleDelete = async (product) => {
+    const ok = await confirm({
+      title: `Delete “${product.name}”?`,
+      message: 'This permanently deletes the product from the store. This cannot be undone.',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
     try {
-      await api.deleteProduct(id);
+      await api.deleteProduct(product._id);
       toast.success('Product deleted');
+      loadProducts();
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const selectedIds = Object.keys(selectedProducts);
+
+  const handleBulkToggle = async (isActive) => {
+    if (selectedIds.length === 0) return;
+    try {
+      const result = await api.bulkToggleProducts(selectedIds, isActive);
+      toast.success(`${result.modified} product(s) ${isActive ? 'activated' : 'deactivated'}`);
+      setSelectedProducts({});
+      loadProducts();
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    const ok = await confirm({
+      title: `Delete ${selectedIds.length} product(s)?`,
+      message: 'This permanently deletes the selected products. This cannot be undone.',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      const result = await api.bulkDeleteProducts(selectedIds);
+      toast.success(`${result.deleted} product(s) deleted`);
+      setSelectedProducts({});
       loadProducts();
     } catch (error) {
       toast.error(error.message);
@@ -450,13 +530,12 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-white">Products</h1>
-          <p className="text-neutral-400 text-sm mt-1">{total} total products</p>
-        </div>
-        <div className="flex items-center gap-3">
+      <PageHeader
+        title="Products"
+        subtitle={`${total} total products`}
+        actions={(
+          <>
+          <div className="flex items-center gap-3">
           <button
             onClick={() => setShowBulkPrint(true)}
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 text-white font-medium rounded-xl transition-colors"
@@ -483,20 +562,39 @@ export default function AdminProductsPage() {
             <Plus className="w-5 h-5" />
             Add Product
           </button>
-        </div>
-      </div>
+          </div>
+          </>
+        )}
+      />
 
       {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
-        <input
-          type="text"
-          placeholder="Search products..."
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-          className="w-full pl-12 pr-4 py-3 bg-neutral-900 border border-neutral-800 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-        />
-      </div>
+      <SearchInput
+        placeholder="Search products..."
+        value={search}
+        onChange={(v) => { setSearch(v); setPage(1); }}
+      />
+
+      {/* Bulk actions bar (selection also drives barcode printing) */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 bg-primary-500/10 border border-primary-500/30 rounded-2xl px-5 py-3.5">
+          <p className="text-sm font-semibold text-white mr-1">{selectedIds.length} selected</p>
+          <button type="button" onClick={() => setShowBulkPrint(true)} className="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-lg transition-colors">
+            Print barcodes
+          </button>
+          <button type="button" onClick={() => handleBulkToggle(true)} className="px-3.5 py-2 bg-green-600 hover:bg-green-500 text-white text-xs font-bold rounded-lg transition-colors">
+            Activate
+          </button>
+          <button type="button" onClick={() => handleBulkToggle(false)} className="px-3.5 py-2 bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-bold rounded-lg transition-colors">
+            Deactivate
+          </button>
+          <button type="button" onClick={handleBulkDelete} className="px-3.5 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg transition-colors">
+            Delete
+          </button>
+          <button type="button" onClick={() => setSelectedProducts({})} className="px-3.5 py-2 text-neutral-300 hover:text-white text-xs font-medium transition-colors">
+            Clear
+          </button>
+        </div>
+      )}
 
       {/* Products Table */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden">
@@ -525,17 +623,23 @@ export default function AdminProductsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center">
-                    <div className="flex justify-center">
-                      <div className="w-8 h-8 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
-                    </div>
+                  <td colSpan={9} className="px-6 py-6">
+                    <SkeletonRows rows={6} />
                   </td>
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-12 text-center text-neutral-500">
-                    <Package className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                    <p>No products found</p>
+                  <td colSpan={9}>
+                    <EmptyState
+                      icon={Package}
+                      title="No products found"
+                      message="Try a different search, or add your first product."
+                      action={(
+                        <button type="button" onClick={openCreate} className="px-4 py-2 bg-[#7B1E3B] hover:bg-[#651828] text-white text-sm font-bold rounded-lg transition-colors">
+                          Add product
+                        </button>
+                      )}
+                    />
                   </td>
                 </tr>
               ) : (
@@ -613,6 +717,11 @@ export default function AdminProductsPage() {
                         <span className={`font-medium ${product.stock <= 5 ? 'text-red-400' : product.stock <= 10 ? 'text-yellow-400' : 'text-white'}`}>
                           {product.stock}
                         </span>
+                        {product.stock <= 0 ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/20 text-red-400">Out</span>
+                        ) : product.stock <= 10 ? (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400">Low</span>
+                        ) : null}
                         {product.stock <= 5 && <AlertTriangle className="w-4 h-4 text-red-400" />}
                       </div>
                     </td>
@@ -635,14 +744,24 @@ export default function AdminProductsPage() {
                           <Barcode className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
+                          onClick={() => openDuplicate(product)}
+                          className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                          title="Duplicate product"
+                        >
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => openEdit(product)}
                           className="p-2 text-neutral-400 hover:text-white hover:bg-neutral-800 rounded-lg transition-colors"
+                          title="Edit product"
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
                         <button
-                          onClick={() => handleDelete(product._id)}
+                          onClick={() => handleDelete(product)}
                           className="p-2 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg transition-colors"
+                          title="Delete product"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -656,29 +775,9 @@ export default function AdminProductsPage() {
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-neutral-800">
-            <p className="text-sm text-neutral-400">
-              Page {page} of {totalPages}
-            </p>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setPage(p => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="p-2 text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="p-2 text-neutral-400 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="px-6 pb-5">
+          <AdminPagination page={page} totalPages={totalPages} total={total} onPageChange={setPage} />
+        </div>
       </div>
 
       {/* Create/Edit Modal */}

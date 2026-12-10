@@ -1,7 +1,14 @@
 import Product from '../models/Product.js';
 import { uploadToCloudinary } from '../middleware/upload.js';
 import { autoPostProduct } from '../services/socialPoster.js';
+import { notifyLowStock, getLowStockThreshold } from '../utils/notify.js';
+import { logAudit } from '../utils/audit.js';
 import bwipjs from 'bwip-js';
+
+const csvCell = (v) => {
+  const s = String(v ?? '');
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
 
 export const getProducts = async (req, res) => {
   try {
@@ -207,6 +214,14 @@ export const createProduct = async (req, res) => {
       productData.images = uploadResults.map((result) => result.secure_url);
     } else if (req.body.images) {
       productData.images = Array.isArray(req.body.images) ? req.body.images : [req.body.images];
+    } else if (req.body.existingImages) {
+      // Duplicate-product flow reuses the source product's image URLs.
+      try {
+        const parsed = JSON.parse(req.body.existingImages);
+        productData.images = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        productData.images = [];
+      }
     }
 
     // Parse colors if sent as string
@@ -228,6 +243,14 @@ export const createProduct = async (req, res) => {
     }
 
     const product = await Product.create(productData);
+
+    logAudit(req, {
+      action: 'product.create',
+      entityType: 'product',
+      entityId: product._id,
+      entityLabel: `${product.name}${product.sku ? ` (${product.sku})` : ''}`,
+      changes: { price: product.price, stock: product.stock, category: product.category },
+    });
 
     // Auto-post new product to Facebook Page & Instagram Business in background
     if (product.isActive) {
@@ -290,6 +313,13 @@ export const bulkCreateProducts = async (req, res) => {
     let inserted = [];
     if (toInsert.length) {
       inserted = await Product.create(toInsert);
+      logAudit(req, {
+        action: 'product.bulk-create',
+        entityType: 'product',
+        entityId: '',
+        entityLabel: `${inserted.length} product(s) imported`,
+        changes: { created: inserted.length, skipped: skipped.length },
+      });
     }
 
     res.status(201).json({
@@ -349,6 +379,7 @@ export const updateProduct = async (req, res) => {
 
     delete productData.existingImages;
 
+    const before = await Product.findById(req.params.id);
     const product = await Product.findByIdAndUpdate(
       req.params.id,
       productData,
@@ -357,6 +388,28 @@ export const updateProduct = async (req, res) => {
 
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
+    }
+
+    if (before) {
+      const changes = {};
+      for (const key of Object.keys(productData)) {
+        if (String(before[key] ?? '') !== String(product[key] ?? '')) {
+          changes[key] = product[key];
+        }
+      }
+      if (Object.keys(changes).length > 0) {
+        logAudit(req, {
+          action: 'product.update',
+          entityType: 'product',
+          entityId: product._id,
+          entityLabel: `${product.name}${product.sku ? ` (${product.sku})` : ''}`,
+          changes,
+        });
+      }
+      const threshold = await getLowStockThreshold();
+      if (Number(product.stock) <= threshold && Number(before.stock) > threshold) {
+        notifyLowStock(product, threshold);
+      }
     }
 
     res.json(product);
@@ -371,6 +424,13 @@ export const deleteProduct = async (req, res) => {
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
+    logAudit(req, {
+      action: 'product.delete',
+      entityType: 'product',
+      entityId: product._id,
+      entityLabel: `${product.name}${product.sku ? ` (${product.sku})` : ''}`,
+      changes: { price: product.price, stock: product.stock },
+    });
     res.json({ message: 'Product deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -394,7 +454,138 @@ export const toggleProductStatus = async (req, res) => {
       product.isActive = !product.isActive;
     }
     await product.save();
+    logAudit(req, {
+      action: 'product.toggle',
+      entityType: 'product',
+      entityId: product._id,
+      entityLabel: `${product.name}${product.sku ? ` (${product.sku})` : ''}`,
+      changes: { isActive: product.isActive },
+    });
     res.json(product);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Bulk activate/deactivate for the admin list selection.
+export const bulkToggleProducts = async (req, res) => {
+  try {
+    const { ids, isActive } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) {
+      return res.status(400).json({ message: 'Provide between 1 and 100 product ids' });
+    }
+    if (typeof isActive !== 'boolean') {
+      return res.status(400).json({ message: 'isActive (boolean) is required' });
+    }
+    const result = await Product.model.updateMany({ _id: { $in: ids } }, { $set: { isActive } });
+    logAudit(req, {
+      action: 'product.bulk-toggle',
+      entityType: 'product',
+      entityId: '',
+      entityLabel: `${result.modifiedCount} product(s) ${isActive ? 'activated' : 'deactivated'}`,
+      changes: { isActive, ids },
+    });
+    res.json({ modified: result.modifiedCount, matched: result.matchedCount });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const bulkDeleteProducts = async (req, res) => {
+  try {
+    const { ids } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) {
+      return res.status(400).json({ message: 'Provide between 1 and 100 product ids' });
+    }
+    const deleted = [];
+    for (const id of ids) {
+      const product = await Product.findByIdAndDelete(id);
+      if (product) deleted.push(product);
+    }
+    if (deleted.length > 0) {
+      logAudit(req, {
+        action: 'product.bulk-delete',
+        entityType: 'product',
+        entityId: '',
+        entityLabel: `${deleted.length} product(s) deleted`,
+        changes: { ids: deleted.map((p) => p._id), names: deleted.map((p) => p.name) },
+      });
+    }
+    res.json({ deleted: deleted.length, message: `${deleted.length} product(s) deleted` });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Audited stock-only adjustment used by the Inventory page quick +/- buttons.
+export const adjustProductStock = async (req, res) => {
+  try {
+    const { delta, stock, reason = '' } = req.body || {};
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ message: 'Product not found' });
+    }
+
+    const before = Number(product.stock) || 0;
+    let next;
+    if (stock !== undefined && stock !== null && stock !== '') {
+      next = Number(stock);
+    } else {
+      next = before + (Number(delta) || 0);
+    }
+    if (!Number.isFinite(next) || Math.floor(next) !== next || next < 0) {
+      return res.status(400).json({ message: 'Stock must be a whole number of 0 or more' });
+    }
+
+    const updated = await Product.findByIdAndUpdate(req.params.id, { stock: next }, { new: true });
+    logAudit(req, {
+      action: 'product.stock',
+      entityType: 'product',
+      entityId: product._id,
+      entityLabel: `${product.name}${product.sku ? ` (${product.sku})` : ''}`,
+      changes: { from: before, to: next, reason: String(reason || '') },
+    });
+    const threshold = await getLowStockThreshold();
+    if (next <= threshold && before > threshold) {
+      notifyLowStock(updated, threshold);
+    }
+    res.json(updated);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// Products CSV export (filters mirror the admin list, regex search).
+export const exportProductsCsv = async (req, res) => {
+  try {
+    const { search, category, isActive } = req.query;
+    const filter = {};
+    if (category) {
+      const cats = String(category).split(',').map((c) => c.trim()).filter(Boolean);
+      filter.category = cats.length > 1 ? { $in: cats } : cats[0];
+    }
+    if (isActive !== undefined && isActive !== 'null' && isActive !== null) {
+      filter.isActive = isActive === 'true' || isActive === true;
+    }
+    if (search) {
+      const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ name: rx }, { sku: rx }, { category: rx }];
+    }
+
+    const products = await Product.find(filter).sort({ name: 1 }).limit(5000);
+    const header = ['SKU', 'Name', 'Category', 'Subcategory', 'Price', 'Original price', 'Stock', 'Active', 'Featured', 'Image'];
+    const lines = [header.join(',')];
+    for (const p of products) {
+      lines.push([
+        p.sku || '', p.name || '', p.category || '', p.subcategory || '',
+        p.originalPrice ?? p.price ?? '', p.price ?? '', p.stock ?? '',
+        p.isActive === false ? 'No' : 'Yes', p.featured ? 'Yes' : 'No', p.images?.[0] || '',
+      ].map(csvCell).join(','));
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="products.csv"');
+    res.send(lines.join('\n'));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -402,7 +593,7 @@ export const toggleProductStatus = async (req, res) => {
 
 export const getLowStockProducts = async (req, res) => {
   try {
-    const threshold = req.query.threshold || 10;
+    const threshold = req.query.threshold ? Number(req.query.threshold) : await getLowStockThreshold();
     const products = await Product.find({
       stock: { $lte: threshold },
       isActive: true,

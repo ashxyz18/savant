@@ -5,6 +5,10 @@ import {
   getProductByBarcode,
   createProduct,
   bulkCreateProducts,
+  bulkToggleProducts,
+  bulkDeleteProducts,
+  adjustProductStock,
+  exportProductsCsv,
   updateProduct,
   deleteProduct,
   toggleProductStatus,
@@ -22,6 +26,8 @@ router.get('/', getProducts);
 router.get('/low-stock', getLowStockProducts);
 // Barcode/SKU scan lookup (Sell Generator camera + HID scanners) — admin only.
 router.get('/barcode/:code', protect, adminOnly, getProductByBarcode);
+// CSV export (must stay above /:id).
+router.get('/export.csv', protect, adminOnly, exportProductsCsv);
 router.get('/:id/barcode', generateBarcode);
 router.get('/:id', getProduct);
 router.post('/barcodes/bulk', generateBulkBarcodes);
@@ -29,6 +35,9 @@ router.post('/barcodes/bulk', generateBulkBarcodes);
 // Admin routes
 router.post('/', protect, adminOnly, uploadMultiple, createProduct);
 router.post('/bulk', protect, adminOnly, bulkCreateProducts);
+router.patch('/bulk-status', protect, adminOnly, bulkToggleProducts);
+router.post('/bulk-delete', protect, adminOnly, bulkDeleteProducts);
+router.patch('/:id/stock', protect, adminOnly, adjustProductStock);
 router.put('/:id', protect, adminOnly, uploadMultiple, updateProduct);
 router.delete('/:id', protect, adminOnly, deleteProduct);
 router.patch('/:id/toggle-status', protect, adminOnly, toggleProductStatus);

@@ -165,6 +165,24 @@ class ApiClient {
     return this.patch(`/products/${id}/toggle-status`, data);
   }
 
+  bulkToggleProducts(ids, isActive) {
+    return this.patch('/products/bulk-status', { ids, isActive });
+  }
+
+  bulkDeleteProducts(ids) {
+    return this.post('/products/bulk-delete', { ids });
+  }
+
+  adjustProductStock(id, data) {
+    return this.patch(`/products/${id}/stock`, data);
+  }
+
+  exportProductsCsv(params = {}) {
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''));
+    const query = new URLSearchParams(clean).toString();
+    return this.downloadFile(`/products/export.csv${query ? `?${query}` : ''}`, 'products.csv');
+  }
+
   getLowStockProducts(threshold = 10) {
     return this.get('/products/low-stock', { threshold });
   }
