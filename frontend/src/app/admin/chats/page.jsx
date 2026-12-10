@@ -1,9 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import { MessageSquare, Send, X, Clock, User, ChevronRight } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { MessageSquare, Send, X, Clock, User, ChevronRight, RotateCcw } from 'lucide-react';
 import api from '../../../lib/api';
 import toast from 'react-hot-toast';
+import PageHeader from '../../../components/admin/PageHeader';
+import { SkeletonRows } from '../../../components/admin/Skeleton';
+
+const CANNED_REPLIES = [
+  'Hello! Thank you for contacting SAVANT. How can we help you today?',
+  'Your order is being prepared and will be handed to the courier soon. We will share the tracking number here once it is dispatched.',
+  'Delivery inside Dhaka takes 1–2 working days (৳80). Outside Dhaka takes 2–4 working days (৳120).',
+  'We offer a 3-day easy return/exchange policy on unused items. Please share your order number and a photo of the item to proceed.',
+  'We accept Cash on Delivery, bKash, Nagad and cards via SSLCommerz. Which payment method would you prefer?',
+];
 
 export default function AdminChatsPage() {
   const [chats, setChats] = useState([]);
@@ -15,9 +25,50 @@ export default function AdminChatsPage() {
   const [filter, setFilter] = useState('open');
   const messagesEndRef = useRef(null);
 
+  const fetchChats = useCallback(async (showLoading = true) => {
+    try {
+      if (showLoading) setLoading(true);
+      const data = await api.getAllChats({ status: filter });
+      setChats(data.chats || []);
+    } catch (error) {
+      if (showLoading) toast.error('Failed to load chats');
+    } finally {
+      if (showLoading) setLoading(false);
+    }
+  }, [filter]);
+
   useEffect(() => {
     fetchChats();
-  }, [filter]);
+  }, [fetchChats]);
+
+  // Poll for new messages every 8s while the tab is visible; refresh the
+  // open conversation too (getChatById marks customer messages read).
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (document.hidden) return;
+      fetchChats(false);
+      if (selectedChat) {
+        api.getChat(selectedChat)
+          .then((data) => setChatMessages(data))
+          .catch(() => {});
+      }
+    }, 8000);
+    return () => clearInterval(id);
+  }, [fetchChats, selectedChat]);
+
+  // Deep link: /admin/chats?open=<id> (global search / notifications)
+  useEffect(() => {
+    const openId = new URLSearchParams(window.location.search).get('open');
+    if (!openId) return;
+    api.getChat(openId)
+      .then((data) => {
+        setChatMessages(data);
+        setSelectedChat(openId);
+        if (data.status === 'closed') setFilter('closed');
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     scrollToBottom();
@@ -25,18 +76,6 @@ export default function AdminChatsPage() {
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
-
-  const fetchChats = async () => {
-    setLoading(true);
-    try {
-      const data = await api.getAllChats({ status: filter });
-      setChats(data.chats || []);
-    } catch (error) {
-      toast.error('Failed to load chats');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const selectChat = async (chatId) => {
@@ -64,6 +103,18 @@ export default function AdminChatsPage() {
       toast.error('Failed to send reply');
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleReopen = async (chatId) => {
+    try {
+      const data = await api.reopenChat(chatId);
+      toast.success('Chat reopened');
+      setChatMessages(data);
+      setFilter('open');
+      fetchChats(false);
+    } catch (error) {
+      toast.error('Failed to reopen chat');
     }
   };
 
@@ -103,12 +154,7 @@ export default function AdminChatsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-display font-bold text-white">Chat Support</h2>
-          <p className="text-neutral-500 text-sm mt-1">Manage customer conversations</p>
-        </div>
-      </div>
+      <PageHeader title="Chat Support" subtitle="Manage customer conversations" />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[calc(100vh-220px)]">
         {/* Chat List */}
@@ -138,8 +184,8 @@ export default function AdminChatsPage() {
           {/* Chat Items */}
           <div className="flex-1 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="w-6 h-6 border-2 border-primary-500/30 border-t-primary-500 rounded-full animate-spin" />
+              <div className="p-4">
+                <SkeletonRows rows={5} />
               </div>
             ) : chats.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center px-6">
@@ -199,15 +245,27 @@ export default function AdminChatsPage() {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-white">{chatMessages.userName}</p>
-                    <p className="text-xs text-neutral-500">{chatMessages.subject} &middot; {chatMessages.userEmail}</p>
+                    <p className="text-xs text-neutral-500">
+                      {chatMessages.subject} &middot; {chatMessages.userEmail}
+                      {chatMessages.user?.phone ? ` · ${chatMessages.user.phone}` : ''}
+                    </p>
                   </div>
                 </div>
-                {chatMessages.status === 'open' && (
+                {chatMessages.status === 'open' ? (
                   <button
+                    type="button"
                     onClick={() => handleClose(chatMessages._id)}
                     className="px-3 py-1.5 text-xs font-medium text-red-400 hover:bg-red-500/10 rounded-lg transition-colors"
                   >
                     Close Chat
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleReopen(chatMessages._id)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-green-400 hover:bg-green-500/10 rounded-lg transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reopen
                   </button>
                 )}
               </div>
@@ -246,6 +304,17 @@ export default function AdminChatsPage() {
               {/* Reply Input */}
               {chatMessages.status === 'open' ? (
                 <form onSubmit={handleReply} className="p-4 border-t border-neutral-800">
+                  <select
+                    defaultValue=""
+                    onChange={(e) => { if (e.target.value) setReply(e.target.value); e.target.value = ''; }}
+                    className="mb-3 px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-neutral-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    aria-label="Insert canned reply"
+                  >
+                    <option value="" disabled>Canned replies…</option>
+                    {CANNED_REPLIES.map((tpl, i) => (
+                      <option key={i} value={tpl}>{tpl.slice(0, 60)}…</option>
+                    ))}
+                  </select>
                   <div className="flex items-center gap-3">
                     <input
                       type="text"

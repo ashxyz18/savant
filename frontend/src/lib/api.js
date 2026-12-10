@@ -393,6 +393,10 @@ class ApiClient {
     return this.patch(`/chat/${id}/close`);
   }
 
+  reopenChat(id) {
+    return this.patch(`/chat/${id}/reopen`);
+  }
+
   // Auth - Register
   register(data) {
     return this.post('/auth/register', data);

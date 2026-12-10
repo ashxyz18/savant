@@ -61,10 +61,18 @@ export const getMyChat = async (req, res) => {
 
 export const getAllChats = async (req, res) => {
   try {
-    const { status, page = 1, limit = 20 } = req.query;
+    const { status, page = 1, limit = 20, search } = req.query;
 
     const filter = {};
     if (status) filter.status = status;
+    if (search) {
+      filter.$or = [
+        { userName: { $regex: search, $options: 'i' } },
+        { userEmail: { $regex: search, $options: 'i' } },
+        { subject: { $regex: search, $options: 'i' } },
+        { 'messages.text': { $regex: search, $options: 'i' } },
+      ];
+    }
 
     const chats = await Chat.find(filter)
       .sort({ lastMessageAt: -1 })
@@ -100,7 +108,7 @@ export const getAllChats = async (req, res) => {
 
 export const getChatById = async (req, res) => {
   try {
-    const chat = await Chat.findById(req.params.id);
+    const chat = await Chat.findById(req.params.id).populate('user', 'name email phone');
 
     if (!chat) {
       return res.status(404).json({ message: 'Chat not found' });
@@ -137,6 +145,24 @@ export const adminReply = async (req, res) => {
       sender: 'admin',
       text: message.trim(),
     });
+    chat.lastMessageAt = new Date();
+    await chat.save();
+
+    res.json(chat);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const reopenChat = async (req, res) => {
+  try {
+    const chat = await Chat.findById(req.params.id);
+
+    if (!chat) {
+      return res.status(404).json({ message: 'Chat not found' });
+    }
+
+    chat.status = 'open';
     chat.lastMessageAt = new Date();
     await chat.save();
 

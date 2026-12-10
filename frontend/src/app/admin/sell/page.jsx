@@ -8,6 +8,9 @@ import {
   Search, Plus, Minus, X, Receipt, Printer, Undo2, CheckCircle2, Loader2, Package, ScanBarcode,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useConfirm } from '../../../components/admin/ConfirmDialog';
+
+const DRAFT_KEY = 'savant-sell-draft-v1';
 
 const PAYMENT_METHODS = [
   { value: 'cash', label: 'Cash' },
@@ -21,6 +24,7 @@ const paymentLabel = (value) =>
   PAYMENT_METHODS.find((m) => m.value === value)?.label || value || 'Cash';
 
 export default function AdminSellPage() {
+  const confirm = useConfirm();
   const [search, setSearch] = useState('');
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -39,6 +43,8 @@ export default function AdminSellPage() {
   const [recentSales, setRecentSales] = useState([]);
   const [summary, setSummary] = useState(null);
   const [undoingId, setUndoingId] = useState(null);
+  const [salesDate, setSalesDate] = useState('');
+  const [draftRestored, setDraftRestored] = useState(false);
   const searchTimer = useRef(null);
 
   // Barcode scanning: camera (html5-qrcode), the scan field (HID wedge
@@ -69,9 +75,9 @@ export default function AdminSellPage() {
     }
   }, []);
 
-  const loadRecentSales = useCallback(async () => {
+  const loadRecentSales = useCallback(async (dateValue = '') => {
     try {
-      const data = await api.getSales({ limit: 10 });
+      const data = await api.getSales({ limit: 10, ...(dateValue ? { date: dateValue } : {}) });
       setRecentSales(data.sales || []);
       setSummary(data.summary || null);
     } catch {
@@ -79,9 +85,72 @@ export default function AdminSellPage() {
     }
   }, []);
 
+  // Restore an unsaved bill draft (e.g. after an accidental page reload).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      if (!Array.isArray(draft.lines) || draft.lines.length === 0) return;
+      const restored = {};
+      for (const line of draft.lines) {
+        if (line?.product?._id) {
+          restored[line.product._id] = {
+            product: line.product,
+            quantity: Math.max(1, Number(line.quantity) || 1),
+            price: line.price ?? Number(line.product.price) ?? 0,
+          };
+        }
+      }
+      if (Object.keys(restored).length === 0) return;
+      setCart(restored);
+      setDiscount(draft.discount || '');
+      setPaymentMethod(draft.paymentMethod || 'cash');
+      setCustomerName(draft.customerName || '');
+      setCustomerPhone(draft.customerPhone || '');
+      setNote(draft.note || '');
+      setDraftRestored(true);
+    } catch {
+      // Corrupt draft — ignore it.
+    }
+  }, []);
+
+  // Persist the in-progress bill so a reload doesn't lose a sale in progress.
+  useEffect(() => {
+    try {
+      if (cartLines.length === 0) {
+        localStorage.removeItem(DRAFT_KEY);
+        return;
+      }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        lines: cartLines.map((l) => ({ product: l.product, quantity: l.quantity, price: l.price })),
+        discount,
+        paymentMethod,
+        customerName,
+        customerPhone,
+        note,
+      }));
+    } catch {
+      // Storage full/blocked — drafting is best-effort.
+    }
+  }, [cart, discount, paymentMethod, customerName, customerPhone, note]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const discardDraft = () => {
+    setCart({});
+    setDiscount('');
+    setCustomerName('');
+    setCustomerPhone('');
+    setNote('');
+    setPaymentMethod('cash');
+    setDraftRestored(false);
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {}
+  };
+
   useEffect(() => {
     loadResults('');
-    loadRecentSales();
+    loadRecentSales(salesDate);
   }, [loadResults, loadRecentSales]);
 
   useEffect(() => {
@@ -292,6 +361,7 @@ export default function AdminSellPage() {
         note: note.trim(),
       });
       setLastSale(sale);
+      setDraftRestored(false);
       setCart({});
       setDiscount('');
       setCustomerName('');
@@ -299,7 +369,7 @@ export default function AdminSellPage() {
       setNote('');
       toast.success(`Sale ${sale.saleNumber} generated — website stock updated`);
       loadResults(search);
-      loadRecentSales();
+      loadRecentSales(salesDate);
     } catch (error) {
       toast.error(error.message);
       loadResults(search);
@@ -308,15 +378,34 @@ export default function AdminSellPage() {
     }
   };
 
+  // Keyboard shortcut: Ctrl/Cmd+Enter or F9 generates the sale.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (showScanner) return;
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' || e.key === 'F9') {
+        e.preventDefault();
+        handleGenerateSale();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const handleUndoSale = async (sale) => {
-    if (!window.confirm(`Undo sale ${sale.saleNumber}? Stock will be put back on the website.`)) return;
+    const ok = await confirm({
+      title: `Undo sale ${sale.saleNumber}?`,
+      message: 'The sale record will be deleted and its stock put back on the website.',
+      confirmText: 'Undo sale',
+      danger: true,
+    });
+    if (!ok) return;
     try {
       setUndoingId(sale._id);
       await api.deleteSale(sale._id);
       toast.success('Sale removed — stock restored');
       if (lastSale?._id === sale._id) setLastSale(null);
       loadResults(search);
-      loadRecentSales();
+      loadRecentSales(salesDate);
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -408,6 +497,19 @@ export default function AdminSellPage() {
               <p className="text-lg font-bold text-white">{formatBDT(summary.totalRevenue)}</p>
               <p className="text-[11px] text-neutral-500">{summary.totalCount} sale{summary.totalCount === 1 ? '' : 's'}</p>
             </div>
+            {summary.todayByPayment?.length > 0 && (
+              <div className="bg-neutral-900 border border-neutral-800 rounded-2xl px-5 py-3">
+                <p className="text-xs text-neutral-400 mb-1.5">Today by payment (Z-report)</p>
+                <div className="space-y-0.5">
+                  {summary.todayByPayment.map((row) => (
+                    <p key={row.method} className="text-xs text-neutral-300 flex justify-between gap-4">
+                      <span>{paymentLabel(row.method)} ×{row.count}</span>
+                      <span className="font-semibold text-white">{formatBDT(row.total)}</span>
+                    </p>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -552,6 +654,18 @@ export default function AdminSellPage() {
         {/* Bill */}
         <div id="sell-bill" className="lg:col-span-2 bg-neutral-900 border border-neutral-800 rounded-2xl p-5 lg:sticky lg:top-6 scroll-mt-24">
           <h2 className="text-white font-bold text-lg mb-4">Bill</h2>
+          {draftRestored && (
+            <div className="flex items-center justify-between gap-3 mb-4 px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30">
+              <p className="text-amber-300 text-xs font-medium">Unsaved bill restored from before.</p>
+              <button
+                type="button"
+                onClick={discardDraft}
+                className="text-xs font-bold text-amber-200 hover:text-white flex-shrink-0"
+              >
+                Discard
+              </button>
+            </div>
+          )}
 
           {cartLines.length === 0 ? (
             <p className="text-neutral-500 text-sm py-6 text-center">No items yet — add products from the list.</p>
@@ -711,8 +825,30 @@ export default function AdminSellPage() {
 
       {/* Recent offline sales */}
       <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-5">
-        <h2 className="text-white font-bold text-lg mb-1">Recent offline sales</h2>
-        <p className="text-neutral-500 text-xs mb-4">Undo puts the stock back on the website and deletes the sale record.</p>
+        <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-white font-bold text-lg mb-1">Recent offline sales</h2>
+            <p className="text-neutral-500 text-xs">Undo puts the stock back on the website and deletes the sale record.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              value={salesDate}
+              onChange={(e) => { setSalesDate(e.target.value); loadRecentSales(e.target.value); }}
+              className="px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              aria-label="Filter sales by date"
+            />
+            {salesDate && (
+              <button
+                type="button"
+                onClick={() => { setSalesDate(''); loadRecentSales(''); }}
+                className="px-3 py-2 bg-neutral-800 hover:bg-neutral-700 text-white text-sm font-medium rounded-lg transition-colors"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
         {recentSales.length === 0 ? (
           <p className="text-neutral-500 text-sm py-4">No offline sales recorded yet.</p>
         ) : (
@@ -733,6 +869,15 @@ export default function AdminSellPage() {
                   {paymentLabel(sale.paymentMethod)}
                 </span>
                 <span className="text-white font-bold min-w-[90px] text-right">{formatBDT(sale.total)}</span>
+                <button
+                  type="button"
+                  onClick={() => printReceipt(sale)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-neutral-300 hover:bg-neutral-800 border border-neutral-700 rounded-lg transition-colors"
+                  title="Reprint receipt"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  Receipt
+                </button>
                 <button
                   type="button"
                   onClick={() => handleUndoSale(sale)}
