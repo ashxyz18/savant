@@ -198,6 +198,49 @@ export default function AdminSettings() {
       </SectionCard>
 
       {/* Contact */}
+      {/* Delivery & Alerts */}
+      <SectionCard title="Delivery & Alerts" icon={DollarSign}>
+        <Field label="Announcement Bar Text" hint="Shown at the top of the storefront. Leave empty for default promos." className="md:col-span-2">
+          <input
+            type="text"
+            value={form.announcement || ''}
+            onChange={(e) => setTop('announcement', e.target.value)}
+            placeholder="e.g. Eid Sale — up to 40% off, free delivery over ৳5,000"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Delivery Fee — Inside Dhaka (৳)">
+          <input
+            type="number"
+            min="0"
+            value={form.deliveryInsideDhaka ?? ''}
+            onChange={(e) => setTop('deliveryInsideDhaka', e.target.value)}
+            placeholder="80"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Delivery Fee — Outside Dhaka (৳)">
+          <input
+            type="number"
+            min="0"
+            value={form.deliveryOutsideDhaka ?? ''}
+            onChange={(e) => setTop('deliveryOutsideDhaka', e.target.value)}
+            placeholder="120"
+            className={inputClass}
+          />
+        </Field>
+        <Field label="Low-Stock Threshold" hint="Products at or below this stock count as low stock everywhere.">
+          <input
+            type="number"
+            min="0"
+            max="999"
+            value={form.lowStockThreshold ?? 10}
+            onChange={(e) => setTop('lowStockThreshold', e.target.value)}
+            className={inputClass}
+          />
+        </Field>
+      </SectionCard>
+
       <SectionCard title="Contact Information" icon={Phone}>
         <Field label="Phone">
           <input

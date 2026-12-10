@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
 import SiteSettings from '../models/SiteSettings.js';
 
-const getTransporter = async () => {
+export const getTransporter = async () => {
   const settings = await SiteSettings.getSingleton();
   const smtp = settings.smtp || {};
 

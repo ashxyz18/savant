@@ -419,6 +419,10 @@ class ApiClient {
   testSocialPost(data) {
     return this.post('/settings/test-social-post', data);
   }
+
+  testEmail(data) {
+    return this.post('/settings/test-email', data);
+  }
 }
 
 const api = new ApiClient();

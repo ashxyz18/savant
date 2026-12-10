@@ -1,9 +1,32 @@
 import SiteSettings from '../models/SiteSettings.js';
+import { logAudit } from '../utils/audit.js';
+import { getTransporter } from '../utils/email.js';
+
+const SECRET_RE = /password|token|secret/i;
+const MASK = '••••••••';
+const isMasked = (v) => typeof v === 'string' && v.includes('•');
+
+// The settings document also holds SMTP passwords and social access tokens,
+// and GET /settings is public — never return secret values, only markers.
+const maskSettings = (settings) => {
+  const obj = settings?.toObject ? settings.toObject() : { ...settings };
+  for (const [key, value] of Object.entries(obj)) {
+    if (SECRET_RE.test(key) && value) {
+      obj[key] = MASK;
+    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
+      obj[key] = { ...value };
+      for (const [nestedKey, nestedValue] of Object.entries(obj[key])) {
+        if (SECRET_RE.test(nestedKey) && nestedValue) obj[key][nestedKey] = MASK;
+      }
+    }
+  }
+  return obj;
+};
 
 export const getSettings = async (req, res) => {
   try {
     const settings = await SiteSettings.getSingleton();
-    res.json(settings);
+    res.json(maskSettings(settings));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -18,11 +41,20 @@ export const updateSettings = async (req, res) => {
       'phone', 'email', 'whatsapp',
       'siteName', 'tagline', 'description', 'logo', 'favicon',
       'footerText', 'copyrightText',
+      'announcement', 'deliveryInsideDhaka', 'deliveryOutsideDhaka', 'lowStockThreshold',
     ];
 
     topLevelFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        settings[field] = req.body[field];
+      const value = req.body[field];
+      if (value === undefined || isMasked(value)) return; // masked = "keep stored secret"
+      if (field === 'lowStockThreshold') {
+        const n = Number(value);
+        settings[field] = Number.isFinite(n) ? Math.min(999, Math.max(0, Math.floor(n))) : value;
+      } else if (field === 'deliveryInsideDhaka' || field === 'deliveryOutsideDhaka') {
+        const n = Number(value);
+        settings[field] = value === '' ? '' : (Number.isFinite(n) && n >= 0 ? n : value);
+      } else {
+        settings[field] = value;
       }
     });
 
@@ -33,15 +65,51 @@ export const updateSettings = async (req, res) => {
       if (req.body[field] && typeof req.body[field] === 'object') {
         if (!settings[field]) settings[field] = {};
         Object.keys(req.body[field]).forEach((key) => {
-          settings[field][key] = req.body[field][key];
+          const value = req.body[field][key];
+          if (isMasked(value)) return; // keep stored secret
+          settings[field][key] = value;
         });
       }
     });
 
     await settings.save();
-    res.json(settings);
+    logAudit(req, {
+      action: 'settings.update',
+      entityType: 'settings',
+      entityId: settings._id,
+      entityLabel: 'Site settings',
+      changes: { fields: Object.keys(req.body || {}) },
+    });
+    res.json(maskSettings(settings));
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+// Send a test email through the configured SMTP transport (Email settings page).
+export const testEmail = async (req, res) => {
+  try {
+    const to = String(req.body?.to || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      return res.status(400).json({ message: 'Enter a valid recipient email address' });
+    }
+
+    const settings = await SiteSettings.getSingleton();
+    const smtp = settings.smtp || {};
+    const fromEmail = smtp.fromEmail || process.env.SMTP_USER || 'support@savantbd.com';
+    const fromName = smtp.fromName || 'SAVANT';
+
+    const transporter = await getTransporter();
+    await transporter.sendMail({
+      from: `"${fromName}" <${fromEmail}>`,
+      to,
+      subject: 'SAVANT — test email',
+      html: '<p>This is a test email from your SAVANT admin panel. SMTP is working correctly.</p>',
+    });
+
+    res.json({ message: `Test email sent to ${to}` });
+  } catch (error) {
+    res.status(400).json({ message: error.message || 'Failed to send test email — check SMTP settings' });
   }
 };
 

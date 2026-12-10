@@ -16,6 +16,9 @@ export default function AdminEmailPage() {
     fromName: 'SAVANT',
     fromEmail: 'roseobd@mail.com',
   });
+  const [testTo, setTestTo] = useState('');
+  const [testing, setTesting] = useState(false);
+  const passwordSaved = String(form.password || '').includes('•');
 
   useEffect(() => {
     loadSettings();
@@ -60,6 +63,23 @@ export default function AdminEmailPage() {
       toast.error('Failed to save settings');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleTestEmail = async () => {
+    const to = testTo.trim() || form.user;
+    if (!to || !to.includes('@')) {
+      toast.error('Enter a recipient email first');
+      return;
+    }
+    try {
+      setTesting(true);
+      const res = await api.testEmail({ to });
+      toast.success(res.message || 'Test email sent');
+    } catch (error) {
+      toast.error(error.message || 'Failed to send test email');
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -135,9 +155,15 @@ export default function AdminEmailPage() {
                 className="w-full px-3 py-2.5 bg-neutral-800 border border-neutral-700 rounded-lg text-white text-sm focus:outline-none focus:border-primary-500"
                 placeholder="App-specific password"
               />
-              <p className="text-xs text-neutral-600 mt-1.5">
-                For Gmail, use an App Password from your Google Account security settings.
-              </p>
+              {passwordSaved ? (
+                <p className="flex items-center gap-1.5 text-xs text-emerald-400 mt-1.5">
+                  <CheckCircle className="w-3.5 h-3.5" /> A password is saved (hidden for security). Type a new one only to replace it.
+                </p>
+              ) : (
+                <p className="flex items-center gap-1.5 text-xs text-amber-400 mt-1.5">
+                  <AlertCircle className="w-3.5 h-3.5" /> No SMTP password saved yet. For Gmail, use an App Password from your Google Account security settings.
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -166,6 +192,32 @@ export default function AdminEmailPage() {
                 placeholder="roseobd@mail.com"
               />
             </div>
+          </div>
+        </div>
+
+        {/* Test Email */}
+        <div className="bg-neutral-900 border border-neutral-800 rounded-xl p-6">
+          <h3 className="text-white font-semibold mb-1.5">Send Test Email</h3>
+          <p className="text-xs text-neutral-500 mb-4">
+            Sends through the currently <strong className="text-neutral-300">saved</strong> SMTP settings — save first if you just changed them.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-3">
+            <input
+              type="email"
+              value={testTo}
+              onChange={(e) => setTestTo(e.target.value)}
+              placeholder={form.user || 'you@example.com'}
+              className="flex-1 px-3 py-2.5 bg-neutral-800 border border-neutral-700 rounded-lg text-white text-sm focus:outline-none focus:border-primary-500"
+            />
+            <button
+              type="button"
+              onClick={handleTestEmail}
+              disabled={testing}
+              className="flex items-center justify-center gap-2 px-5 py-2.5 bg-neutral-800 hover:bg-neutral-700 disabled:opacity-50 border border-neutral-700 text-white text-sm font-medium rounded-lg transition-colors"
+            >
+              <TestTube className="w-4 h-4" />
+              {testing ? 'Sending…' : 'Send test email'}
+            </button>
           </div>
         </div>
 

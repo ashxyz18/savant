@@ -5,9 +5,13 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 const Footer = () => {
   const router = useRouter();
+  const settings = useSiteSettings();
+  const socialLinks = settings.socialLinks || {};
+  const whatsappDigits = String(settings.whatsapp || '').replace(/\D/g, '');
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
@@ -38,7 +42,11 @@ const Footer = () => {
             </div>
             <div>
               <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-white">Nationwide Delivery</h4>
-              <p className="text-xs text-white/60 mt-0.5">Dhaka ৳80 · Outside Dhaka ৳120</p>
+              <p className="text-xs text-white/60 mt-0.5">
+                {settings.deliveryInsideDhaka !== '' && settings.deliveryInsideDhaka != null && settings.deliveryOutsideDhaka !== '' && settings.deliveryOutsideDhaka != null
+                  ? `Dhaka ৳${settings.deliveryInsideDhaka} · Outside Dhaka ৳${settings.deliveryOutsideDhaka}`
+                  : 'Dhaka ৳80 · Outside Dhaka ৳120'}
+              </p>
             </div>
           </div>
 
@@ -79,13 +87,13 @@ const Footer = () => {
               />
             </button>
             <p className="text-sm text-white/70 max-w-sm font-light leading-relaxed mb-6">
-              Thoughtfully engineered backpacks and leather goods crafted for everyday utility, understated elegance, and lifelong durability.
+              {settings.footerText || settings.description || 'Thoughtfully engineered backpacks and leather goods crafted for everyday utility, understated elegance, and lifelong durability.'}
             </p>
             
             {/* Direct Social Links */}
             <div className="flex items-center gap-3">
               <a
-                href="https://facebook.com"
+                href={socialLinks.facebook || 'https://facebook.com'}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
@@ -96,7 +104,7 @@ const Footer = () => {
                 </svg>
               </a>
               <a
-                href="https://instagram.com"
+                href={socialLinks.instagram || 'https://instagram.com'}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -107,7 +115,7 @@ const Footer = () => {
                 </svg>
               </a>
               <a
-                href="https://wa.me"
+                href={whatsappDigits ? `https://wa.me/${whatsappDigits}` : 'https://wa.me'}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="WhatsApp"
@@ -210,7 +218,9 @@ const Footer = () => {
         {/* Bottom Bar */}
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/50">
           <p className="tracking-wide">
-            &copy; {new Date().getFullYear()} SAVANT. Handcrafted in Bangladesh.
+            {settings.copyrightText
+              ? String(settings.copyrightText).replace('{year}', new Date().getFullYear())
+              : <>© {new Date().getFullYear()} SAVANT. Handcrafted in Bangladesh.</>}
           </p>
           <div className="flex items-center gap-6">
             <span>Cash on Delivery Available</span>

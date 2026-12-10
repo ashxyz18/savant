@@ -2,23 +2,28 @@
 
 import React, { useState, useEffect } from 'react';
 import { X, Truck, Gift, Percent } from 'lucide-react';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
-const announcements = [
+const DEFAULT_ANNOUNCEMENTS = [
   { icon: <Gift className="w-3.5 h-3.5" />, text: 'New Members Get 15% Off First Order', highlight: 'Sign Up' },
   { icon: <Percent className="w-3.5 h-3.5" />, text: 'Spring Sale — Up to 40% Off Select Items', highlight: 'View Deals' },
 ];
 
 const AnnouncementBar = () => {
+  const settings = useSiteSettings();
+  const announcements = settings.announcement
+    ? [{ icon: <Gift className="w-3.5 h-3.5" />, text: settings.announcement, highlight: '' }]
+    : DEFAULT_ANNOUNCEMENTS;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isDismissed, setIsDismissed] = useState(false);
 
   useEffect(() => {
-    if (isDismissed) return;
+    if (isDismissed || announcements.length < 2) return undefined;
     const interval = setInterval(() => {
       setCurrentIndex((prev) => (prev + 1) % announcements.length);
     }, 4000);
     return () => clearInterval(interval);
-  }, [isDismissed]);
+  }, [isDismissed, announcements.length]);
 
   if (isDismissed) return null;
 
@@ -34,12 +39,14 @@ const AnnouncementBar = () => {
           <p className="text-xs sm:text-sm font-medium tracking-wide">
             {current.text}
           </p>
-          <a
-            href="#"
-            className="text-xs font-semibold underline underline-offset-2 hover:text-primary-200 transition-colors duration-200"
-          >
-            {current.highlight}
-          </a>
+          {current.highlight && (
+            <a
+              href="#"
+              className="text-xs font-semibold underline underline-offset-2 hover:text-primary-200 transition-colors duration-200"
+            >
+              {current.highlight}
+            </a>
+          )}
 
           {/* Dot indicators */}
           <div className="hidden sm:flex items-center gap-1.5 ml-3">
