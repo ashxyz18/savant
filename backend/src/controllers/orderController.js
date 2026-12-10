@@ -18,8 +18,10 @@ export const STATUS_TRANSITIONS = {
   cancelled: [],
   refunded: [],
 };
-export const canTransitionOrder = (from, to) =>
-  from === to || (STATUS_TRANSITIONS[from] || []).includes(to);
+export const canTransitionOrder = (from, to) => {
+  const current = from || 'pending'; // legacy orders may have no status field
+  return current === to || (STATUS_TRANSITIONS[current] || []).includes(to);
+};
 
 const mailStatus = (order) => {
   sendOrderStatusEmail(order).catch((e) => console.warn('[email] order status mail failed:', e.message));
@@ -267,6 +269,7 @@ export const createOrder = async (req, res) => {
       couponCode: couponDoc?.code || '',
       total,
       currency,
+      status: 'pending',
       paymentMethod: paymentMethod || 'card',
     });
 
@@ -343,9 +346,10 @@ export const updateOrderStatus = async (req, res) => {
     }
 
     if (!canTransitionOrder(order.status, status)) {
+      const current = order.status || 'pending';
       return res.status(400).json({
-        message: `Cannot move order from ${order.status} to ${status}`,
-        allowed: STATUS_TRANSITIONS[order.status] || [],
+        message: `Cannot move order from ${current} to ${status}`,
+        allowed: STATUS_TRANSITIONS[current] || [],
       });
     }
 
@@ -455,7 +459,7 @@ export const bulkUpdateOrderStatus = async (req, res) => {
         continue;
       }
       if (!canTransitionOrder(order.status, status)) {
-        skipped.push({ id, orderNumber: order.orderNumber, reason: `${order.status} → ${status} not allowed` });
+        skipped.push({ id, orderNumber: order.orderNumber, reason: `${order.status || 'pending'} → ${status} not allowed` });
         continue;
       }
       order.status = status;

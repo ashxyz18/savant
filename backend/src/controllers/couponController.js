@@ -29,6 +29,7 @@ const buildCouponData = (body) => ({
   minOrder: round2(Number(body.minOrder) || 0),
   expiresAt: body.expiresAt ? new Date(body.expiresAt) : null,
   usageLimit: body.usageLimit === undefined || body.usageLimit === '' ? 0 : Math.floor(Number(body.usageLimit)),
+  usedCount: 0,
   isActive: body.isActive !== undefined ? body.isActive === true || body.isActive === 'true' : true,
 });
 

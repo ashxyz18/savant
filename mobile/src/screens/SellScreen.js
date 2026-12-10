@@ -4,9 +4,63 @@ import {
   TouchableOpacity, RefreshControl, Alert, ActivityIndicator, Image, Modal,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
 import { api, formatBDT } from '../api';
 import BottomBar from '../components/BottomBar';
+
+// Loads expo-camera lazily, only when the scanner opens, so a camera-module
+// problem can never crash app startup (the previous stuck-splash symptom).
+function CameraScanner({ onScanned, paused, feedback }) {
+  let cam = null;
+  try {
+    // eslint-disable-next-line global-require
+    cam = require('expo-camera');
+  } catch {
+    cam = null;
+  }
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const permState = cam?.useCameraPermissions ? cam.useCameraPermissions() : [null, () => {}];
+  const permission = permState[0];
+  const requestPermission = permState[1] || (() => {});
+
+  if (!cam?.CameraView) {
+    return (
+      <View style={[styles.cameraView, styles.cameraPaused]}>
+        <Text style={styles.cameraPausedText}>Camera unavailable in this build</Text>
+      </View>
+    );
+  }
+
+  if (!permission?.granted) {
+    return (
+      <View style={styles.permissionBox}>
+        <Text style={styles.permissionText}>SAVANT Admin needs camera access to scan barcodes.</Text>
+        <TouchableOpacity style={styles.permissionBtn} onPress={requestPermission} activeOpacity={0.85}>
+          <Text style={styles.permissionBtnText}>Allow camera</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  if (paused) {
+    return (
+      <View style={[styles.cameraView, styles.cameraPaused]}>
+        <Text style={styles.cameraPausedText}>{feedback || '✓ Scanned'}</Text>
+      </View>
+    );
+  }
+
+  const { CameraView } = cam;
+  return (
+    <CameraView
+      style={styles.cameraView}
+      facing="back"
+      barcodeScannerSettings={{
+        barcodeTypes: ['code128', 'ean13', 'ean8', 'upc_a', 'upc_e', 'code39', 'qr'],
+      }}
+      onBarcodeScanned={onScanned}
+    />
+  );
+}
 
 const PAYMENTS = [
   { value: 'cash', label: 'Cash' },
@@ -42,7 +96,6 @@ export default function SellScreen({ navigation }) {
   const [scanFeedback, setScanFeedback] = useState('');
   const [scanPaused, setScanPaused] = useState(false);
   const scanPauseTimer = useRef(null);
-  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const lastScanRef = useRef({ code: '', time: 0 });
   const scanBusyRef = useRef(false);
 
@@ -215,6 +268,11 @@ export default function SellScreen({ navigation }) {
             <Text style={styles.summaryText}>
               Today: <Text style={styles.summaryValue}>{formatBDT(summary.todayTotal)}</Text> ({summary.todayCount} sale{summary.todayCount === 1 ? '' : 's'})
             </Text>
+            {summary.todayByPayment?.length > 0 && (
+              <Text style={styles.summaryBreakdown}>
+                {summary.todayByPayment.map((r) => `${r.method} ${formatBDT(r.total)} ×${r.count}`).join(' · ')}
+              </Text>
+            )}
           </View>
         ) : null}
 
@@ -425,31 +483,7 @@ export default function SellScreen({ navigation }) {
               <Text style={styles.scannerClose}>✕</Text>
             </TouchableOpacity>
           </View>
-          {cameraPermission?.granted ? (
-            scanPaused ? (
-              <View style={[styles.cameraView, styles.cameraPaused]}>
-                <Text style={styles.cameraPausedText}>{scanFeedback || '✓ Scanned'}</Text>
-              </View>
-            ) : (
-              <CameraView
-                style={styles.cameraView}
-                facing="back"
-                barcodeScannerSettings={{
-                  barcodeTypes: ['code128', 'ean13', 'ean8', 'upc_a', 'upc_e', 'code39', 'qr'],
-                }}
-                onBarcodeScanned={handleCameraScan}
-              />
-            )
-          ) : (
-            <View style={styles.permissionBox}>
-              <Text style={styles.permissionText}>
-                SAVANT Admin needs camera access to scan barcodes.
-              </Text>
-              <TouchableOpacity style={styles.permissionBtn} onPress={requestCameraPermission} activeOpacity={0.85}>
-                <Text style={styles.permissionBtnText}>Allow camera</Text>
-              </TouchableOpacity>
-            </View>
-          )}
+          <CameraScanner onScanned={handleCameraScan} paused={scanPaused} feedback={scanFeedback} />
           <Text style={styles.scanFeedback}>{scanFeedback || 'Point the camera at a barcode label…'}</Text>
           <TouchableOpacity style={styles.doneBtn} onPress={closeScanner} activeOpacity={0.85}>
             <Text style={styles.doneBtnText}>Done — back to bill</Text>
@@ -472,6 +506,7 @@ const styles = StyleSheet.create({
   section: { color: '#d9c3a0', fontWeight: '800', fontSize: 15, marginTop: 26, marginBottom: 10, letterSpacing: 0.5 },
   summaryRow: { backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230', borderRadius: 12, padding: 12, marginTop: 14 },
   summaryText: { color: '#a8899b' },
+  summaryBreakdown: { color: '#7a5f6e', fontSize: 12, marginTop: 4 },
   summaryValue: { color: '#9ee6a8', fontWeight: '800' },
   successCard: { backgroundColor: '#12301c', borderWidth: 1, borderColor: '#1f5a33', borderRadius: 16, padding: 14, marginTop: 14 },
   successHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

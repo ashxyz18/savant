@@ -84,11 +84,22 @@ export const api = {
     return request(`/products/${id}`, { method: 'PUT', body: form });
   },
 
-  adjustStock: (id, stock) => {
-    const form = new FormData();
-    form.append('stock', String(Math.max(0, stock)));
-    return request(`/products/${id}`, { method: 'PUT', body: form });
-  },
+  adjustStock: (id, stock) =>
+    request(`/products/${id}/stock`, { method: 'PATCH', body: { stock: Math.max(0, Math.floor(Number(stock) || 0)), reason: 'Mobile inventory adjust' } }),
+
+  // Orders (admin)
+  getOrders: (params = {}) => request(`/orders${qs(params)}`),
+  getOrder: (id) => request(`/orders/${id}`),
+  updateOrderStatus: (id, status) => request(`/orders/${id}/status`, { method: 'PATCH', body: { status } }),
+  addTrackingNumber: (id, trackingNumber) => request(`/orders/${id}/tracking`, { method: 'PATCH', body: { trackingNumber } }),
+
+  // Customers (admin, read-only on mobile)
+  getCustomers: (params = {}) => request(`/customers${qs(params)}`),
+  getCustomer: (id) => request(`/customers/${id}`),
+
+  // Notifications + audit (dashboard alerts/activity)
+  getNotificationSummary: () => request('/notifications/summary'),
+  getAuditLogs: (params = {}) => request(`/audit-logs${qs(params)}`),
 
   barcodeUrl: (id) => `${BASE_URL}/products/${id}/barcode`,
   getProductByBarcode: (code) => request(`/products/barcode/${encodeURIComponent(code)}`),

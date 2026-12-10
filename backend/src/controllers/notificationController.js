@@ -28,7 +28,7 @@ export const getNotificationSummary = async (req, res) => {
       Notification.countDocuments({ isRead: false }),
       Order.countDocuments({ status: 'pending' }),
       Product.countDocuments({ stock: { $lte: threshold }, isActive: true }),
-      Chat.find({ status: 'open' }).select('messages'),
+      Chat.find({ $or: [{ status: 'open' }, { status: { $exists: false } }] }).select('messages'),
     ]);
 
     let unreadChats = 0;

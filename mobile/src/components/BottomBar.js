@@ -6,6 +6,7 @@ const TABS = [
   { key: 'Dashboard', label: 'Home', icon: '⌂' },
   { key: 'Products', label: 'Products', icon: '▦' },
   { key: 'Sell', label: 'Sell', icon: '৳' },
+  { key: 'Orders', label: 'Orders', icon: '▤' },
   { key: 'Inventory', label: 'Stock', icon: '≣' },
 ];
 

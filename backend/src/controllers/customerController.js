@@ -8,17 +8,31 @@ const publicCustomer = (user) => {
   return obj;
 };
 
+// Registered storefront users may have no `role` field at all (register
+// doesn't set one) — treat "customer" and missing role as customers,
+// everything that is not an explicit admin.
+const CUSTOMER_ROLE_FILTER = {
+  $or: [{ role: 'customer' }, { role: null }, { role: { $exists: false } }],
+};
+const isCustomer = (user) => !!user && user.role !== 'admin';
+
 export const getCustomers = async (req, res) => {
   try {
     const { page = 1, limit = 20, search } = req.query;
-    const filter = { role: 'customer' };
-    if (search) {
-      filter.$or = [
-        { name: { $regex: search, $options: 'i' } },
-        { email: { $regex: search, $options: 'i' } },
-        { phone: { $regex: search, $options: 'i' } },
-      ];
-    }
+    const filter = search
+      ? {
+          $and: [
+            CUSTOMER_ROLE_FILTER,
+            {
+              $or: [
+                { name: { $regex: search, $options: 'i' } },
+                { email: { $regex: search, $options: 'i' } },
+                { phone: { $regex: search, $options: 'i' } },
+              ],
+            },
+          ],
+        }
+      : { ...CUSTOMER_ROLE_FILTER };
 
     const total = await User.countDocuments(filter);
     const users = await User.find(filter)
@@ -66,7 +80,7 @@ export const getCustomers = async (req, res) => {
 export const getCustomer = async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
-    if (!user || user.role !== 'customer') {
+    if (!isCustomer(user)) {
       return res.status(404).json({ message: 'Customer not found' });
     }
 
@@ -88,7 +102,7 @@ export const setCustomerStatus = async (req, res) => {
     }
 
     const user = await User.findById(req.params.id);
-    if (!user || user.role !== 'customer') {
+    if (!isCustomer(user)) {
       return res.status(404).json({ message: 'Customer not found' });
     }
 

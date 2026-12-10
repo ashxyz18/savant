@@ -17,18 +17,26 @@ function StatCard({ label, value, accent }) {
 export default function DashboardScreen({ navigation }) {
   const { user, logout } = useAuth();
   const [stats, setStats] = useState(null);
+  const [summary, setSummary] = useState(null);
+  const [activity, setActivity] = useState([]);
   const [error, setError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
-    try {
+    const [statsRes, summaryRes, activityRes] = await Promise.allSettled([
+      api.getDashboardStats(),
+      api.getNotificationSummary(),
+      api.getAuditLogs({ limit: 5 }),
+    ]);
+    if (statsRes.status === 'fulfilled') {
+      setStats(statsRes.value);
       setError('');
-      setStats(await api.getDashboardStats());
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setRefreshing(false);
+    } else {
+      setError(statsRes.reason.message);
     }
+    if (summaryRes.status === 'fulfilled') setSummary(summaryRes.value);
+    if (activityRes.status === 'fulfilled') setActivity(activityRes.value.logs || []);
+    setRefreshing(false);
   }, []);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -74,6 +82,35 @@ export default function DashboardScreen({ navigation }) {
               <StatCard label="Offline sales (total)" value={formatBDT(stats.offlineSales?.total)} />
             </View>
 
+            {summary && ((summary.pendingOrders || 0) > 0 || (summary.lowStock || 0) > 0 || (summary.unreadChats || 0) > 0 || (summary.unread || 0) > 0) && (
+              <>
+                <Text style={styles.section}>Needs attention</Text>
+                {(summary.pendingOrders || 0) > 0 && (
+                  <TouchableOpacity style={styles.alertRow} onPress={() => navigation.navigate('Orders')} activeOpacity={0.85}>
+                    <Text style={styles.alertText}>⏳ {summary.pendingOrders} pending order{summary.pendingOrders === 1 ? '' : 's'}</Text>
+                    <Text style={styles.alertCta}>Review →</Text>
+                  </TouchableOpacity>
+                )}
+                {(summary.lowStock || 0) > 0 && (
+                  <TouchableOpacity style={styles.alertRow} onPress={() => navigation.navigate('Inventory')} activeOpacity={0.85}>
+                    <Text style={styles.alertText}>⚠ {summary.lowStock} low-stock item{summary.lowStock === 1 ? '' : 's'}</Text>
+                    <Text style={styles.alertCta}>Restock →</Text>
+                  </TouchableOpacity>
+                )}
+                {(summary.unreadChats || 0) > 0 && (
+                  <View style={styles.alertRow}>
+                    <Text style={styles.alertText}>💬 {summary.unreadChats} unread customer message(s)</Text>
+                    <Text style={styles.alertCtaDim}>Web admin → Chats</Text>
+                  </View>
+                )}
+                {(summary.unread || 0) > 0 && (
+                  <View style={styles.alertRow}>
+                    <Text style={styles.alertText}>🔔 {summary.unread} unread notification{summary.unread === 1 ? '' : 's'}</Text>
+                  </View>
+                )}
+              </>
+            )}
+
             <Text style={styles.section}>Quick actions</Text>
             <View style={styles.actions}>
               <TouchableOpacity style={styles.action} onPress={() => navigation.navigate('Sell')}>
@@ -92,7 +129,29 @@ export default function DashboardScreen({ navigation }) {
                 <Text style={styles.actionIcon}>＋</Text>
                 <Text style={styles.actionText}>Add product</Text>
               </TouchableOpacity>
+              <TouchableOpacity style={styles.action} onPress={() => navigation.navigate('Orders')}>
+                <Text style={styles.actionIcon}>▤</Text>
+                <Text style={styles.actionText}>Orders{(summary?.pendingOrders || 0) > 0 ? ` (${summary.pendingOrders})` : ''}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.action} onPress={() => navigation.navigate('Customers')}>
+                <Text style={styles.actionIcon}>◎</Text>
+                <Text style={styles.actionText}>Customers</Text>
+              </TouchableOpacity>
             </View>
+
+            {activity.length > 0 && (
+              <>
+                <Text style={styles.section}>Recent activity</Text>
+                {activity.map((log) => (
+                  <View key={log._id} style={styles.row}>
+                    <Text style={styles.rowRank}>{log.action} — {log.entityLabel || log.entityType}</Text>
+                    <Text style={styles.rowMeta}>
+                      {log.actorName || 'System'}{log.createdAt ? ` · ${new Date(log.createdAt).toLocaleString('en-BD')}` : ''}
+                    </Text>
+                  </View>
+                ))}
+              </>
+            )}
 
             {!!stats.topProducts?.length && (
               <>
@@ -128,8 +187,16 @@ const styles = StyleSheet.create({
   statValue: { color: '#f4ece0', fontSize: 20, fontWeight: '800' },
   statLabel: { color: '#a8899b', fontSize: 12, marginTop: 4 },
   section: { color: '#d9c3a0', fontWeight: '800', fontSize: 15, marginTop: 24, marginBottom: 10, letterSpacing: 0.5 },
-  actions: { flexDirection: 'row', gap: 10 },
-  action: { flex: 1, backgroundColor: '#7B1E3B', borderRadius: 16, padding: 14, alignItems: 'center' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  action: { width: '48%', backgroundColor: '#7B1E3B', borderRadius: 16, padding: 14, alignItems: 'center' },
+  alertRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230',
+    borderRadius: 12, padding: 12, marginBottom: 8,
+  },
+  alertText: { color: '#f4ece0', fontWeight: '700' },
+  alertCta: { color: '#d9c3a0', fontWeight: '800', fontSize: 13 },
+  alertCtaDim: { color: '#7a5f6e', fontSize: 12 },
   actionIcon: { color: '#fff', fontSize: 22 },
   actionText: { color: '#fff', fontWeight: '700', fontSize: 12, marginTop: 6, textAlign: 'center' },
   row: { backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230', borderRadius: 12, padding: 12, marginBottom: 8 },

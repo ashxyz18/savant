@@ -83,10 +83,11 @@ export const getDashboardStats = async (req, res) => {
       Product.countDocuments({ isActive: true }),
       Product.countDocuments({ stock: { $lte: 10 }, isActive: true }),
       Product.countDocuments({ stock: 0, isActive: true }),
-      // Customer stats
-      User.countDocuments({ role: 'customer' }),
+      // Customer stats (registered users may have no role field — count
+      // everyone who is not an explicit admin)
+      User.countDocuments({ role: { $ne: 'admin' } }),
       User.countDocuments({
-        role: 'customer',
+        role: { $ne: 'admin' },
         createdAt: { $gte: startOfMonth },
       }),
       // Revenue by day (selected range), online orders

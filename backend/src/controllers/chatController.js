@@ -9,7 +9,10 @@ export const createChat = async (req, res) => {
       return res.status(400).json({ message: 'Message is required' });
     }
 
-    let chat = await Chat.findOne({ user: req.user._id, status: 'open' });
+    let chat = await Chat.findOne({
+      user: req.user._id,
+      $or: [{ status: 'open' }, { status: { $exists: false } }],
+    });
 
     if (!chat) {
       chat = await Chat.create({
@@ -17,6 +20,7 @@ export const createChat = async (req, res) => {
         userName: req.user.name,
         userEmail: req.user.email,
         subject: subject || 'General Inquiry',
+        status: 'open',
         messages: [{
           sender: 'customer',
           text: message.trim(),
@@ -40,7 +44,10 @@ export const createChat = async (req, res) => {
 
 export const getMyChat = async (req, res) => {
   try {
-    const chat = await Chat.findOne({ user: req.user._id, status: 'open' });
+    const chat = await Chat.findOne({
+      user: req.user._id,
+      $or: [{ status: 'open' }, { status: { $exists: false } }],
+    });
 
     if (!chat) {
       return res.json(null);
@@ -64,15 +71,22 @@ export const getAllChats = async (req, res) => {
     const { status, page = 1, limit = 20, search } = req.query;
 
     const filter = {};
-    if (status) filter.status = status;
+    const clauses = [];
+    // Legacy chats may have no status field — treat them as open.
+    if (status === 'open') clauses.push({ $or: [{ status: 'open' }, { status: { $exists: false } }] });
+    else if (status) clauses.push({ status });
     if (search) {
-      filter.$or = [
-        { userName: { $regex: search, $options: 'i' } },
-        { userEmail: { $regex: search, $options: 'i' } },
-        { subject: { $regex: search, $options: 'i' } },
-        { 'messages.text': { $regex: search, $options: 'i' } },
-      ];
+      clauses.push({
+        $or: [
+          { userName: { $regex: search, $options: 'i' } },
+          { userEmail: { $regex: search, $options: 'i' } },
+          { subject: { $regex: search, $options: 'i' } },
+          { 'messages.text': { $regex: search, $options: 'i' } },
+        ],
+      });
     }
+    if (clauses.length === 1) Object.assign(filter, clauses[0]);
+    else if (clauses.length > 1) filter.$and = clauses;
 
     const chats = await Chat.find(filter)
       .sort({ lastMessageAt: -1 })
