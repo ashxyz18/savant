@@ -1,4 +1,5 @@
 import Chat from '../models/Chat.js';
+import { notifyNewChat } from '../utils/notify.js';
 
 export const createChat = async (req, res) => {
   try {
@@ -30,6 +31,7 @@ export const createChat = async (req, res) => {
       await chat.save();
     }
 
+    notifyNewChat(chat);
     res.status(201).json(chat);
   } catch (error) {
     res.status(500).json({ message: error.message });

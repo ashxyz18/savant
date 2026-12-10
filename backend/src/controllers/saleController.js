@@ -1,5 +1,7 @@
 import Sale from '../models/Sale.js';
 import Product from '../models/Product.js';
+import { notifyLowStock } from '../utils/notify.js';
+import { logAudit } from '../utils/audit.js';
 
 const PAYMENT_METHODS = ['cash', 'bkash', 'nagad', 'card', 'other'];
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -135,6 +137,17 @@ export const createSale = async (req, res) => {
       currency: 'BDT',
     });
 
+    for (const r of results) {
+      notifyLowStock({ _id: r.product, name: r.name, sku: r.sku || '', stock: r.remainingStock });
+    }
+    logAudit(req, {
+      action: 'sale.create',
+      entityType: 'sale',
+      entityId: sale._id,
+      entityLabel: sale.saleNumber,
+      changes: { total, paymentMethod, items: results.length },
+    });
+
     res.status(201).json({
       ...sale,
       removedProducts: results
@@ -148,9 +161,16 @@ export const createSale = async (req, res) => {
 
 export const getSales = async (req, res) => {
   try {
-    const { page = 1, limit = 20, paymentMethod, search } = req.query;
+    const { page = 1, limit = 20, paymentMethod, search, date } = req.query;
     const filter = {};
     if (paymentMethod) filter.paymentMethod = paymentMethod;
+    if (date) {
+      const dayStart = new Date(`${date}T00:00:00`);
+      if (!Number.isNaN(dayStart.getTime())) {
+        const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+        filter.createdAt = { $gte: dayStart, $lt: dayEnd };
+      }
+    }
     if (search) {
       filter.$or = [
         { saleNumber: { $regex: search, $options: 'i' } },
@@ -163,7 +183,7 @@ export const getSales = async (req, res) => {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
-    const [total, sales, todayAgg, totalAgg] = await Promise.all([
+    const [total, sales, todayAgg, totalAgg, todayByPayment] = await Promise.all([
       Sale.countDocuments(filter),
       Sale.find(filter).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(Number(limit)),
       Sale.aggregate([
@@ -171,6 +191,12 @@ export const getSales = async (req, res) => {
         { $group: { _id: null, total: { $sum: '$total' }, count: { $sum: 1 } } },
       ]),
       Sale.aggregate([{ $group: { _id: null, total: { $sum: '$total' }, count: { $sum: 1 } } }]),
+      // Z-report: today's takings grouped by payment method.
+      Sale.aggregate([
+        { $match: { createdAt: { $gte: startOfToday } } },
+        { $group: { _id: '$paymentMethod', total: { $sum: '$total' }, count: { $sum: 1 } } },
+        { $sort: { total: -1 } },
+      ]),
     ]);
 
     res.json({
@@ -186,6 +212,11 @@ export const getSales = async (req, res) => {
         todayCount: todayAgg[0]?.count || 0,
         totalRevenue: totalAgg[0]?.total || 0,
         totalCount: totalAgg[0]?.count || 0,
+        todayByPayment: todayByPayment.map((row) => ({
+          method: row._id || 'cash',
+          total: row.total || 0,
+          count: row.count || 0,
+        })),
       },
     });
   } catch (error) {
@@ -221,6 +252,13 @@ export const deleteSale = async (req, res) => {
     }
 
     await Sale.findByIdAndDelete(req.params.id);
+    logAudit(req, {
+      action: 'sale.undo',
+      entityType: 'sale',
+      entityId: sale._id,
+      entityLabel: sale.saleNumber || String(sale._id),
+      changes: { total: sale.total },
+    });
     res.json({ message: 'Sale removed and stock restored', sale });
   } catch (error) {
     res.status(500).json({ message: error.message });

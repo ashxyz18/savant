@@ -6,7 +6,8 @@ import Sale from '../models/Sale.js';
 export const getDashboardStats = async (req, res) => {
   try {
     const today = new Date();
-    const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const rangeDays = Math.min(90, Math.max(7, parseInt(req.query.rangeDays, 10) || 30));
+    const rangeStart = new Date(today.getTime() - rangeDays * 24 * 60 * 60 * 1000);
     const sevenDaysAgo = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
     const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     const startOfLastMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -88,12 +89,12 @@ export const getDashboardStats = async (req, res) => {
         role: 'customer',
         createdAt: { $gte: startOfMonth },
       }),
-      // Revenue by day (last 30 days), online orders
+      // Revenue by day (selected range), online orders
       Order.aggregate([
         {
           $match: {
             paymentStatus: 'paid',
-            createdAt: { $gte: thirtyDaysAgo },
+            createdAt: { $gte: rangeStart },
           },
         },
         {
@@ -105,9 +106,9 @@ export const getDashboardStats = async (req, res) => {
         },
         { $sort: { _id: 1 } },
       ]),
-      // Offline sales by day (last 30 days), merged into the chart below
+      // Offline sales by day (selected range), merged into the chart below
       Sale.aggregate([
-        { $match: { createdAt: { $gte: thirtyDaysAgo } } },
+        { $match: { createdAt: { $gte: rangeStart } } },
         {
           $group: {
             _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },

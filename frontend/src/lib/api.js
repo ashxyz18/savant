@@ -203,6 +203,28 @@ class ApiClient {
     return this.delete(`/sales/${id}`);
   }
 
+  // Admin notifications (bell + sidebar badges)
+  getNotifications(params = {}) {
+    return this.get('/notifications', params);
+  }
+
+  getNotificationSummary() {
+    return this.get('/notifications/summary');
+  }
+
+  markNotificationRead(id) {
+    return this.patch(`/notifications/${id}/read`);
+  }
+
+  markAllNotificationsRead() {
+    return this.patch('/notifications/read-all');
+  }
+
+  // Audit log
+  getAuditLogs(params = {}) {
+    return this.get('/audit-logs', params);
+  }
+
   // Categories
   getCategories() {
     return this.get('/categories');

@@ -18,6 +18,8 @@ import chatRoutes from './routes/chatRoutes.js';
 import siteSettingsRoutes from './routes/siteSettingsRoutes.js';
 import paymentRoutes from './routes/paymentRoutes.js';
 import saleRoutes from './routes/saleRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import auditRoutes from './routes/auditRoutes.js';
 
 dotenv.config();
 
@@ -56,6 +58,8 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/settings', siteSettingsRoutes);
 app.use('/api/payment', paymentRoutes);
 app.use('/api/sales', saleRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/audit-logs', auditRoutes);
 
 // Root route — used by Elastic Beanstalk / load-balancer health checks.
 app.get('/', (req, res) => {

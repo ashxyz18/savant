@@ -1,6 +1,8 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { initiateSSLCOMMERZ } from '../lib/sslcommerz.js';
+import { createNotification, notifyLowStock, getLowStockThreshold } from '../utils/notify.js';
+import { logAudit } from '../utils/audit.js';
 
 // Helper to batch-populate item product details (name, image, sizes, colors, sku)
 async function populateOrderItems(orderList) {
@@ -180,6 +182,7 @@ export const createOrder = async (req, res) => {
 
     // Calculate totals
     let subtotal = 0;
+    const deductedProducts = [];
     for (const item of items) {
       const product = await Product.findById(item.product);
       if (!product) {
@@ -198,6 +201,7 @@ export const createOrder = async (req, res) => {
       // Decrease stock
       product.stock -= item.quantity;
       await product.save();
+      deductedProducts.push(product);
     }
 
     const shippingCost = subtotal > 100 ? 0 : 10;
@@ -223,6 +227,19 @@ export const createOrder = async (req, res) => {
       currency,
       paymentMethod: paymentMethod || 'card',
     });
+
+    // Admin bell notification + low-stock alerts (fire-and-forget).
+    createNotification({
+      type: 'order',
+      title: 'New order',
+      message: `${orderNumber} · ৳${Number(total).toLocaleString('en-BD')} · ${shippingAddress.firstName || ''} ${shippingAddress.lastName || ''}`.trim(),
+      link: `/admin/orders?open=${order._id}`,
+      refId: String(order._id),
+    });
+    const threshold = await getLowStockThreshold();
+    for (const p of deductedProducts) {
+      notifyLowStock({ _id: p._id, name: p.name, sku: p.sku || '', stock: p.stock }, threshold);
+    }
 
     // SSLCOMMERZ hosted checkout: create the order, then redirect the user
     // to the gateway. The frontend receives the URL and navigates there.
@@ -274,6 +291,13 @@ export const updateOrderStatus = async (req, res) => {
     }
 
     await order.save();
+    logAudit(req, {
+      action: 'order.status',
+      entityType: 'order',
+      entityId: order._id,
+      entityLabel: order.orderNumber || String(order._id),
+      changes: { status },
+    });
     res.json(order);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -293,6 +317,13 @@ export const updatePaymentStatus = async (req, res) => {
       return res.status(404).json({ message: 'Order not found' });
     }
 
+    logAudit(req, {
+      action: 'order.payment',
+      entityType: 'order',
+      entityId: order._id,
+      entityLabel: order.orderNumber || String(order._id),
+      changes: { paymentStatus },
+    });
     res.json(order);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -312,6 +343,13 @@ export const addTrackingNumber = async (req, res) => {
       return res.status(404).json({ message: 'Order not found' });
     }
 
+    logAudit(req, {
+      action: 'order.tracking',
+      entityType: 'order',
+      entityId: order._id,
+      entityLabel: order.orderNumber || String(order._id),
+      changes: { trackingNumber },
+    });
     res.json(order);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -324,6 +362,13 @@ export const deleteOrder = async (req, res) => {
     if (!order) {
       return res.status(404).json({ message: 'Order not found' });
     }
+    logAudit(req, {
+      action: 'order.delete',
+      entityType: 'order',
+      entityId: order._id,
+      entityLabel: order.orderNumber || String(order._id),
+      changes: { status: order.status, total: order.total },
+    });
     res.json({ message: 'Order deleted successfully' });
   } catch (error) {
     res.status(500).json({ message: error.message });
