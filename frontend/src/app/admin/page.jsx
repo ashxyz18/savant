@@ -101,6 +101,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [recentSales, setRecentSales] = useState([]);
   const [lowStockItems, setLowStockItems] = useState([]);
+  const [recentActivity, setRecentActivity] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState('');
   const [rangeDays, setRangeDays] = useState(30);
@@ -109,6 +110,7 @@ export default function AdminDashboard() {
     loadStats(30);
     loadRecentSales();
     loadLowStock();
+    loadActivity();
   }, []);
 
   const loadStats = async (range = rangeDays) => {
@@ -146,10 +148,19 @@ export default function AdminDashboard() {
     }
   };
 
+  const loadActivity = async () => {
+    try {
+      const data = await api.getAuditLogs({ limit: 8 });
+      setRecentActivity(data.logs || []);
+    } catch {
+      setRecentActivity([]);
+    }
+  };
+
   const handleRefresh = async () => {
     try {
       setRefreshing(true);
-      await Promise.all([loadStats(), loadRecentSales(), loadLowStock()]);
+      await Promise.all([loadStats(), loadRecentSales(), loadLowStock(), loadActivity()]);
       setLastUpdated(new Date().toLocaleTimeString('en-BD', { hour: '2-digit', minute: '2-digit' }));
     } finally {
       setRefreshing(false);
@@ -671,6 +682,37 @@ export default function AdminDashboard() {
             ) : (
               <div className="flex items-center justify-center h-32 text-neutral-500">
                 No products yet
+              </div>
+            )}
+          </div>
+
+          {/* Recent Activity */}
+          <div className="bg-neutral-900 border border-neutral-800 rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-white">Recent Activity</h3>
+              <a href="/admin/audit-log" className="text-sm text-primary-400 hover:text-primary-300 flex items-center gap-1">
+                View all <ArrowUpRight className="w-3 h-3" />
+              </a>
+            </div>
+            {recentActivity.length > 0 ? (
+              <div className="space-y-3">
+                {recentActivity.map((log) => (
+                  <div key={log._id} className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm text-white truncate">
+                        <span className="font-mono text-xs text-primary-300">{log.action}</span>{' '}
+                        <span className="truncate">{log.entityLabel || log.entityType}</span>
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {log.actorName || 'System'} · {log.createdAt ? new Date(log.createdAt).toLocaleString('en-BD') : ''}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-center h-24 text-neutral-500 text-sm">
+                No recorded activity yet
               </div>
             )}
           </div>

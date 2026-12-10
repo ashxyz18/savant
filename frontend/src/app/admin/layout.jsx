@@ -28,6 +28,7 @@ import {
   AlertTriangle,
   Users,
   BadgePercent,
+  ScrollText,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -68,6 +69,7 @@ const NAV_GROUPS = [
     items: [
       { label: 'Email', icon: Mail, href: '/admin/email' },
       { label: 'Settings', icon: Settings, href: '/admin/settings' },
+      { label: 'Audit Log', icon: ScrollText, href: '/admin/audit-log' },
     ],
   },
 ];
