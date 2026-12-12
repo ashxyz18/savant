@@ -69,6 +69,7 @@ export default function AdminProductsPage() {
     isActive: true,
     tags: '',
     sizes: '',
+    colors: [],
     warranty: '6 Months',
     dimensionHeight: '',
     dimensionWidth: '',
@@ -135,6 +136,7 @@ export default function AdminProductsPage() {
       isActive: true,
       tags: '',
       sizes: '',
+      colors: [],
       warranty: '6 Months',
       dimensionHeight: '',
       dimensionWidth: '',
@@ -170,6 +172,9 @@ export default function AdminProductsPage() {
       isActive: product.isActive,
       tags: product.tags?.join(', ') || '',
       sizes: (product.sizes || []).join(', '),
+      colors: (product.colors || []).map((c) => (typeof c === 'string'
+        ? { name: c, hex: '', imageUrl: '', imageFile: null }
+        : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null })),
       warranty: product.warranty || '6 Months',
       dimensionHeight: product.dimensions?.height || '',
       dimensionWidth: product.dimensions?.width || '',
@@ -198,6 +203,15 @@ export default function AdminProductsPage() {
     }
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
+
+  const addColorRow = () =>
+    setForm((f) => ({ ...f, colors: [...(f.colors || []), { name: '', hex: '#000000', imageUrl: '', imageFile: null }] }));
+
+  const updateColorRow = (idx, patch) =>
+    setForm((f) => ({ ...f, colors: (f.colors || []).map((c, i) => (i === idx ? { ...c, ...patch } : c)) }));
+
+  const removeColorRow = (idx) =>
+    setForm((f) => ({ ...f, colors: (f.colors || []).filter((_, i) => i !== idx) }));
 
   const toggleDressSize = (size) => {
     setForm((current) => {
@@ -239,6 +253,20 @@ export default function AdminProductsPage() {
         dimensions.unit = form.dimensionUnit;
         formData.append('dimensions', JSON.stringify(dimensions));
       }
+      // Colour variants: name + hex, with an optional per-colour picture.
+      // Uploaded colour files go in row order; each colour references its
+      // file by imageIndex, existing URLs are sent through unchanged.
+      const validColors = (form.colors || []).filter((c) => c.name.trim());
+      let colorFileIndex = 0;
+      const colorsPayload = validColors.map((c) => {
+        const entry = { name: c.name.trim(), hex: c.hex || '' };
+        if (c.imageFile) entry.imageIndex = colorFileIndex++;
+        else if (c.imageUrl) entry.image = c.imageUrl;
+        return entry;
+      });
+      formData.append('colors', JSON.stringify(colorsPayload));
+      validColors.filter((c) => c.imageFile).forEach((c) => formData.append('colorImages', c.imageFile));
+
       formData.append('existingImages', JSON.stringify(existingImages));
       imageFiles.forEach(f => formData.append('images', f));
 
@@ -988,6 +1016,66 @@ export default function AdminProductsPage() {
                         </div>
                       </div>
                     )}
+                  </div>
+
+                  {/* Colours */}
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-300 mb-2">
+                      Colour Variants
+                      <span className="text-neutral-500 font-normal ml-1">(each colour can have its own picture)</span>
+                    </label>
+                    <div className="space-y-2.5">
+                      {(form.colors || []).map((col, idx) => {
+                        const preview = col.imageFile
+                          ? URL.createObjectURL(col.imageFile)
+                          : col.imageUrl ? (col.imageUrl.startsWith('http') ? col.imageUrl : `${UPLOAD_URL}${col.imageUrl}`) : null;
+                        return (
+                          <div key={idx} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-neutral-800/60 border border-neutral-700/60">
+                            <input
+                              type="color"
+                              value={col.hex || '#000000'}
+                              onChange={(e) => updateColorRow(idx, { hex: e.target.value })}
+                              className="w-10 h-10 rounded-lg bg-transparent cursor-pointer flex-shrink-0"
+                              title="Swatch colour"
+                            />
+                            <input
+                              type="text"
+                              value={col.name}
+                              onChange={(e) => updateColorRow(idx, { name: e.target.value })}
+                              placeholder="Colour name (e.g. Tan Brown)"
+                              className="flex-1 min-w-0 px-3 py-2.5 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            />
+                            <label className="flex-shrink-0 w-10 h-10 rounded-lg border border-neutral-700 overflow-hidden cursor-pointer hover:border-primary-500 transition-colors flex items-center justify-center bg-neutral-900" title="Upload picture for this colour">
+                              {preview ? (
+                                <img src={preview} alt="" className="w-full h-full object-cover" />
+                              ) : (
+                                <Upload className="w-4 h-4 text-neutral-500" />
+                              )}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (f) updateColorRow(idx, { imageFile: f, imageUrl: '' });
+                                }}
+                              />
+                            </label>
+                            <button type="button" onClick={() => removeColorRow(idx)} className="p-2 text-neutral-400 hover:text-red-400 flex-shrink-0" title="Remove colour">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={addColorRow}
+                      className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-dashed border-neutral-600 text-neutral-300 text-xs font-medium hover:border-primary-500 hover:text-white transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add colour
+                    </button>
+                    <p className="text-xs text-neutral-500 mt-1.5">On the storefront, picking a colour switches the product picture to that colour's photo.</p>
                   </div>
 
                   {/* Dimensions */}

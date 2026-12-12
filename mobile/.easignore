@@ -1,0 +1,6 @@
+android/
+node_modules/
+dist-check/
+dist/
+.expo/
+*.apk

@@ -52,6 +52,20 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   const [activeImage, setActiveImage] = useState(0);
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
+  const [colorImageActive, setColorImageActive] = useState(false);
+
+  // Picking a colour with its own picture swaps the gallery to that picture.
+  const selectedColorObj = product?.colors?.[selectedColor];
+  const selectedColorImage = selectedColorObj && typeof selectedColorObj === 'object' ? selectedColorObj.image : null;
+  const mainImage = colorImageActive && selectedColorImage
+    ? selectedColorImage
+    : product?.images?.[activeImage];
+
+  const selectColor = (idx) => {
+    setSelectedColor(idx);
+    const c = product?.colors?.[idx];
+    setColorImageActive(!!(c && typeof c === 'object' && c.image));
+  };
 
   useEffect(() => {
     if (productId && isOpen) {
@@ -59,6 +73,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
       setSelectedColor(0);
       setSelectedSize(0);
       setActiveImage(0);
+      setColorImageActive(false);
       setAddedToCart(false);
     }
   }, [productId, isOpen]);
@@ -139,9 +154,10 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
           <div className="grid grid-cols-1 md:grid-cols-2 max-h-[90vh] overflow-y-auto">
             <div className="bg-neutral-50  p-6">
               <div className="relative aspect-square rounded-xl overflow-hidden mb-4">
-                {product.images && product.images.length > 0 ? (
+                {mainImage ? (
                   <ProductImage
-                    src={getImageUrl(product.images[activeImage])}
+                    key={mainImage}
+                    src={getImageUrl(mainImage)}
                     alt={product.name}
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
@@ -159,14 +175,32 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                 )}
               </div>
 
-              {product.images && product.images.length > 1 && (
+              {((product.images && product.images.length > 1) || (selectedColorImage && !(product.images || []).includes(selectedColorImage))) && (
                 <div className="flex gap-2 overflow-x-auto pb-1">
+                  {selectedColorImage && !(product.images || []).includes(selectedColorImage) && (
+                    <button
+                      type="button"
+                      onClick={() => setColorImageActive(true)}
+                      className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${
+                        colorImageActive ? 'border-primary-900' : 'border-neutral-200  hover:border-neutral-400'
+                      }`}
+                      title="Selected colour picture"
+                    >
+                      <ProductImage
+                        src={getImageUrl(selectedColorImage)}
+                        alt=""
+                        fill
+                        sizes="64px"
+                        className="object-cover"
+                      />
+                    </button>
+                  )}
                   {product.images.map((img, idx) => (
                     <button
                       key={idx}
-                      onClick={() => setActiveImage(idx)}
+                      onClick={() => { setActiveImage(idx); setColorImageActive(false); }}
                       className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${
-                        activeImage === idx ? 'border-primary-900' : 'border-neutral-200  hover:border-neutral-400'
+                        activeImage === idx && !colorImageActive ? 'border-primary-900' : 'border-neutral-200  hover:border-neutral-400'
                       }`}
                     >
                       <ProductImage
@@ -263,7 +297,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                       return (
                         <button
                           key={idx}
-                          onClick={() => setSelectedColor(idx)}
+                          onClick={() => selectColor(idx)}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
                             selectedColor === idx
                               ? 'border-primary-900 bg-primary-900 text-white'

@@ -10,6 +10,40 @@ const csvCell = (v) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+// Multer .fields() shape ({images:[], colorImages:[]}) or legacy .array() shape.
+const filesByField = (req) => {
+  if (Array.isArray(req.files)) return { gallery: req.files, colorImages: [] };
+  return { gallery: req.files?.images || [], colorImages: req.files?.colorImages || [] };
+};
+
+const uploadFilesToUrls = async (files) => {
+  if (!files?.length) return [];
+  const results = await Promise.all(files.map((f) => uploadToCloudinary(f)));
+  return results.map((r) => r.secure_url).filter(Boolean);
+};
+
+// Colors arrive as legacy strings or { name, hex, image | imageIndex } objects.
+// imageIndex points into the colorImages uploads (submission order).
+const resolveColors = async (colors, colorFiles) => {
+  if (!Array.isArray(colors)) return colors;
+  const uploaded = colorFiles?.length ? await uploadFilesToUrls(colorFiles) : [];
+  const out = [];
+  for (const c of colors) {
+    if (typeof c === 'string') {
+      if (c.trim()) out.push(c.trim());
+      continue;
+    }
+    if (!c || typeof c !== 'object') continue;
+    const name = String(c.name || '').trim();
+    if (!name) continue;
+    const entry = { name, hex: String(c.hex || '').trim() };
+    if (typeof c.image === 'string' && c.image) entry.image = c.image;
+    else if (Number.isInteger(c.imageIndex) && uploaded[c.imageIndex]) entry.image = uploaded[c.imageIndex];
+    out.push(entry);
+  }
+  return out;
+};
+
 export const getProducts = async (req, res) => {
   try {
     const {
@@ -209,9 +243,9 @@ export const createProduct = async (req, res) => {
     }
 
     // Handle uploaded images
-    if (req.files && req.files.length > 0) {
-      const uploadResults = await Promise.all(req.files.map((file) => uploadToCloudinary(file)));
-      productData.images = uploadResults.map((result) => result.secure_url);
+    const { gallery: galleryFiles, colorImages: createColorFiles } = filesByField(req);
+    if (galleryFiles.length > 0) {
+      productData.images = await uploadFilesToUrls(galleryFiles);
     } else if (req.body.images) {
       productData.images = Array.isArray(req.body.images) ? req.body.images : [req.body.images];
     } else if (req.body.existingImages) {
@@ -231,6 +265,9 @@ export const createProduct = async (req, res) => {
       } catch {
         productData.colors = [];
       }
+    }
+    if (Array.isArray(productData.colors)) {
+      productData.colors = await resolveColors(productData.colors, createColorFiles);
     }
 
     // Parse tags if sent as string
@@ -353,9 +390,9 @@ export const updateProduct = async (req, res) => {
     }
 
     // Handle uploaded images
-    if (req.files && req.files.length > 0) {
-      const uploadResults = await Promise.all(req.files.map((file) => uploadToCloudinary(file)));
-      const newImages = uploadResults.map((result) => result.secure_url);
+    const { gallery: updateGalleryFiles, colorImages: updateColorFiles } = filesByField(req);
+    if (updateGalleryFiles.length > 0) {
+      const newImages = await uploadFilesToUrls(updateGalleryFiles);
       productData.images = [...(productData.existingImages || []), ...newImages];
     }
 
@@ -366,6 +403,9 @@ export const updateProduct = async (req, res) => {
       } catch {
         productData.colors = [];
       }
+    }
+    if (Array.isArray(productData.colors)) {
+      productData.colors = await resolveColors(productData.colors, updateColorFiles);
     }
 
     // Parse tags if sent as string

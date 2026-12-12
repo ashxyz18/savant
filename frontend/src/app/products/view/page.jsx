@@ -78,7 +78,21 @@ function ProductDetailPage() {
   const [selectedColor, setSelectedColor] = useState(0);
   const [selectedSize, setSelectedSize] = useState(0);
   const [activeImage, setActiveImage] = useState(0);
+  const [colorImageActive, setColorImageActive] = useState(false);
   const isWishlisted = product ? wishlistHas(product._id) : false;
+
+  // Picking a colour with its own picture swaps the gallery to that picture.
+  const selectedColorObj = product?.colors?.[selectedColor];
+  const selectedColorImage = selectedColorObj && typeof selectedColorObj === 'object' ? selectedColorObj.image : null;
+  const mainImage = colorImageActive && selectedColorImage
+    ? selectedColorImage
+    : product?.images?.[activeImage];
+
+  const selectColor = (idx) => {
+    setSelectedColor(idx);
+    const c = product?.colors?.[idx];
+    setColorImageActive(!!(c && typeof c === 'object' && c.image));
+  };
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [activeTab, setActiveTab] = useState('description');
   const [lightboxOpen, setLightboxOpen] = useState(false);
@@ -196,9 +210,10 @@ function ProductDetailPage() {
               onClick={() => setLightboxOpen(true)}
               ref={imageRef}
             >
-              {product.images && product.images.length > 0 ? (
+              {mainImage ? (
                 <ProductImage
-                  src={getImageUrl(product.images[activeImage])}
+                  key={mainImage}
+                  src={getImageUrl(mainImage)}
                   alt={product.name}
                   fill
                   sizes="(max-width: 1024px) 100vw, 55vw"
@@ -250,14 +265,34 @@ function ProductDetailPage() {
             </div>
 
             {/* Gallery Thumbnails */}
-            {product.images && product.images.length > 1 && (
+            {((product.images && product.images.length > 1) || (selectedColorImage && !(product.images || []).includes(selectedColorImage))) && (
               <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
+                {selectedColorImage && !(product.images || []).includes(selectedColorImage) && (
+                  <button
+                    type="button"
+                    onClick={() => setColorImageActive(true)}
+                    className={`flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all relative ${
+                      colorImageActive
+                        ? 'border-[#7B1E3B] ring-2 ring-[#7B1E3B]/20 scale-105'
+                        : 'border-neutral-200  hover:border-neutral-400 opacity-70 hover:opacity-100'
+                    }`}
+                    title="Selected colour picture"
+                  >
+                    <ProductImage
+                      src={getImageUrl(selectedColorImage)}
+                      alt={`${product.name} selected colour`}
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                    />
+                  </button>
+                )}
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setActiveImage(idx)}
+                    onClick={() => { setActiveImage(idx); setColorImageActive(false); }}
                     className={`flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all relative ${
-                      activeImage === idx
+                      activeImage === idx && !colorImageActive
                         ? 'border-[#7B1E3B] ring-2 ring-[#7B1E3B]/20 scale-105'
                         : 'border-neutral-200  hover:border-neutral-400 opacity-70 hover:opacity-100'
                     }`}
@@ -375,7 +410,7 @@ function ProductDetailPage() {
                       return (
                         <button
                           key={idx}
-                          onClick={() => setSelectedColor(idx)}
+                          onClick={() => selectColor(idx)}
                           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
                             selectedColor === idx
                               ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20'
@@ -654,10 +689,11 @@ function ProductDetailPage() {
               <X size={24} />
             </button>
 
-            {product.images && product.images[activeImage] && (
+            {mainImage && (
               <div className="relative w-full" style={{ height: '80vh' }}>
                 <ProductImage
-                  src={getImageUrl(product.images[activeImage])}
+                  key={mainImage}
+                  src={getImageUrl(mainImage)}
                   alt={product.name}
                   fill
                   sizes="(max-width: 1024px) 100vw, 896px"
@@ -672,8 +708,8 @@ function ProductDetailPage() {
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setActiveImage(idx)}
-                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${activeImage === idx
+                    onClick={() => { setActiveImage(idx); setColorImageActive(false); }}
+                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${activeImage === idx && !colorImageActive
                       ? 'border-white' : 'border-white/30 hover:border-white/60'}`}
                   >
                     <ProductImage

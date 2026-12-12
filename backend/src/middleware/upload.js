@@ -41,6 +41,17 @@ export const uploadMultiple = multer({
   limits: { fileSize: 10 * 1024 * 1024 },
 }).array('images', 5);
 
+// Product create/update: gallery images plus one optional image per color
+// variant (submitted in color order, referenced by index from the colors JSON).
+export const uploadProductFiles = multer({
+  storage,
+  fileFilter,
+  limits: { fileSize: 10 * 1024 * 1024 },
+}).fields([
+  { name: 'images', maxCount: 10 },
+  { name: 'colorImages', maxCount: 12 },
+]);
+
 // Resize + encode on the server before storing. Browsers downscaling huge
 // originals with naive filters is a common cause of moire/aliasing shimmer
 // on fine textures (leather grain, fabric). A high-quality Lanczos resize to
