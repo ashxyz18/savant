@@ -63,35 +63,35 @@ export default function SignupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-white  flex">
+    <div className="min-h-screen bg-ivory flex">
       {/* Left side - Visual branding banner */}
-      <div className="hidden lg:flex flex-1 bg-[#7B1E3B] items-center justify-center p-12 relative overflow-hidden">
-        <div className="absolute top-20 -left-20 w-72 h-72 bg-white/5 rounded-full blur-2xl" />
+      <div className="hidden lg:flex flex-1 bg-primary-950 items-center justify-center p-12 relative overflow-hidden">
+        <div className="absolute top-20 -left-20 w-72 h-72 bg-champagne/10 rounded-full blur-2xl" />
         <div className="absolute bottom-10 right-10 w-64 h-64 bg-white/5 rounded-full blur-2xl" />
 
         <div className="max-w-md text-center relative z-10">
-          <div className="w-20 h-20 bg-white  rounded-2xl flex items-center justify-center mx-auto mb-8 shadow-xl shadow-black/20">
-            <span className="text-[#7B1E3B] font-bold text-3xl font-display">S</span>
+          <div className="w-20 h-20 bg-ivory rounded-full flex items-center justify-center mx-auto mb-8 shadow-warm">
+            <span className="text-primary-900 font-medium text-4xl font-display">S</span>
           </div>
-          <h2 className="text-3xl font-bold text-white mb-4 tracking-tight">
+          <h2 className="font-display text-4xl font-medium text-cream mb-4 tracking-tight">
             Join the SAVANT Family
           </h2>
-          <p className="text-white/80 leading-relaxed text-sm">
-            Create your account to experience handcrafted luxury, seamless order tracking, and exclusive rewards.
+          <p className="text-cream/80 leading-relaxed text-sm">
+            Create your account for handcrafted luxury, seamless order tracking, and member updates.
           </p>
 
           <div className="mt-10 grid grid-cols-3 gap-4 text-center">
-            <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10">
-              <div className="text-xl font-bold text-white">Handcrafted</div>
-              <div className="text-xs text-white/70 mt-1">Artisan Quality</div>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
+              <div className="font-display text-xl font-medium text-cream">Handcrafted</div>
+              <div className="text-xs text-cream/70 mt-1">Artisan Quality</div>
             </div>
-            <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10">
-              <div className="text-xl font-bold text-white">Nationwide</div>
-              <div className="text-xs text-white/70 mt-1">Fast Shipping</div>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
+              <div className="font-display text-xl font-medium text-cream">Nationwide</div>
+              <div className="text-xs text-cream/70 mt-1">Fast Shipping</div>
             </div>
-            <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/10">
-              <div className="text-xl font-bold text-white">2 Years</div>
-              <div className="text-xs text-white/70 mt-1">Warranty</div>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl p-4 border border-white/10">
+              <div className="font-display text-xl font-medium text-cream">COD</div>
+              <div className="text-xs text-cream/70 mt-1">Pay on Delivery</div>
             </div>
           </div>
         </div>
@@ -101,13 +101,13 @@ export default function SignupPage() {
       <div className="flex-1 flex items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <Link href="/" className="flex items-center gap-2 mb-8">
-            <div className="w-9 h-9 bg-[#7B1E3B] rounded-xl flex items-center justify-center shadow-md shadow-[#7B1E3B]/20">
-              <span className="text-white font-bold text-base">S</span>
+            <div className="w-9 h-9 bg-primary-900 rounded-full flex items-center justify-center shadow-warm-sm">
+              <span className="text-cream font-bold text-base">S</span>
             </div>
-            <span className="font-display text-2xl font-extrabold tracking-tight text-[#7B1E3B]">SAVANT</span>
+            <span className="font-display text-2xl font-medium tracking-tight text-primary-900">SAVANT</span>
           </Link>
 
-          <h1 className="text-2xl font-bold text-[#7B1E3B] mb-2">Create Account</h1>
+          <h1 className="font-display text-4xl font-medium text-primary-900 mb-2">Create Account</h1>
           <p className="text-sm text-neutral-500 mb-8">
             Enter your details to register instantly without verification.
           </p>
@@ -120,7 +120,7 @@ export default function SignupPage() {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Enter your name"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-300 bg-white text-sm focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/30 transition-all"
                 required
               />
             </div>
@@ -132,7 +132,7 @@ export default function SignupPage() {
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="you@example.com"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-300 bg-white text-sm focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/30 transition-all"
                 required
               />
             </div>
@@ -153,7 +153,7 @@ export default function SignupPage() {
                     setForm({ ...form, phone: val });
                   }}
                   placeholder="01XXXXXXXXX"
-                  className="w-full px-4 py-3 rounded-r-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all font-mono"
+                  className="w-full px-4 py-3 rounded-r-xl border border-neutral-300 bg-white text-sm focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/30 transition-all font-mono"
                   required
                   maxLength={11}
                 />
@@ -167,7 +167,7 @@ export default function SignupPage() {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="At least 6 characters"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-300 bg-white text-sm focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/30 transition-all"
                 required
               />
             </div>
@@ -179,7 +179,7 @@ export default function SignupPage() {
                 value={form.confirmPassword}
                 onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
                 placeholder="Repeat password"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-300 bg-white text-sm focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/30 transition-all"
                 required
               />
             </div>
@@ -187,7 +187,7 @@ export default function SignupPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full py-3.5 bg-[#7B1E3B] text-white rounded-xl font-semibold text-sm hover:bg-[#651828] disabled:bg-neutral-300 disabled:cursor-not-allowed transition-all duration-200 shadow-lg shadow-[#7B1E3B]/25 active:scale-[0.98] mt-2"
+              className="w-full py-3.5 bg-primary-900 text-cream rounded-full font-semibold text-sm hover:bg-primary-800 disabled:bg-neutral-300 disabled:cursor-not-allowed transition-all duration-200 shadow-warm active:scale-[0.98] mt-2"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
@@ -203,7 +203,7 @@ export default function SignupPage() {
 
           <p className="mt-8 text-center text-sm text-neutral-500">
             Already have an account?{' '}
-            <Link href="/login" className="text-[#7B1E3B] font-semibold hover:underline">
+            <Link href="/login" className="text-primary-900 font-semibold hover:underline">
               Sign In
             </Link>
           </p>

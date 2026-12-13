@@ -61,7 +61,7 @@ const RecentlyViewed = () => {
   if (products.length === 0) return null;
 
   return (
-    <section className="py-12 bg-neutral-50  border-t border-neutral-100" ref={ref}>
+    <section className="py-14 bg-sand-100 border-t border-neutral-200" ref={ref}>
       <div className="container">
         <div
           className={`flex items-center justify-between mb-6 transition-all duration-700 ${
@@ -70,7 +70,7 @@ const RecentlyViewed = () => {
         >
           <div className="flex items-center gap-3">
             <Clock className="w-5 h-5 text-neutral-400" />
-            <h3 className="font-display text-lg font-bold text-neutral-900 ">Recently Viewed</h3>
+            <h3 className="font-display text-2xl font-medium text-ink">Recently Viewed</h3>
             <span className="text-xs text-neutral-400">({products.length} items)</span>
           </div>
           <button
@@ -92,8 +92,8 @@ const RecentlyViewed = () => {
               style={{ transitionDelay: `${index * 80}ms` }}
               onClick={() => router.push(productUrl(product._id))}
             >
-              <div className="bg-white  rounded-xl border border-neutral-200  overflow-hidden hover:shadow-lg hover:-translate-y-1 hover:border-neutral-300 transition-all duration-400">
-                <div className="aspect-square bg-neutral-50  overflow-hidden relative">
+              <div className="bg-white rounded-3xl border border-neutral-200 shadow-warm-sm overflow-hidden hover:shadow-warm hover:-translate-y-0.5 transition-all duration-400">
+                <div className="aspect-square bg-sand-100 overflow-hidden relative">
                   {primaryImageOf(product) ? (
                     <Image
                       src={getImageUrl(primaryImageOf(product))}
@@ -109,7 +109,7 @@ const RecentlyViewed = () => {
                   )}
                 </div>
                 <div className="p-3">
-                  <h4 className="text-xs font-medium text-neutral-900  line-clamp-1 group-hover:text-primary-900  transition-colors">
+                  <h4 className="font-display text-base font-medium text-ink line-clamp-1 group-hover:text-primary-900 transition-colors">
                     {product.name}
                   </h4>
                   <div className="flex items-baseline gap-1.5 mt-1">

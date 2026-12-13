@@ -111,12 +111,12 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
   return (
     <div
-      className="group bg-white rounded-xl border border-neutral-200/70 shadow-none overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-lg hover:border-primary-200"
+      className="group bg-white rounded-3xl border border-neutral-200 shadow-warm-sm overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-warm hover:-translate-y-0.5 hover:border-primary-200"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onClick={handleCardClick}
     >
-      <div className="relative aspect-square bg-neutral-50 overflow-hidden">
+      <div className="relative aspect-square bg-sand-100 overflow-hidden">
         {galleryImages.length > 0 ? (
           <>
             {/* object-contain: whole photo always visible, never cropped.
@@ -148,10 +148,10 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
           </div>
         )}
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent hidden sm:flex items-end justify-center pb-4 transition-opacity duration-300">
+        <div className={`absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent ${isHovered ? 'opacity-100' : 'opacity-0'} hidden sm:flex items-end justify-center pb-4 transition-opacity duration-300 pointer-events-none`}>
           <button
             onClick={handleQuickView}
-            className="bg-white text-neutral-900 px-4 py-2 rounded-lg font-medium text-sm flex items-center gap-2 hover:bg-primary-900 hover:text-white transition-all duration-200 shadow-lg"
+            className="pointer-events-auto bg-white text-ink px-4 py-2 rounded-full font-medium text-sm flex items-center gap-2 hover:bg-primary-900 hover:text-cream transition-all duration-200 shadow-warm"
           >
             <Eye className="w-4 h-4" />
             Quick View
@@ -160,34 +160,34 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
 
         <button
           onClick={handleWishlist}
-          className={`absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 sm:p-2 rounded-lg transition-all duration-200 transform ${
+          className={`absolute top-2 right-2 sm:top-3 sm:right-3 p-1.5 sm:p-2 rounded-full transition-all duration-200 transform ${
             isWishlisted
-              ? 'bg-white  text-red-500 shadow-md scale-100'
+              ? 'bg-white text-red-500 shadow-md scale-100'
               : isHovered
-                ? 'bg-white/90 text-neutral-500 hover:text-red-500 shadow-sm scale-100'
-                : 'bg-white/70 text-neutral-400 scale-90'
+                ? 'bg-white/95 text-neutral-500 hover:text-red-500 shadow-warm-sm scale-100'
+                : 'bg-white/80 text-neutral-400 scale-90'
           }`}
         >
           <Heart className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform duration-200 ${isWishlisted ? 'fill-red-500 scale-110' : ''}`} />
         </button>
 
         {discount > 0 && (
-          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-primary-900 text-white px-2 py-1 rounded-md text-[10px] sm:text-xs font-bold shadow-sm">
-            -{discount}%
+          <div className="absolute top-2 left-2 sm:top-3 sm:left-3 bg-primary-900 text-cream px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-bold shadow-warm-sm">
+            −{discount}%
           </div>
         )}
         {isOutOfStock && (
-          <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-neutral-900/85 text-white px-2 py-1 rounded-md text-[10px] sm:text-xs font-bold shadow-sm">
+          <div className="absolute bottom-2 left-2 sm:bottom-3 sm:left-3 bg-ink/85 text-cream px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-semibold shadow-warm-sm">
             Out of Stock
           </div>
         )}
       </div>
 
-      <div className="p-3 sm:p-4">
-        <p className="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.18em] text-primary-700 mb-1">
+      <div className="p-3.5 sm:p-5 bg-white">
+        <p className="hidden sm:block text-[10px] font-semibold uppercase tracking-[0.22em] text-champagne-dark mb-1.5">
           {product.category || 'SAVANT'}
         </p>
-        <h3 className="text-xs sm:text-sm font-semibold text-neutral-900 group-hover:text-primary-900 transition-colors duration-200 line-clamp-1 mb-1">
+        <h3 className="font-display text-lg sm:text-xl font-medium text-ink group-hover:text-primary-900 transition-colors duration-200 line-clamp-1 mb-1">
           {product.name}
         </h3>
         <p className="hidden sm:block text-xs text-neutral-500 mb-2">{product.material || 'Premium Leather'}</p>
@@ -215,7 +215,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
           )}
         </div>
         {savings > 0 && (
-          <p className="text-[11px] font-semibold text-emerald-600 mb-2.5 sm:mb-3">Save {formatBDT(savings)}</p>
+          <p className="text-[11px] font-semibold text-emerald-700 mb-2.5 sm:mb-3">You save {formatBDT(savings)}</p>
         )}
 
         <div className="flex gap-1.5 sm:gap-2">
@@ -223,13 +223,13 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
             onClick={handleAddToCart}
             disabled={isOutOfStock}
             aria-label="Add to cart"
-            className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-lg text-xs font-medium transition-all duration-200 border ${
+            className={`flex-1 flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-full text-xs font-medium transition-all duration-200 border ${
               isOutOfStock
                 ? 'bg-neutral-100 text-neutral-400 border-neutral-200 cursor-not-allowed'
                 : addedToCart
                   ? 'bg-success-500 border-success-500 text-white scale-95'
                   : isInCart
-                    ? 'bg-primary-50 text-primary-900 border-primary-300'
+                    ? 'bg-primary-50 text-primary-900 border-primary-200'
                     : 'bg-white text-neutral-900 border-neutral-300 hover:border-primary-900 hover:text-primary-900 active:scale-95'
             }`}
           >
@@ -254,7 +254,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
           <button
             onClick={handleBuyNow}
             disabled={isOutOfStock}
-            className="flex-1 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 sm:py-2.5 rounded-lg text-[11px] sm:text-xs font-medium bg-primary-900 text-white hover:bg-primary-800 transition-all duration-200 active:scale-95 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-1 flex items-center justify-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-2 sm:py-2.5 rounded-full text-[11px] sm:text-xs font-medium bg-primary-900 text-cream hover:bg-primary-800 transition-all duration-200 active:scale-95 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Buy Now
             <ArrowRight className="hidden sm:block w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform duration-200" />

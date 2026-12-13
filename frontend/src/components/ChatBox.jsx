@@ -84,7 +84,7 @@ const ChatBox = () => {
       {/* Chat Toggle Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-primary-900 hover:bg-primary-800 text-white rounded-full shadow-lg hover:shadow-xl transition-all duration-300 flex items-center justify-center group"
+        className="fixed bottom-6 right-6 z-50 w-14 h-14 bg-primary-900 hover:bg-primary-800 text-cream rounded-full shadow-warm hover:shadow-warm-lg transition-all duration-300 flex items-center justify-center group"
         aria-label="Chat support"
       >
         {isOpen ? (
@@ -99,14 +99,14 @@ const ChatBox = () => {
 
       {/* Chat Window */}
       {isOpen && (
-        <div className="fixed bottom-24 right-6 z-50 w-[360px] max-w-[calc(100vw-48px)] bg-white  rounded-2xl shadow-2xl border border-neutral-200  flex flex-col overflow-hidden animate-in fade-in slide-up"
+        <div className="fixed bottom-24 right-6 z-50 w-[360px] max-w-[calc(100vw-48px)] bg-ivory rounded-3xl shadow-warm-lg border border-neutral-200  flex flex-col overflow-hidden animate-in fade-in slide-up"
           style={{ maxHeight: '520px' }}
         >
           {/* Header */}
           <div className="bg-primary-900 text-white px-5 py-4 flex items-center justify-between">
             <div>
-              <h3 className="font-display font-semibold text-base">SAVANT Support</h3>
-              <p className="text-primary-300 text-xs mt-0.5">We typically reply within minutes</p>
+              <h3 className="font-display font-medium text-lg">SAVANT Support</h3>
+              <p className="text-primary-200 text-xs mt-0.5">We typically reply within minutes</p>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 bg-green-400 rounded-full" />
@@ -115,7 +115,7 @@ const ChatBox = () => {
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-neutral-50 " style={{ minHeight: '280px', maxHeight: '320px' }}>
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 bg-sand-100" style={{ minHeight: '280px', maxHeight: '320px' }}>
             {!user ? (
               <div className="flex flex-col items-center justify-center h-full text-center py-8">
                 <MessageCircle className="w-10 h-10 text-neutral-300 mb-3" />
@@ -202,13 +202,13 @@ const ChatBox = () => {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Type a message..."
-                  className="flex-1 px-3.5 py-2.5 bg-neutral-50  border border-neutral-200  rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent placeholder-neutral-400"
+                  className="flex-1 px-3.5 py-2.5 bg-white border border-neutral-300 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-primary-700/30 focus:border-transparent placeholder-neutral-400"
                   disabled={sending}
                 />
                 <button
                   type="submit"
                   disabled={!message.trim() || sending}
-                  className="w-10 h-10 bg-primary-900 hover:bg-primary-800 disabled:bg-neutral-300 disabled:cursor-not-allowed text-white rounded-xl flex items-center justify-center transition-colors"
+                  className="w-10 h-10 bg-primary-900 hover:bg-primary-800 disabled:bg-neutral-300 disabled:cursor-not-allowed text-cream rounded-full flex items-center justify-center transition-colors"
                 >
                   <Send className="w-4 h-4" />
                 </button>

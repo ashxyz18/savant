@@ -54,7 +54,7 @@ export default function PromoBanner({ onShopSale }) {
   const hasText = Boolean(eyebrow || title || body || buttonText);
 
   return (
-    <section className="bg-white pb-8 sm:pb-10">
+    <section className="bg-ivory pb-10 sm:pb-14">
       <div className="container">
         {hasMedia ? (
           <div
@@ -68,9 +68,9 @@ export default function PromoBanner({ onShopSale }) {
                 the admin filled it in) sits directly on the image. */}
             {hasText && (
               <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 max-w-xl drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]">
-                {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">{eyebrow}</p>}
+                {eyebrow && <p className="eyebrow !text-champagne">{eyebrow}</p>}
                 {title && (
-                  <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
+                  <h3 className="font-display text-4xl sm:text-6xl font-medium tracking-tight text-white mt-3 leading-[1.05]">
                     {title}
                   </h3>
                 )}
@@ -79,7 +79,7 @@ export default function PromoBanner({ onShopSale }) {
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); handleClick(); }}
-                    className="mt-6 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
+                    className="mt-6 inline-flex items-center gap-3 bg-cream text-primary-950 px-7 py-3.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
                   >
                     {buttonText}
                     <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
@@ -95,19 +95,19 @@ export default function PromoBanner({ onShopSale }) {
                     type="button"
                     aria-label={`Show promo ${i + 1}: ${b.title || ''}`}
                     onClick={(e) => { e.stopPropagation(); setBannerIndex(i); }}
-                    className={`h-1.5 rounded-full transition-all ${i === bannerIndex ? 'w-7 bg-[#d9c3a0]' : 'w-3 bg-white/40 hover:bg-white/70'}`}
+                    className={`h-1.5 rounded-full transition-all ${i === bannerIndex ? 'w-7 bg-champagne' : 'w-3 bg-white/40 hover:bg-white/70'}`}
                   />
                 ))}
               </div>
             )}
           </div>
         ) : (
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-800 via-primary-900 to-primary-950 px-6 py-12 sm:px-12 sm:py-16">
-            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-[#d9c3a0]/10 blur-2xl" />
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary-800 via-primary-900 to-primary-950 px-6 py-12 sm:px-12 sm:py-16 shadow-warm">
+            <div className="absolute -right-16 -top-16 w-64 h-64 rounded-full bg-champagne/10 blur-2xl" />
             <div className="absolute -left-10 -bottom-20 w-56 h-56 rounded-full bg-white/5 blur-2xl" />
             <div className="relative max-w-xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">{eyebrow}</p>
-              <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
+              <p className="eyebrow !text-champagne">{eyebrow}</p>
+              <h3 className="font-display text-4xl sm:text-6xl font-medium tracking-tight text-white mt-3 leading-[1.05]">
                 {title}
               </h3>
               <p className="text-white/70 mt-3 text-sm sm:text-base leading-relaxed">
@@ -115,7 +115,7 @@ export default function PromoBanner({ onShopSale }) {
               </p>
               <button
                 onClick={handleClick}
-                className="group mt-7 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
+                className="group mt-7 inline-flex items-center gap-3 bg-cream text-primary-950 px-7 py-3.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
               >
                 {buttonText}
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />

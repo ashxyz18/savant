@@ -99,29 +99,28 @@ const Navbar = () => {
 
   return (
     <>
-    <nav className="sticky top-0 z-50 bg-primary-900 border-b border-primary-800">
+    <nav className="sticky top-0 z-50 bg-ivory/90 backdrop-blur-md border-b border-neutral-200 shadow-warm-sm">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           {/* Logo */}
           <div className="flex items-center">
             <button
-              className="lg:hidden mr-3 p-2 rounded-lg hover:bg-primary-800 transition-colors"
+              className="lg:hidden mr-1 p-2 rounded-lg hover:bg-ivory-soft transition-colors"
               onClick={() => setIsMenuOpen(!isMenuOpen)}
+              aria-label={isMenuOpen ? 'Close menu' : 'Open menu'}
             >
               {isMenuOpen ? (
-                <X className="w-5 h-5 text-white" />
+                <X className="w-5 h-5 text-primary-900" />
               ) : (
-                <Menu className="w-5 h-5 text-white" />
+                <Menu className="w-5 h-5 text-primary-900" />
               )}
             </button>
-            <button onClick={() => router.push('/')} className="flex items-center">
-              <div className="bg-white rounded-xl px-3 py-1.5 flex items-center">
-                <img
-                  src="/savant-logo.png"
-                  alt="SAVANT"
-                  className="h-11 w-auto object-contain"
-                />
-              </div>
+            <button onClick={() => router.push('/')} className="flex items-center" aria-label="SAVANT home">
+              <img
+                src="/savant-logo.png"
+                alt="SAVANT"
+                className="h-10 sm:h-11 w-auto object-contain"
+              />
             </button>
           </div>
 
@@ -136,10 +135,10 @@ const Navbar = () => {
               >
                 <button
                   onClick={() => navigateCategory(cat.slug)}
-                  className={`flex items-center gap-1 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  className={`flex items-center gap-1 px-4 py-2 rounded-full text-sm font-medium transition-colors ${
                     openDropdown === cat.label
-                      ? 'bg-primary-800 text-white'
-                      : 'text-primary-200 hover:text-white hover:bg-primary-800/50'
+                      ? 'bg-primary-900 text-cream'
+                      : 'text-neutral-700 hover:text-primary-900 hover:bg-sand-100'
                   }`}
                 >
                   {cat.label}
@@ -153,19 +152,19 @@ const Navbar = () => {
 
                 {/* Dropdown */}
                 {openDropdown === cat.label && (
-                  <div className="absolute top-full left-0 mt-1 w-56 bg-white rounded-xl shadow-xl border border-neutral-100 py-2 animate-in fade-in slide-down">
+                  <div className="absolute top-full left-0 mt-2 w-56 bg-white rounded-2xl shadow-warm-lg border border-neutral-200 py-2 animate-in fade-in slide-down">
                     <button
                       onClick={() => navigateCategory(cat.slug)}
-                      className="w-full text-left px-4 py-2.5 text-sm font-semibold text-neutral-900 hover:bg-neutral-50 transition-colors"
+                      className="w-full text-left px-4 py-2.5 text-sm font-semibold text-ink hover:bg-sand-50 transition-colors"
                     >
                       All {cat.label}
                     </button>
-                    <div className="mx-3 my-1 border-t border-neutral-100" />
+                    <div className="mx-4 my-1 border-t border-neutral-200" />
                     {cat.subsections.map((sub) => (
                       <button
                         key={sub.slug}
                         onClick={() => navigateCategory(cat.slug, sub.slug)}
-                        className="w-full text-left px-4 py-2.5 text-sm text-neutral-600 hover:text-neutral-900 hover:bg-neutral-50 transition-colors"
+                        className="w-full text-left px-4 py-2.5 text-sm text-neutral-600 hover:text-primary-900 hover:bg-sand-50 transition-colors"
                       >
                         {sub.label}
                       </button>
@@ -177,14 +176,14 @@ const Navbar = () => {
 
             <button
               onClick={() => router.push('/?filter=sale')}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-red-300 hover:text-red-200 hover:bg-primary-800/50 transition-colors"
+              className="px-4 py-2 rounded-full text-sm font-semibold text-champagne-dark hover:bg-sand-100 transition-colors"
             >
               Sale
             </button>
 
             <button
               onClick={() => router.push('/?filter=new')}
-              className="px-4 py-2 rounded-lg text-sm font-medium text-primary-200 hover:text-white hover:bg-primary-800/50 transition-colors"
+              className="px-4 py-2 rounded-full text-sm font-medium text-neutral-700 hover:text-primary-900 hover:bg-sand-100 transition-colors"
             >
               New Arrivals
             </button>
@@ -196,19 +195,19 @@ const Navbar = () => {
             <button
               onClick={() => setSearchOpen(true)}
               aria-label="Search products"
-              className="p-2 rounded-lg hover:bg-primary-800 transition-colors"
+              className="p-2 rounded-full hover:bg-sand-100 transition-colors"
             >
-              <Search className="w-5 h-5 text-primary-200" />
+              <Search className="w-5 h-5 text-neutral-700" />
             </button>
 
             <button
               onClick={() => setWishlistOpen(true)}
               aria-label="Open wishlist"
-              className="relative p-2 rounded-lg hover:bg-primary-800 transition-colors"
+              className="relative p-2 rounded-full hover:bg-sand-100 transition-colors"
             >
-              <Heart className="w-5 h-5 text-primary-200" />
+              <Heart className="w-5 h-5 text-neutral-700" />
               {wishlistCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-white text-primary-900 text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 bg-primary-900 text-cream text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
                   {wishlistCount > 9 ? '9+' : wishlistCount}
                 </span>
               )}
@@ -216,11 +215,11 @@ const Navbar = () => {
 
             <button
               onClick={() => router.push('/cart')}
-              className="relative p-2 rounded-lg hover:bg-primary-800 transition-colors"
+              className="relative p-2 rounded-full hover:bg-sand-100 transition-colors"
             >
-              <ShoppingCart className="w-5 h-5 text-primary-200" />
+              <ShoppingCart className="w-5 h-5 text-neutral-700" />
               {itemCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 bg-white text-primary-900 text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 bg-primary-900 text-cream text-[10px] font-bold rounded-full min-w-4 h-4 px-1 flex items-center justify-center">
                   {itemCount > 9 ? '9+' : itemCount}
                 </span>
               )}
@@ -228,23 +227,24 @@ const Navbar = () => {
 
             <button
               onClick={() => router.push(user ? '/account' : '/login')}
-              className="p-2 rounded-lg hover:bg-primary-800 transition-colors"
+              aria-label={user ? 'Your account' : 'Sign in'}
+              className="p-2 rounded-full hover:bg-sand-100 transition-colors"
             >
-              <User className="w-5 h-5 text-primary-200" />
+              <User className="w-5 h-5 text-neutral-700" />
             </button>
           </div>
         </div>
 
         {/* Mobile Menu */}
         {isMenuOpen && (
-          <div className="lg:hidden bg-primary-900 border-t border-primary-800 py-4 max-h-[80vh] overflow-y-auto">
+          <div className="lg:hidden bg-ivory border-t border-neutral-200 py-4 max-h-[80vh] overflow-y-auto">
             {/* Mobile Search */}
             <div className="px-4 mb-4">
               <button
                 onClick={() => { setIsMenuOpen(false); setSearchOpen(true); }}
-                className="w-full flex items-center gap-3 pl-3 pr-4 py-2.5 bg-primary-800 border border-primary-700 rounded-lg text-sm text-primary-300"
+                className="w-full flex items-center gap-3 pl-3 pr-4 py-2.5 bg-white border border-neutral-200 rounded-full text-sm text-neutral-500 shadow-warm-sm"
               >
-                <Search className="text-primary-400 w-4 h-4" />
+                <Search className="text-neutral-400 w-4 h-4" />
                 Search products…
               </button>
             </div>
@@ -257,7 +257,7 @@ const Navbar = () => {
                     onClick={() =>
                       setMobileSubmenu(mobileSubmenu === cat.label ? null : cat.label)
                     }
-                    className="flex items-center justify-between w-full px-4 py-2.5 rounded-lg text-sm font-medium text-primary-100 hover:bg-primary-800 transition-colors"
+                    className="flex items-center justify-between w-full px-4 py-2.5 rounded-lg text-sm font-medium text-ink hover:bg-sand-100 transition-colors"
                   >
                     {cat.label}
                     <ChevronDown
@@ -271,7 +271,7 @@ const Navbar = () => {
                     <div className="ml-4 space-y-1 mt-1">
                       <button
                         onClick={() => navigateCategory(cat.slug)}
-                        className="block w-full text-left px-4 py-2 rounded-lg text-sm font-medium text-primary-200 hover:bg-primary-800 transition-colors"
+                        className="block w-full text-left px-4 py-2 rounded-lg text-sm font-semibold text-primary-900 hover:bg-sand-100 transition-colors"
                       >
                         All {cat.label}
                       </button>
@@ -279,7 +279,7 @@ const Navbar = () => {
                         <button
                           key={sub.slug}
                           onClick={() => navigateCategory(cat.slug, sub.slug)}
-                          className="block w-full text-left px-4 py-2 rounded-lg text-sm text-primary-300 hover:text-primary-100 hover:bg-primary-800 transition-colors"
+                          className="block w-full text-left px-4 py-2 rounded-lg text-sm text-neutral-600 hover:text-primary-900 hover:bg-sand-100 transition-colors"
                         >
                           {sub.label}
                         </button>
@@ -294,7 +294,7 @@ const Navbar = () => {
                   router.push('/?filter=sale');
                   setIsMenuOpen(false);
                 }}
-                className="block w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium text-red-300 hover:bg-primary-800 transition-colors"
+                className="block w-full text-left px-4 py-2.5 rounded-lg text-sm font-semibold text-champagne-dark hover:bg-sand-100 transition-colors"
               >
                 Sale
               </button>
@@ -304,7 +304,7 @@ const Navbar = () => {
                   router.push('/?filter=new');
                   setIsMenuOpen(false);
                 }}
-                className="block w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium text-primary-100 hover:bg-primary-800 transition-colors"
+                className="block w-full text-left px-4 py-2.5 rounded-lg text-sm font-medium text-ink hover:bg-sand-100 transition-colors"
               >
                 New Arrivals
               </button>

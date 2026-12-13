@@ -34,18 +34,18 @@ const Footer = () => {
   };
 
   return (
-    <footer className="bg-primary-950 text-white border-t border-primary-900/60 pt-10 pb-8">
+    <footer className="bg-primary-950 text-cream border-t border-champagne-dark/20 pt-12 pb-8">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-        
+
         {/* Brand Hallmarks */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pb-8 mb-8 border-b border-white/10">
-          <div className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/5">
-            <div className="w-10 h-10 rounded-lg bg-primary-900/80 flex items-center justify-center text-[#d9c3a0] shrink-0">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 pb-10 mb-10 border-b border-white/10">
+          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+            <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-champagne shrink-0">
               <Truck className="w-5 h-5" strokeWidth={1.5} />
             </div>
             <div>
-              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-white">Nationwide Delivery</h4>
-              <p className="text-xs text-white/60 mt-0.5">
+              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-cream">Nationwide Delivery</h4>
+              <p className="text-xs text-cream/60 mt-0.5">
                 {settings.deliveryInsideDhaka !== '' && settings.deliveryInsideDhaka != null && settings.deliveryOutsideDhaka !== '' && settings.deliveryOutsideDhaka != null
                   ? `Dhaka ৳${settings.deliveryInsideDhaka} · Outside Dhaka ৳${settings.deliveryOutsideDhaka}`
                   : 'Dhaka ৳80 · Outside Dhaka ৳120'}
@@ -53,23 +53,23 @@ const Footer = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/5">
-            <div className="w-10 h-10 rounded-lg bg-primary-900/80 flex items-center justify-center text-[#d9c3a0] shrink-0">
+          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+            <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-champagne shrink-0">
               <ShieldCheck className="w-5 h-5" strokeWidth={1.5} />
             </div>
             <div>
-              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-white">Crafted to Last</h4>
-              <p className="text-xs text-white/60 mt-0.5">Premium materials & tested durability</p>
+              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-cream">Crafted to Last</h4>
+              <p className="text-xs text-cream/60 mt-0.5">Premium materials & tested durability</p>
             </div>
           </div>
 
-          <div className="flex items-center gap-4 p-4 rounded-xl bg-white/[0.03] border border-white/5">
-            <div className="w-10 h-10 rounded-lg bg-primary-900/80 flex items-center justify-center text-[#d9c3a0] shrink-0">
+          <div className="flex items-center gap-4 p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+            <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-champagne shrink-0">
               <RotateCcw className="w-5 h-5" strokeWidth={1.5} />
             </div>
             <div>
-              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-white">3-Day Return Policy</h4>
-              <p className="text-xs text-white/60 mt-0.5">Easy exchanges on unused pieces</p>
+              <h4 className="text-xs uppercase tracking-[0.2em] font-semibold text-cream">3-Day Return Policy</h4>
+              <p className="text-xs text-cream/60 mt-0.5">Easy exchanges on unused pieces</p>
             </div>
           </div>
         </div>
@@ -81,7 +81,7 @@ const Footer = () => {
           <div className="lg:col-span-2">
             <button
               onClick={() => navTo('/')}
-              className="inline-block bg-white rounded-xl px-3.5 py-2 mb-5 hover:opacity-95 transition-opacity"
+              className="inline-block bg-ivory rounded-2xl px-3.5 py-2 mb-5 hover:opacity-95 transition-opacity"
             >
               <img
                 src="/savant-logo.png"
@@ -89,7 +89,7 @@ const Footer = () => {
                 className="h-9 w-auto object-contain"
               />
             </button>
-            <p className="text-sm text-white/70 max-w-sm font-light leading-relaxed mb-6">
+            <p className="text-sm text-cream/70 max-w-sm font-light leading-relaxed mb-6">
               {settings.footerText || settings.description || 'Thoughtfully engineered backpacks and leather goods crafted for everyday utility, understated elegance, and lifelong durability.'}
             </p>
             
@@ -134,7 +134,7 @@ const Footer = () => {
 
           {/* Collections */}
           <div>
-            <h4 className="text-xs uppercase tracking-[0.25em] font-bold text-white mb-4">
+            <h4 className="text-xs uppercase tracking-[0.25em] font-bold text-champagne mb-4">
               Collections
             </h4>
             <ul className="space-y-2.5 text-sm">
@@ -161,7 +161,7 @@ const Footer = () => {
 
           {/* Assistance */}
           <div>
-            <h4 className="text-xs uppercase tracking-[0.25em] font-bold text-white mb-4">
+            <h4 className="text-xs uppercase tracking-[0.25em] font-bold text-champagne mb-4">
               Assistance
             </h4>
             <ul className="space-y-2.5 text-sm">
@@ -185,10 +185,10 @@ const Footer = () => {
 
           {/* Private Updates */}
           <div>
-            <h4 className="text-xs uppercase tracking-[0.25em] font-bold text-white mb-4">
+            <h4 className="text-xs uppercase tracking-[0.25em] font-bold text-champagne mb-4">
               Private Access
             </h4>
-            <p className="text-xs text-white/60 font-light leading-relaxed mb-4">
+            <p className="text-xs text-cream/60 font-light leading-relaxed mb-4">
               Receive notifications on seasonal drops, limited runs, and private member releases.
             </p>
             <form onSubmit={handleSubscribe} className="space-y-2.5">
@@ -197,11 +197,11 @@ const Footer = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email"
-                className="w-full px-3.5 py-2.5 bg-white/5 border border-white/15 rounded-lg text-xs text-white placeholder-white/40 focus:outline-none focus:border-[#d9c3a0] transition-colors"
+                className="w-full px-3.5 py-2.5 bg-white/5 border border-white/15 rounded-full text-xs text-cream placeholder-cream/40 focus:outline-none focus:border-champagne transition-colors"
               />
               <button
                 type="submit"
-                className="w-full py-2.5 px-4 bg-[#f4ece0] hover:bg-white text-primary-950 rounded-lg text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 bg-cream hover:bg-white text-primary-950 rounded-full text-[11px] font-semibold uppercase tracking-[0.2em] transition-colors flex items-center justify-center gap-2"
               >
                 {subscribed ? (
                   <>
@@ -220,7 +220,7 @@ const Footer = () => {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/50">
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-cream/50">
           <p className="tracking-wide">
             {settings.copyrightText
               ? String(settings.copyrightText).replace('{year}', new Date().getFullYear())

@@ -138,7 +138,7 @@ const Hero = () => {
           <div className="max-w-2xl">
             {/* Eyebrow */}
             <div className={`flex items-center gap-4 mb-6 sm:mb-8 ${reveal('delay-150')}`}>
-              <span className="hero-line block h-px w-10 sm:w-14 bg-[#d9c3a0]" />
+              <span className="hero-line block h-px w-10 sm:w-14 bg-champagne" />
               <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.32em] text-white/75">
                 {heroBanner?.link ? 'Limited time' : (heroBanner?.buttonText || 'The 2025 Collection')}
               </span>
@@ -165,7 +165,7 @@ const Hero = () => {
             <div className={`flex flex-wrap items-center gap-x-8 gap-y-4 ${reveal('delay-700')}`}>
               <button
                 onClick={handlePrimaryCta}
-                className="group inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
+                className="group inline-flex items-center gap-3 bg-cream text-primary-950 px-7 py-3.5 rounded-full text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
               >
                 {heroBanner?.link ? (heroBanner.buttonText || 'Shop now') : 'Shop the Collection'}
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
@@ -176,7 +176,7 @@ const Hero = () => {
               >
                 Explore Backpacks
                 <span className="absolute left-0 bottom-0 h-px w-full bg-white/40" />
-                <span className="absolute left-0 bottom-0 h-px w-full bg-[#d9c3a0] origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300" />
+                <span className="absolute left-0 bottom-0 h-px w-full bg-champagne origin-left scale-x-0 group-hover:scale-x-100 transition-transform duration-300" />
               </button>
             </div>
 
@@ -186,7 +186,7 @@ const Hero = () => {
               <span className="relative block h-px w-20 sm:w-28 bg-white/20 overflow-hidden">
                 <span
                   key={wordIndex}
-                  className="hero-progress absolute inset-0 bg-[#d9c3a0]"
+                  className="hero-progress absolute inset-0 bg-champagne"
                   style={{ '--hero-interval': `${WORD_INTERVAL_MS}ms` }}
                 />
               </span>
@@ -202,7 +202,7 @@ const Hero = () => {
                     type="button"
                     aria-label={`Show banner ${i + 1}: ${b.title || ''}`}
                     onClick={() => setHeroIndex(i)}
-                    className={`h-1.5 rounded-full transition-all ${i === heroIndex ? 'w-8 bg-[#d9c3a0]' : 'w-3 bg-white/35 hover:bg-white/60'}`}
+                    className={`h-1.5 rounded-full transition-all ${i === heroIndex ? 'w-8 bg-champagne' : 'w-3 bg-white/35 hover:bg-white/60'}`}
                   />
                 ))}
               </div>
@@ -230,7 +230,7 @@ const Hero = () => {
           <div className="grid grid-cols-3 divide-x divide-white/10">
             {PERKS.map(({ icon: Icon, title, text }) => (
               <div key={title} className="flex flex-col sm:flex-row items-center sm:items-center gap-1.5 sm:gap-3 py-3 sm:py-4 px-2 sm:px-4 first:sm:pl-0 text-center sm:text-left">
-                <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#d9c3a0] shrink-0" strokeWidth={1.25} />
+                <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-champagne shrink-0" strokeWidth={1.25} />
                 <div>
                   <div className="text-[10px] sm:text-[11px] uppercase tracking-[0.2em] text-white font-medium">{title}</div>
                   <div className="hidden sm:block text-xs text-white/55 font-light mt-0.5">{text}</div>
