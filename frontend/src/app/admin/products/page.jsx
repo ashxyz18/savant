@@ -31,6 +31,11 @@ const SUBCATEGORIES = {
 };
 const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/api\/?$/, '');
 
+// A new product always starts with ONE visible colour row (name + swatch +
+// qty + picture), so colours are never hidden behind the "+ Add colour"
+// button. qty is blank by default = "shares the product Stock above".
+const blankColorRow = () => ({ name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: '' });
+
 export default function AdminProductsPage() {
   const router = useRouter();
   const confirm = useConfirm();
@@ -70,7 +75,7 @@ export default function AdminProductsPage() {
     isActive: true,
     tags: '',
     sizes: '',
-    colors: [],
+    colors: [blankColorRow()],
     warranty: '6 Months',
     dimensionHeight: '',
     dimensionWidth: '',
@@ -140,7 +145,7 @@ export default function AdminProductsPage() {
       isActive: true,
       tags: '',
       sizes: '',
-      colors: [],
+      colors: [blankColorRow()],
       warranty: '6 Months',
       dimensionHeight: '',
       dimensionWidth: '',
@@ -233,7 +238,7 @@ export default function AdminProductsPage() {
 
   const addColorRow = () => {
     touchEdit();
-    setForm((f) => ({ ...f, colors: [...(f.colors || []), { name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: f.stock ?? '' }] }));
+    setForm((f) => ({ ...f, colors: [...(f.colors || []), { ...blankColorRow(), stock: f.stock ?? '' }] }));
   };
 
   const updateColorRow = (idx, patch) => {
@@ -1137,8 +1142,11 @@ export default function AdminProductsPage() {
                       onClick={addColorRow}
                       className="mt-2.5 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-dashed border-neutral-600 text-neutral-300 text-xs font-medium hover:border-primary-500 hover:text-white transition-colors"
                     >
-                      <Plus className="w-3.5 h-3.5" /> Add colour
+                      <Plus className="w-3.5 h-3.5" /> Add another colour
                     </button>
+                    {(form.colors || []).length === 0 && (
+                      <p className="text-xs text-neutral-500 mt-2">No colours yet — type a colour name above/add one here (optional).</p>
+                    )}
                     <p className="text-xs text-neutral-500 mt-1.5">Each colour has its OWN quantity: type a number in the qty box and that colour tracks its own stock (buying it deducts only that colour). Leave qty empty to share the product Stock above. On the storefront, picking a colour switches the picture to that colour's photo.</p>
                   </div>
 
