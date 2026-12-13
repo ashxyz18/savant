@@ -11,7 +11,7 @@ const FilterTabs = ({ activeFilter, setActiveFilter }) => {
     { id: 'men', label: 'Men' },
     { id: 'women', label: 'Women' },
     { id: 'dresses', label: 'Dresses' },
-    { id: 'fragrances', label: 'Fragrances' },
+    // Fragrances hidden from storefront (category/products kept in Admin).
     { id: 'backpacks', label: 'Backpacks' },
     { id: 'new', label: 'New Arrivals' },
     { id: 'popular', label: 'Popular' },

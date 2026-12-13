@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import api from '../../../lib/api';
+import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import { getImageUrl, colorImageOf } from '../../../lib/image';
@@ -132,13 +133,33 @@ function ProductDetailPage() {
       // happen in selectColor whenever a different colour is picked).
       const firstColor = data.colors?.[0];
       setColorImageActive(!!(firstColor && typeof firstColor === 'object' && firstColor.image));
-      if (data.category) {
-        const related = await api.getProducts({ category: data.category, limit: 4 });
-        const filtered = (related.products || related).filter(
-          (p) => p._id !== data._id
-        );
-        setRelatedProducts(filtered.slice(0, 4));
-      }
+      // Relevant products, in priority order: same subcategory, then same
+      // category (featured first), then other featured products. Hidden
+      // storefront categories are excluded by the public API, and the
+      // current product is always removed.
+      const seen = new Set([data._id]);
+      const ranked = [];
+      const addRanked = (list) => {
+        for (const p of list || []) {
+          if (p?._id && !seen.has(p._id)) {
+            seen.add(p._id);
+            ranked.push(p);
+          }
+        }
+      };
+      const [sameSubcategory, sameCategory, featured] = await Promise.all([
+        data.subcategory
+          ? api.getProducts({ category: data.category, subcategory: data.subcategory, sort: 'featured', limit: 12 }).catch(() => null)
+          : Promise.resolve(null),
+        data.category
+          ? api.getProducts({ category: data.category, sort: 'featured', limit: 12 }).catch(() => null)
+          : Promise.resolve(null),
+        api.getProducts({ featured: 'true', sort: 'featured', limit: 12 }).catch(() => null),
+      ]);
+      addRanked(sameSubcategory?.products);
+      addRanked(sameCategory?.products);
+      addRanked(featured?.products);
+      setRelatedProducts(ranked.slice(0, 4));
     } catch (error) {
       toast.error('Product not found');
       router.push('/');
@@ -650,45 +671,19 @@ function ProductDetailPage() {
           </div>
         </div>
 
-        {/* Related Products */}
+        {/* Relevant products: same subcategory/category first (see loadProduct) */}
         {relatedProducts.length > 0 && (
-          <div className="mt-16 pt-12 border-t border-neutral-200 ">
-            <h2 className="text-2xl font-bold text-neutral-900  mb-8">Similar Products</h2>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="mt-16 pt-12 border-t border-neutral-200">
+            <div className="mb-8">
+              <div className="flex items-center gap-3 mb-2">
+                <span className="block h-px w-8 bg-[#b98a44]" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#b98a44]">You may also like</span>
+              </div>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">Related Products</h2>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5">
               {relatedProducts.map((p) => (
-                <button
-                  key={p._id}
-                  onClick={() => {
-                    router.push(productUrl(p._id));
-                    window.scrollTo(0, 0);
-                  }}
-                  className="group bg-white  rounded-lg border border-neutral-200  overflow-hidden hover:border-neutral-400 transition-colors text-left"
-                >
-                  <div className="aspect-square bg-neutral-50  flex items-center justify-center relative overflow-hidden">
-                    {p.images && p.images[0] ? (
-                      <ProductImage
-                        src={getImageUrl(p.images[0])}
-                        alt={p.name}
-                        fill
-                        sizes="(max-width: 768px) 50vw, 25vw"
-                        className="object-contain group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <span className="text-4xl font-bold text-neutral-200">{p.name?.charAt(0) || 'R'}</span>
-                    )}
-                  </div>
-                  <div className="p-4">
-                    <h3 className="font-medium text-neutral-800 text-sm truncate">{p.name}</h3>
-                    <div className="flex items-center gap-2 mt-1">
-                      <span className="font-bold text-neutral-900  text-sm">{formatBDT(p.price)}</span>
-                      {p.originalPrice && (
-                        <span className="text-xs text-neutral-400 line-through">
-                          {formatBDT(p.originalPrice)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </button>
+                <ProductCard key={p._id} product={p} />
               ))}
             </div>
           </div>

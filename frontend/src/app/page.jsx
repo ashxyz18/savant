@@ -1,8 +1,14 @@
 import { Suspense } from 'react';
 import App from '../App';
 
-const VALID_CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
-const TILE_CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks'];
+// Fragrances is hidden from the storefront (nav, filters, tiles, footer and
+// public product listings) but intentionally NOT deleted: the category and
+// its products still exist in Admin/DB and can be unhidden by removing
+// 'fragrances' from HIDDEN_CATEGORY_SLUGS.
+const HIDDEN_CATEGORY_SLUGS = ['fragrances'];
+
+const VALID_CATEGORIES = ['men', 'women', 'dresses', 'backpacks', 'new', 'popular', 'sale', 'featured'];
+const TILE_CATEGORIES = ['men', 'women', 'dresses', 'backpacks'];
 
 async function fetchProducts(paramsInput) {
   const base = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/$/, '');
@@ -36,7 +42,10 @@ export default async function Home({ searchParams }) {
 
   let activeFilter = 'all';
   let activeSubcategory = '';
-  if (category && VALID_CATEGORIES.includes(category)) {
+  if (category && HIDDEN_CATEGORY_SLUGS.includes(category)) {
+    // Hidden category in the URL (old link/bookmark) — show everything else.
+    activeFilter = 'all';
+  } else if (category && VALID_CATEGORIES.includes(category)) {
     activeFilter = category;
     activeSubcategory = sub;
   } else if (filter && VALID_CATEGORIES.includes(filter)) {
@@ -77,6 +86,8 @@ export default async function Home({ searchParams }) {
     const uploaded = categoryBySlug[c]?.image;
     categoryImages[c] = uploaded || tileResults[i]?.products?.[0]?.images?.[0] || null;
   });
+  // Keep hidden categories all the way out of public listings.
+  HIDDEN_CATEGORY_SLUGS.forEach((slug) => { categoryImages[slug] = null; });
 
   return (
     <Suspense fallback={

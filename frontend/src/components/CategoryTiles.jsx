@@ -5,11 +5,12 @@ import Image from 'next/image';
 import { ArrowRight } from 'lucide-react';
 import { getImageUrl } from '../lib/image';
 
+// Fragrances is hidden from the storefront (data/admin untouched) — see
+// HIDDEN_CATEGORY_SLUGS in src/app/page.jsx. Re-add its tile to unhide.
 const TILES = [
   { slug: 'women', label: "Women's", blurb: 'Handbags · Clutches', chips: ['Handbags', 'Totes', 'Clutches', 'Wallets'] },
   { slug: 'men', label: "Men's", blurb: 'Wallets · Belts · Bags', chips: ['Wallets', 'Belts', 'Bags', 'Accessories'] },
   { slug: 'dresses', label: 'Dresses', blurb: 'Everyday & occasion', chips: ['Casual', 'Party', 'Maxi'] },
-  { slug: 'fragrances', label: 'Fragrances', blurb: 'Signature scents', chips: ['For Her', 'For Him', 'Unisex'] },
   { slug: 'backpacks', label: 'Backpacks', blurb: 'Commute & travel', chips: ['Laptop', 'Travel', 'Casual'] },
 ];
 
@@ -102,7 +103,7 @@ export default function CategoryTiles({ categoryImages = {}, onSelect }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-3 sm:mb-4">
           {TILES.slice(0, 2).map((tile, i) => renderTile(tile, i, true))}
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           {TILES.slice(2).map((tile, i) => renderTile(tile, i + 2))}
         </div>
       </div>

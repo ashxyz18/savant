@@ -47,7 +47,9 @@ export default function SearchOverlay({ open, onClose }) {
     const t = setTimeout(async () => {
       try {
         const data = await api.getProducts({ search: q, limit: 6, sort: 'featured' });
-        setResults(data.products || []);
+        // Public API already excludes hidden categories (e.g. fragrances);
+        // filter defensively for older cached responses.
+        setResults((data.products || []).filter((p) => p.category !== 'fragrances'));
         setSearched(true);
       } catch {
         setResults([]);
@@ -89,7 +91,7 @@ export default function SearchOverlay({ open, onClose }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') seeAll(); }}
-            placeholder="Search bags, belts, fragrances…"
+            placeholder="Search bags, belts, wallets…"
             className="flex-1 bg-transparent text-neutral-900  placeholder-neutral-400 focus:outline-none text-base"
           />
           {loading && <Loader2 className="w-5 h-5 text-neutral-400 animate-spin" />}

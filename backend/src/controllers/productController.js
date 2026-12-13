@@ -10,6 +10,11 @@ const csvCell = (v) => {
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+// Categories hidden from the public storefront (navigation, filters, public
+// listings, search and recommendations) without deleting their data. Admin
+// requests explicitly pass isActive=null/all and remain unaffected.
+const HIDDEN_CATEGORY_SLUGS = ['fragrances'];
+
 // Multer .fields() shape ({images:[], colorImages:[]}) or legacy .array() shape.
 const filesByField = (req) => {
   if (Array.isArray(req.files)) return { gallery: req.files, colorImages: [] };
@@ -64,8 +69,20 @@ export const getProducts = async (req, res) => {
     } = req.query;
 
     const filter = {};
+    const isAdminListing = isActive === 'null' || isActive === 'all' || isActive === '';
 
-    if (category) filter.category = category;
+    if (category) {
+      const requestedCategory = String(category).toLowerCase();
+      if (!isAdminListing && HIDDEN_CATEGORY_SLUGS.includes(requestedCategory)) {
+        return res.json({
+          products: [],
+          pagination: { total: 0, page: Number(page), pages: 0, limit: Number(limit) },
+        });
+      }
+      filter.category = category;
+    } else if (!isAdminListing) {
+      filter.category = { $nin: HIDDEN_CATEGORY_SLUGS };
+    }
     if (subcategory) filter.subcategory = subcategory;
     if (ids) {
       const productIds = String(ids).split(',').map((id) => id.trim()).filter(Boolean);

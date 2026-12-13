@@ -33,14 +33,15 @@ const RecentlyViewed = () => {
         const fetched = data.products || [];
         const ordered = idsToFetch
           .map((id) => fetched.find((p) => p._id === id))
-          .filter(Boolean);
+          // Hidden storefront categories (e.g. fragrances) stay out of the rail.
+          .filter((p) => p && p.category !== 'fragrances');
         setProducts(ordered);
       } catch {
         const fetched = [];
         for (const id of idsToFetch) {
           try {
             const product = await api.getProduct(id);
-            fetched.push(product);
+            if (product && product.category !== 'fragrances') fetched.push(product);
           } catch {
             // Skip invalid products
           }

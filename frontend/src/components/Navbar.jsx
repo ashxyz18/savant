@@ -41,15 +41,7 @@ const navCategories = [
       { label: 'Abaya', slug: 'abaya' },
     ],
   },
-  {
-    label: 'Fragrances',
-    slug: 'fragrances',
-    subsections: [
-      { label: "Men's", slug: 'men' },
-      { label: "Women's", slug: 'women' },
-      { label: 'Unisex', slug: 'unisex' },
-    ],
-  },
+  // Fragrances hidden from the storefront nav (category kept in Admin).
   {
     label: 'Backpacks',
     slug: 'backpacks',
