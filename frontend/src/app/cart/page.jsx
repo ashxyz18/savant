@@ -4,7 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useCart } from '../../context/CartContext';
-import { getImageUrl } from '../../lib/image';
+import { getImageUrl, productImageForItem } from '../../lib/image';
 import { productUrl } from '../../lib/routes';
 import { formatBDT } from '../../lib/format';
 import {
@@ -77,9 +77,9 @@ export default function CartPage() {
                   onClick={() => router.push(productUrl(product._id))}
                   className="flex-shrink-0 w-24 h-24 sm:w-32 sm:h-32 bg-gradient-to-br from-neutral-50 to-neutral-100 rounded-lg overflow-hidden relative"
                 >
-                  {product.images && product.images[0] ? (
+                  {productImageForItem(item) ? (
                     <Image
-                      src={getImageUrl(product.images[0])}
+                      src={getImageUrl(productImageForItem(item))}
                       alt={product.name}
                       fill
                       sizes="(max-width: 640px) 96px, 128px"

@@ -61,9 +61,18 @@ async function populateOrderItems(orderList) {
         const p = productMap[String(pid)];
         if (p) {
           if (!item.name) item.name = p.name;
-          if (!item.image) item.image = p.images?.[0] || p.image || '';
-          if (!item.selectedSize) item.selectedSize = item.size || p.sizes?.[0] || '';
           if (!item.selectedColor) item.selectedColor = item.color || p.colors?.[0] || '';
+          if (!item.image) {
+            const variant = (p.colors || []).find(
+              (c) => (typeof c === 'string' ? c : c?.name || '') === item.selectedColor
+            );
+            const colorImage =
+              variant && typeof variant === 'object' && typeof variant.image === 'string' && variant.image
+                ? variant.image
+                : null;
+            item.image = colorImage || p.images?.[0] || p.image || '';
+          }
+          if (!item.selectedSize) item.selectedSize = item.size || p.sizes?.[0] || '';
           if (!item.sku) item.sku = p.sku || '';
           if (!item.category) item.category = p.category || '';
           item.productDetails = {
@@ -216,9 +225,18 @@ export const createOrder = async (req, res) => {
       }
       item.price = product.price;
       item.name = product.name;
-      item.image = product.images?.[0] || product.image || '';
-      item.selectedSize = item.selectedSize || item.size || '';
       item.selectedColor = item.selectedColor || item.color || '';
+      // Shopify-style: the order line keeps the picture of the chosen colour
+      // variant when that colour has its own picture.
+      const colorVariant = (product.colors || []).find(
+        (c) => (typeof c === 'string' ? c : c?.name || '') === item.selectedColor
+      );
+      const colorImage =
+        colorVariant && typeof colorVariant === 'object' && typeof colorVariant.image === 'string' && colorVariant.image
+          ? colorVariant.image
+          : null;
+      item.image = colorImage || product.images?.[0] || product.image || '';
+      item.selectedSize = item.selectedSize || item.size || '';
       subtotal += product.price * item.quantity;
 
       // Decrease stock

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
-import { getImageUrl } from '../../lib/image';
+import { getImageUrl, productImageForItem } from '../../lib/image';
 import api from '../../lib/api';
 import { formatBDT } from '../../lib/format';
 import {
@@ -115,16 +115,19 @@ export default function CheckoutPage() {
     try {
       setPlacing(true);
       const orderData = {
-        items: items.map(({ product, quantity, selectedSize, selectedColor }) => ({
-          product: product._id,
-          name: product.name,
-          price: product.price,
-          quantity,
-          image: product.images?.[0] || '',
-          selectedSize: selectedSize || '',
-          selectedColor: selectedColor || '',
-          sku: product.sku || '',
-        })),
+        items: items.map((item) => {
+          const { product, quantity, selectedSize, selectedColor } = item;
+          return {
+            product: product._id,
+            name: product.name,
+            price: product.price,
+            quantity,
+            image: productImageForItem(item) || '',
+            selectedSize: selectedSize || '',
+            selectedColor: selectedColor || '',
+            sku: product.sku || '',
+          };
+        }),
         shippingAddress: {
           firstName: shipping.firstName,
           lastName: shipping.lastName,
@@ -692,9 +695,9 @@ export default function CheckoutPage() {
                   return (
                     <div key={`${product._id}-${idx}`} className="flex items-center gap-3">
                       <div className="w-12 h-12 bg-neutral-100  rounded-lg flex-shrink-0 overflow-hidden relative">
-                        {product.images?.[0] ? (
+                        {productImageForItem(item) ? (
                           <Image
-                            src={getImageUrl(product.images[0])}
+                            src={getImageUrl(productImageForItem(item))}
                             alt={product.name}
                             fill
                             sizes="48px"

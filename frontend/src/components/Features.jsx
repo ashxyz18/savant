@@ -2,7 +2,7 @@
 
 import React from 'react';
 import { CreditCard, RefreshCw, Shield, Headphones, Gift, ArrowRight, Sparkles } from 'lucide-react';
-import { useScrollReveal, useCountUp } from '../hooks/useScrollReveal';
+import { useScrollReveal } from '../hooks/useScrollReveal';
 
 const FeatureCard = ({ feature, index }) => {
   const [ref, isRevealed] = useScrollReveal({ threshold: 0.2 });
@@ -24,29 +24,6 @@ const FeatureCard = ({ feature, index }) => {
       <div className="mt-4 flex items-center gap-1 text-xs font-medium text-primary-900 opacity-0 group-hover:opacity-100 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300">
         Learn more <ArrowRight className="w-3 h-3" />
       </div>
-    </div>
-  );
-};
-
-const StatItem = ({ stat, index }) => {
-  const [ref, isRevealed] = useScrollReveal({ threshold: 0.3 });
-
-  // Parse numeric value for counter animation
-  const numericValue = parseInt(stat.value.replace(/[^0-9]/g, ''));
-  const suffix = stat.value.replace(/[0-9]/g, '');
-  const count = useCountUp(numericValue, 2000, isRevealed);
-
-  return (
-    <div
-      ref={ref}
-      className={`reveal stagger-${index + 1} bg-white  p-8 text-center group cursor-default transition-all duration-300 hover:bg-primary-50/50 ${
-        isRevealed ? 'revealed' : ''
-      }`}
-    >
-      <div className="text-3xl md:text-4xl font-bold text-neutral-900  mb-1 group-hover:text-primary-900  transition-colors duration-300">
-        {isRevealed ? count : 0}{suffix}
-      </div>
-      <div className="text-sm text-neutral-500 group-hover:text-primary-700 transition-colors duration-300">{stat.label}</div>
     </div>
   );
 };
@@ -83,13 +60,6 @@ const Features = () => {
     },
   ];
 
-  const stats = [
-    { value: '10K+', label: 'Happy Customers' },
-    { value: '4.9', label: 'Average Rating' },
-    { value: '50+', label: 'Countries Served' },
-    { value: '24h', label: 'Support Response' },
-  ];
-
   return (
     <section className="pt-20 pb-8 bg-white  relative overflow-hidden">
       {/* Subtle background decoration */}
@@ -113,13 +83,6 @@ const Features = () => {
             We're committed to providing the best shopping experience with premium quality,
             exceptional service, and customer-centric policies.
           </p>
-        </div>
-
-        {/* Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-neutral-200  rounded-xl overflow-hidden mb-16">
-          {stats.map((stat, index) => (
-            <StatItem key={index} stat={stat} index={index} />
-          ))}
         </div>
 
         {/* Features Grid */}

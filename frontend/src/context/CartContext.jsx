@@ -37,6 +37,16 @@ export const CartProvider = ({ children }) => {
   }, [items, isLoaded]);
 
   const addItem = useCallback((product, quantity = 1, selectedSize = null, selectedColor = null) => {
+    // Remember the picture of the chosen colour variant (if any) so the
+    // cart/checkout line shows that colour's picture, Shopify-style.
+    const variant = (product.colors || []).find((c) =>
+      (typeof c === 'string' ? c : c?.name || '') === (selectedColor || '')
+    );
+    const selectedColorImage =
+      variant && typeof variant === 'object' && typeof variant.image === 'string' && variant.image
+        ? variant.image
+        : null;
+
     setItems((prev) => {
       const existing = prev.find(
         (item) =>
@@ -49,11 +59,11 @@ export const CartProvider = ({ children }) => {
           item.product._id === product._id &&
           item.selectedSize === selectedSize &&
           item.selectedColor === selectedColor
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: item.quantity + quantity, selectedColorImage: item.selectedColorImage || selectedColorImage }
             : item
         );
       }
-      return [...prev, { product, quantity, selectedSize, selectedColor }];
+      return [...prev, { product, quantity, selectedSize, selectedColor, selectedColorImage }];
     });
   }, []);
 

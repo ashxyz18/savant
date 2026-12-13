@@ -191,20 +191,6 @@ const Testimonials = () => {
           </div>
         </div>
 
-        {/* Trust badges */}
-        <div className="flex flex-wrap justify-center gap-8 mt-16 pt-12 border-t border-neutral-200 ">
-          {[
-            { value: '4.9/5', label: 'Average Rating', sub: 'from 2,400+ reviews' },
-            { value: '98%', label: 'Would Recommend', sub: 'to a friend' },
-            { value: '15K+', label: 'Happy Customers', sub: 'worldwide' },
-          ].map((stat, i) => (
-            <div key={i} className="text-center">
-              <div className="text-2xl font-bold text-neutral-900 ">{stat.value}</div>
-              <div className="text-sm font-medium text-neutral-700">{stat.label}</div>
-              <div className="text-xs text-neutral-400">{stat.sub}</div>
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   );

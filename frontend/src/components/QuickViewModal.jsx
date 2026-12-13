@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { X, ShoppingCart, Heart, Truck, Shield, RotateCcw, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { getImageUrl } from '../lib/image';
+import { getImageUrl, colorImageOf } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import api from '../lib/api';
 import { formatBDT } from '../lib/format';
@@ -94,6 +94,9 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
       setLoading(true);
       const data = await api.getProduct(productId);
       setProduct(data);
+      // Show the first colour's own picture immediately when it has one.
+      const firstColor = data.colors?.[0];
+      setColorImageActive(!!(firstColor && typeof firstColor === 'object' && firstColor.image));
     } catch (error) {
       console.error('Failed to load product:', error);
       onClose();
@@ -294,22 +297,35 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                     {product.colors.map((color, idx) => {
                       const colorHex = typeof color === 'object' ? color.hex : null;
                       const colorName = typeof color === 'object' ? color.name : color;
+                      const colorPic = colorImageOf(color);
                       return (
                         <button
                           key={idx}
+                          type="button"
+                          title={colorPic ? `${colorName} — photo shown on select` : colorName}
                           onClick={() => selectColor(idx)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border transition-colors ${
+                          className={`flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                             selectedColor === idx
                               ? 'border-primary-900 bg-primary-900 text-white'
                               : 'border-neutral-200  text-neutral-600 hover:border-neutral-400'
                           }`}
                         >
-                          {colorHex && (
+                          {colorPic ? (
+                            <span className="relative block w-7 h-7 rounded-full overflow-hidden flex-shrink-0 border border-black/10">
+                              <ProductImage
+                                src={getImageUrl(colorPic)}
+                                alt={colorName}
+                                fill
+                                sizes="28px"
+                                className="object-cover"
+                              />
+                            </span>
+                          ) : colorHex ? (
                             <span
                               className={`w-2.5 h-2.5 rounded-full ${selectedColor === idx ? 'border-white/50' : 'border-neutral-300'}`}
                               style={{ backgroundColor: colorHex }}
                             />
-                          )}
+                          ) : null}
                           {colorName}
                         </button>
                       );

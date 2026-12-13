@@ -6,7 +6,7 @@ import Image from 'next/image';
 import api from '../../../lib/api';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
-import { getImageUrl } from '../../../lib/image';
+import { getImageUrl, colorImageOf } from '../../../lib/image';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
 import {
@@ -128,6 +128,10 @@ function ProductDetailPage() {
       if (data.images && data.images.length > 0) {
         setActiveImage(0);
       }
+      // If the first colour has its own picture, show it right away (live swaps
+      // happen in selectColor whenever a different colour is picked).
+      const firstColor = data.colors?.[0];
+      setColorImageActive(!!(firstColor && typeof firstColor === 'object' && firstColor.image));
       if (data.category) {
         const related = await api.getProducts({ category: data.category, limit: 4 });
         const filtered = (related.products || related).filter(
@@ -407,22 +411,35 @@ function ProductDetailPage() {
                     {product.colors.map((color, idx) => {
                       const colorName = typeof color === 'object' ? color.name : color;
                       const colorHex = typeof color === 'object' ? color.hex : null;
+                      const colorPic = colorImageOf(color);
                       return (
                         <button
                           key={idx}
+                          type="button"
+                          title={colorPic ? `${colorName} — photo shown on select` : colorName}
                           onClick={() => selectColor(idx)}
-                          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border transition-all ${
+                          className={`flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
                             selectedColor === idx
                               ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20'
                               : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
                           }`}
                         >
-                          {colorHex && (
+                          {colorPic ? (
+                            <span className="relative block w-9 h-9 rounded-full overflow-hidden flex-shrink-0 border border-black/10">
+                              <ProductImage
+                                src={getImageUrl(colorPic)}
+                                alt={colorName}
+                                fill
+                                sizes="36px"
+                                className="object-cover"
+                              />
+                            </span>
+                          ) : colorHex ? (
                             <span
                               className={`w-3.5 h-3.5 rounded-full border ${selectedColor === idx ? 'border-white/50' : 'border-neutral-300'}`}
                               style={{ backgroundColor: colorHex }}
                             />
-                          )}
+                          ) : null}
                           {colorName}
                         </button>
                       );
@@ -703,8 +720,25 @@ function ProductDetailPage() {
               </div>
             )}
 
-            {product.images && product.images.length > 1 && (
+            {((product.images && product.images.length > 1) || (selectedColorImage && !(product.images || []).includes(selectedColorImage))) && (
               <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-3">
+                {selectedColorImage && !(product.images || []).includes(selectedColorImage) && (
+                  <button
+                    type="button"
+                    onClick={() => setColorImageActive(true)}
+                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${colorImageActive
+                      ? 'border-white' : 'border-white/30 hover:border-white/60'}`}
+                    title="Selected colour picture"
+                  >
+                    <ProductImage
+                      src={getImageUrl(selectedColorImage)}
+                      alt=""
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  </button>
+                )}
                 {product.images.map((img, idx) => (
                   <button
                     key={idx}
