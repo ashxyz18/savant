@@ -76,7 +76,17 @@ const Hero = () => {
     }
   };
 
-  const heroTitle = heroBanner?.title || 'Built for the';
+  // Clicking the hero artwork itself also opens the banner link (e.g. a
+  // product page) — the whole banner is clickable, not just the button.
+  const handleBannerMediaClick = (e) => {
+    if (!heroBanner?.link) return;
+    handlePrimaryCta();
+    e.preventDefault();
+  };
+
+  // Title is optional on a configured hero banner — only fall back to the
+  // default headline when no hero banner is configured at all.
+  const heroTitle = heroBanner?.title || (heroBanners.length ? '' : 'Built for the');
   const heroDescription =
     heroBanner?.description ||
     'Considered backpacks and leather goods, designed to move with you — refined in form, uncompromising in function.';
@@ -89,7 +99,10 @@ const Hero = () => {
   return (
     <section className="relative overflow-hidden bg-primary-950 min-h-[70vh] sm:min-h-[85vh] flex flex-col">
       {/* Background video (gradient underneath shows while it loads) */}
-      <div className="absolute inset-0 z-0 overflow-hidden bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800">
+      <div
+        className={`absolute inset-0 z-0 overflow-hidden bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800 ${heroBanner?.link ? 'cursor-pointer' : ''}`}
+        onClick={heroBanners.length ? handleBannerMediaClick : undefined}
+      >
         {heroBanners.length > 0 ? (
           heroBanners.map((b, i) => (
             <div
@@ -131,15 +144,18 @@ const Hero = () => {
               </span>
             </div>
 
-            {/* Headline */}
-            <h1 className={`font-serif font-light text-white leading-[0.95] tracking-tight text-[2.9rem] sm:text-6xl lg:text-[5.5rem] mb-6 sm:mb-8 ${reveal('delay-300')}`}>
-              <span className="block">{heroTitle}</span>
-              <span className="block h-[1.1em] overflow-hidden">
-                <span key={wordIndex} className="hero-word italic text-champagne">
-                  {words[wordIndex]}
+            {/* Headline — hidden entirely when a configured hero banner has
+                no title (title is optional; image speaks for itself). */}
+            {heroTitle && (
+              <h1 className={`font-serif font-light text-white leading-[0.95] tracking-tight text-[2.9rem] sm:text-6xl lg:text-[5.5rem] mb-6 sm:mb-8 ${reveal('delay-300')}`}>
+                <span className="block">{heroTitle}</span>
+                <span className="block h-[1.1em] overflow-hidden">
+                  <span key={wordIndex} className="hero-word italic text-champagne">
+                    {words[wordIndex]}
+                  </span>
                 </span>
-              </span>
-            </h1>
+              </h1>
+            )}
 
             <p className={`text-sm sm:text-base text-white/70 font-light leading-relaxed max-w-md mb-8 sm:mb-10 ${reveal('delay-500')}`}>
               {heroDescription}

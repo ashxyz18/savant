@@ -423,15 +423,14 @@ export default function AdminBannersPage() {
               {/* Title */}
               <div>
                 <label className="block text-sm font-medium text-neutral-300 mb-1.5">
-                  Title <span className="text-red-400">*</span>
+                  Title <span className="text-neutral-500 font-normal">(optional — leave empty to show only your image/video)</span>
                 </label>
                 <input
                   type="text"
                   value={form.title}
                   onChange={(e) => setForm({ ...form, title: e.target.value })}
                   className="w-full px-3 py-2 bg-neutral-800 border border-neutral-700 rounded-lg text-white placeholder-neutral-500 focus:outline-none focus:border-primary-500"
-                  placeholder="Banner title"
-                  required
+                  placeholder="Banner title (optional)"
                 />
               </div>
 
@@ -499,7 +498,7 @@ export default function AdminBannersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-neutral-300 mb-1.5">
-                    Link URL
+                    Link URL <span className="text-neutral-500 font-normal">(whole banner becomes clickable)</span>
                   </label>
                   <input
                     type="text"

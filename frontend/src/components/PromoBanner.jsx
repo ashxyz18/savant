@@ -45,33 +45,48 @@ export default function PromoBanner({ onShopSale }) {
     onShopSale?.();
   };
 
-  const eyebrow = banner?.subtitle || 'Limited time';
-  const title = banner?.title || 'The Sale Archive';
-  const body = banner?.description
-    || 'Past-season leather icons at special prices — while stock lasts. Same craftsmanship, friendlier tags.';
-  const buttonText = banner?.buttonText || 'Shop the sale';
+  // Text is optional per banner: only fields the admin actually filled in are
+  // shown — no invented copy layered over an uploaded banner image.
+  const eyebrow = banner?.subtitle || '';
+  const title = banner?.title || '';
+  const body = banner?.description || '';
+  const buttonText = banner?.buttonText || '';
+  const hasText = Boolean(eyebrow || title || body || buttonText);
 
   return (
     <section className="bg-white pb-8 sm:pb-10">
       <div className="container">
         {hasMedia ? (
-          <div className="group relative overflow-hidden rounded-3xl h-72 sm:h-96 bg-primary-950">
+          <div
+            className={`group relative overflow-hidden rounded-3xl h-72 sm:h-96 bg-primary-950 ${banner.link ? 'cursor-pointer' : ''}`}
+            onClick={banner.link ? handleClick : undefined}
+            role={banner.link ? 'link' : undefined}
+            aria-label={banner.link ? (title || 'Promotion') : undefined}
+          >
             <BannerMedia key={banner._id || bannerIndex} banner={banner} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover h-full w-full" />
-            <div className="absolute inset-0 bg-gradient-to-t from-primary-950/90 via-primary-950/30 to-transparent" />
-            <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 max-w-xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">{eyebrow}</p>
-              <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
-                {title}
-              </h3>
-              {body && <p className="text-white/75 mt-3 text-sm sm:text-base leading-relaxed">{body}</p>}
-              <button
-                onClick={handleClick}
-                className="mt-6 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
-              >
-                {buttonText}
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
-              </button>
-            </div>
+            {/* No gradient/blur over uploaded banner media — text (only when
+                the admin filled it in) sits directly on the image. */}
+            {hasText && (
+              <div className="absolute inset-x-0 bottom-0 p-6 sm:p-10 max-w-xl drop-shadow-[0_2px_10px_rgba(0,0,0,0.55)]">
+                {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#d9c3a0]">{eyebrow}</p>}
+                {title && (
+                  <h3 className="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white mt-3 leading-[1.05]">
+                    {title}
+                  </h3>
+                )}
+                {body && <p className="text-white/85 mt-3 text-sm sm:text-base leading-relaxed">{body}</p>}
+                {buttonText && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); handleClick(); }}
+                    className="mt-6 inline-flex items-center gap-3 bg-[#f4ece0] text-primary-950 px-7 py-3.5 text-[11px] font-semibold uppercase tracking-[0.22em] hover:bg-white transition-colors duration-200"
+                  >
+                    {buttonText}
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
+                  </button>
+                )}
+              </div>
+            )}
             {banners.length > 1 && (
               <div className="absolute bottom-4 right-5 sm:bottom-6 sm:right-8 flex items-center gap-1.5">
                 {banners.map((b, i) => (
@@ -79,7 +94,7 @@ export default function PromoBanner({ onShopSale }) {
                     key={b._id || i}
                     type="button"
                     aria-label={`Show promo ${i + 1}: ${b.title || ''}`}
-                    onClick={() => setBannerIndex(i)}
+                    onClick={(e) => { e.stopPropagation(); setBannerIndex(i); }}
                     className={`h-1.5 rounded-full transition-all ${i === bannerIndex ? 'w-7 bg-[#d9c3a0]' : 'w-3 bg-white/40 hover:bg-white/70'}`}
                   />
                 ))}

@@ -68,7 +68,13 @@ export default function PopupBanner() {
           <X className="w-5 h-5" />
         </button>
         {(banner.image || banner.videoUrl) && (
-          <div className="relative h-48">
+          <div
+            className={`relative h-48 ${banner.link ? 'cursor-pointer' : ''}`}
+            onClick={banner.link ? handleClick : undefined}
+            role={banner.link ? 'link' : undefined}
+            aria-label={banner.link ? (banner.title || 'Promotion') : undefined}
+            title={banner.link ? 'Open promotion' : undefined}
+          >
             <BannerMedia banner={banner} sizes="(max-width: 640px) 100vw, 448px" className="object-cover h-full w-full" />
           </div>
         )}
@@ -76,9 +82,11 @@ export default function PopupBanner() {
           {banner.subtitle && (
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-primary-700">{banner.subtitle}</p>
           )}
-          <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 mt-2 leading-tight">
-            {banner.title}
-          </h3>
+          {banner.title && (
+            <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 mt-2 leading-tight">
+              {banner.title}
+            </h3>
+          )}
           {body && <p className="text-neutral-600 text-sm mt-3 leading-relaxed">{body}</p>}
           <div className="flex items-center justify-center gap-3 mt-6">
             <button
