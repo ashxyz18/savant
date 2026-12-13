@@ -61,3 +61,28 @@ export const productImageForItem = (item) => {
   return item.product?.images?.[0] || item.product?.image || '';
 };
 
+// --- Banner media ------------------------------------------------------------
+// A banner is either an image (`image`) or a video (`videoUrl`, with
+// `mediaType: 'video'`). Older image banners have no mediaType/videoUrl.
+
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v)(\?.*)?$/i;
+
+export const bannerMediaType = (banner) => {
+  if (!banner) return 'image';
+  if (banner.mediaType === 'video' && banner.videoUrl) return 'video';
+  if (banner.videoUrl && VIDEO_EXT.test(String(banner.videoUrl))) return 'video';
+  return 'image';
+};
+
+export const isBannerLive = (b) => {
+  if (!b) return false;
+  const now = Date.now();
+  return (!b.startDate || new Date(b.startDate).getTime() <= now)
+    && (!b.endDate || new Date(b.endDate).getTime() >= now);
+};
+
+// Live (in-date-range) banners for a position, in display order.
+export const liveBanners = (banners) => (banners || []).filter(isBannerLive);
+
+export const BANNER_ROTATE_MS = 4000;
+

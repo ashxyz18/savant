@@ -8,7 +8,7 @@ import {
   toggleBannerStatus,
 } from '../controllers/bannerController.js';
 import { protect, adminOnly } from '../middleware/auth.js';
-import { upload } from '../middleware/upload.js';
+import { uploadBannerMedia } from '../middleware/upload.js';
 
 const router = express.Router();
 
@@ -17,8 +17,8 @@ router.get('/', getBanners);
 router.get('/:id', getBanner);
 
 // Admin routes
-router.post('/', protect, adminOnly, upload.single('image'), createBanner);
-router.put('/:id', protect, adminOnly, upload.single('image'), updateBanner);
+router.post('/', protect, adminOnly, uploadBannerMedia, createBanner);
+router.put('/:id', protect, adminOnly, uploadBannerMedia, updateBanner);
 router.delete('/:id', protect, adminOnly, deleteBanner);
 router.patch('/:id/toggle-status', protect, adminOnly, toggleBannerStatus);
 

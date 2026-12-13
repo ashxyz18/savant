@@ -5,13 +5,9 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { ArrowRight, ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import api from '../lib/api';
-import { getImageUrl } from '../lib/image';
-
-const isBannerLive = (b) => {
-  const now = Date.now();
-  return (!b.startDate || new Date(b.startDate).getTime() <= now)
-    && (!b.endDate || new Date(b.endDate).getTime() >= now);
-};
+import { liveBanners } from '../lib/image';
+import BannerMedia from './BannerMedia';
+import { useBannerRotation } from '../hooks/useBannerRotation';
 
 // Words that cycle (italic serif) under the main headline line
 const DEFAULT_WORDS = ['daily commute.', 'long weekend.', 'boardroom.', 'open road.'];
@@ -25,9 +21,12 @@ const PERKS = [
 
 const Hero = () => {
   const router = useRouter();
-  const [heroBanner, setHeroBanner] = useState(null);
+  const [heroBanners, setHeroBanners] = useState([]);
   const [isVisible, setIsVisible] = useState(false);
   const [wordIndex, setWordIndex] = useState(0);
+  // Multiple hero banners rotate every 4 seconds (see useBannerRotation).
+  const [heroIndex, setHeroIndex] = useBannerRotation(heroBanners.length);
+  const heroBanner = heroBanners[heroIndex] || null;
 
   useEffect(() => {
     const timer = setTimeout(() => setIsVisible(true), 100);
@@ -38,8 +37,8 @@ const Hero = () => {
     const loadHeroBanner = async () => {
       try {
         const banners = await api.getBanners({ position: 'hero', isActive: 'true' });
-        const live = (banners || []).find(isBannerLive);
-        if (live) setHeroBanner(live);
+        const live = liveBanners(banners);
+        if (live.length) setHeroBanners(live);
       } catch (error) {
         console.error('Failed to load hero banner:', error);
       }
@@ -91,15 +90,16 @@ const Hero = () => {
     <section className="relative overflow-hidden bg-primary-950 min-h-[70vh] sm:min-h-[85vh] flex flex-col">
       {/* Background video (gradient underneath shows while it loads) */}
       <div className="absolute inset-0 z-0 overflow-hidden bg-gradient-to-br from-primary-950 via-primary-900 to-primary-800">
-        {heroBanner?.image ? (
-          <Image
-            src={getImageUrl(heroBanner.image)}
-            alt={heroBanner.title || ''}
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-center"
-          />
+        {heroBanners.length > 0 ? (
+          heroBanners.map((b, i) => (
+            <div
+              key={b._id || i}
+              className={`absolute inset-0 transition-opacity duration-700 ${i === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+              aria-hidden={i !== heroIndex}
+            >
+              <BannerMedia banner={b} sizes="100vw" priority={i === 0} className="object-cover object-center h-full w-full" />
+            </div>
+          ))
         ) : (
           <video
             className="hero-video h-full w-full object-cover object-center"
@@ -176,6 +176,21 @@ const Hero = () => {
               </span>
               <span className="tabular-nums">{pad(words.length)}</span>
             </div>
+
+            {/* Banner dots (multiple hero banners rotate every 4s) */}
+            {heroBanners.length > 1 && (
+              <div className={`mt-4 flex items-center gap-2 ${reveal('delay-900')}`}>
+                {heroBanners.map((b, i) => (
+                  <button
+                    key={b._id || i}
+                    type="button"
+                    aria-label={`Show banner ${i + 1}: ${b.title || ''}`}
+                    onClick={() => setHeroIndex(i)}
+                    className={`h-1.5 rounded-full transition-all ${i === heroIndex ? 'w-8 bg-[#d9c3a0]' : 'w-3 bg-white/35 hover:bg-white/60'}`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

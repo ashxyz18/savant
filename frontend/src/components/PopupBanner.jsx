@@ -5,13 +5,8 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, X } from 'lucide-react';
 import api from '../lib/api';
-import { getImageUrl } from '../lib/image';
-
-const isBannerLive = (b) => {
-  const now = Date.now();
-  return (!b.startDate || new Date(b.startDate).getTime() <= now)
-    && (!b.endDate || new Date(b.endDate).getTime() >= now);
-};
+import { getImageUrl, isBannerLive } from '../lib/image';
+import BannerMedia from './BannerMedia';
 
 // One-time-per-session promo popup, managed in Admin → Banners (position: Popup).
 export default function PopupBanner() {
@@ -72,9 +67,9 @@ export default function PopupBanner() {
         >
           <X className="w-5 h-5" />
         </button>
-        {banner.image && (
+        {(banner.image || banner.videoUrl) && (
           <div className="relative h-48">
-            <Image src={getImageUrl(banner.image)} alt={banner.title || ''} fill sizes="(max-width: 640px) 100vw, 448px" className="object-cover" />
+            <BannerMedia banner={banner} sizes="(max-width: 640px) 100vw, 448px" className="object-cover h-full w-full" />
           </div>
         )}
         <div className="p-6 sm:p-8 text-center">

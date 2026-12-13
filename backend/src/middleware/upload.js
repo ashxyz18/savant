@@ -52,6 +52,26 @@ export const uploadProductFiles = multer({
   { name: 'colorImages', maxCount: 12 },
 ]);
 
+// Banner media: one image OR one video per banner. Videos get a larger limit
+// (50MB) and are never run through the Sharp image pipeline.
+const bannerMediaFileFilter = (req, file, cb) => {
+  const allowedTypes = /jpeg|jpg|png|webp|gif|mp4|webm|quicktime/;
+  if (allowedTypes.test(file.mimetype)) {
+    return cb(null, true);
+  }
+  cb(new Error('Only image or video files are allowed'));
+};
+
+export const uploadBannerMedia = multer({
+  storage,
+  fileFilter: bannerMediaFileFilter,
+  limits: { fileSize: 50 * 1024 * 1024 },
+}).fields([
+  { name: 'media', maxCount: 1 },
+  { name: 'image', maxCount: 1 },
+  { name: 'video', maxCount: 1 },
+]);
+
 // Resize + encode on the server before storing. Browsers downscaling huge
 // originals with naive filters is a common cause of moire/aliasing shimmer
 // on fine textures (leather grain, fabric). A high-quality Lanczos resize to
@@ -91,7 +111,10 @@ const processImageFile = async (file) => {
 export const uploadToCloudinary = async (file) => {
   if (!file) return { secure_url: '' };
 
-  await processImageFile(file);
+  // Videos must not go through Sharp — only process still images.
+  if (file.mimetype?.startsWith('image/')) {
+    await processImageFile(file);
+  }
 
   if (isS3Configured) {
     return uploadToS3(file);
@@ -111,7 +134,8 @@ export const uploadToCloudinary = async (file) => {
 };
 
 const uploadToS3 = async (file) => {
-  const key = `savant/${Date.now()}-${Math.round(Math.random() * 1e6)}.jpg`;
+  const ext = (path.extname(file.filename || file.originalname || '') || '.jpg').toLowerCase();
+  const key = `savant/${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`;
   try {
     const body = fs.readFileSync(file.path);
     await s3.send(

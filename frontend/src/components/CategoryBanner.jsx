@@ -5,26 +5,25 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
 import api from '../lib/api';
-import { getImageUrl } from '../lib/image';
-
-const isBannerLive = (b) => {
-  const now = Date.now();
-  return (!b.startDate || new Date(b.startDate).getTime() <= now)
-    && (!b.endDate || new Date(b.endDate).getTime() >= now);
-};
+import { liveBanners } from '../lib/image';
+import BannerMedia from './BannerMedia';
+import { useBannerRotation } from '../hooks/useBannerRotation';
 
 // Banner strip shown above the product grid while a category filter is
 // active. Managed in Admin → Banners (position: Category Page).
 export default function CategoryBanner({ activeFilter }) {
   const router = useRouter();
-  const [banner, setBanner] = useState(null);
+  const [banners, setBanners] = useState([]);
+  // Multiple category banners rotate every 4 seconds.
+  const [bannerIndex, setBannerIndex] = useBannerRotation(banners.length);
+  const banner = banners[bannerIndex] || null;
 
   useEffect(() => {
     (async () => {
       try {
-        const banners = await api.getBanners({ position: 'category', isActive: 'true' });
-        const live = (banners || []).find(isBannerLive);
-        if (live) setBanner(live);
+        const data = await api.getBanners({ position: 'category', isActive: 'true' });
+        const live = liveBanners(data);
+        if (live.length) setBanners(live);
       } catch {
         // Decorative — stay quiet when the API is unreachable.
       }
@@ -49,8 +48,8 @@ export default function CategoryBanner({ activeFilter }) {
     <section className="bg-white pb-6">
       <div className="container">
         <div className="group relative overflow-hidden rounded-3xl h-44 sm:h-56 bg-primary-950">
-          {banner.image && (
-            <Image src={getImageUrl(banner.image)} alt={banner.title || ''} fill sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover" />
+          {(banner.image || banner.videoUrl) && (
+            <BannerMedia key={banner._id || bannerIndex} banner={banner} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover h-full w-full" />
           )}
           <div className="absolute inset-0 bg-gradient-to-r from-primary-950/90 via-primary-950/50 to-transparent" />
           <div className="relative h-full flex flex-col justify-center px-6 sm:px-10 max-w-xl">
@@ -70,6 +69,19 @@ export default function CategoryBanner({ activeFilter }) {
                 {banner.buttonText || 'Shop now'}
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" strokeWidth={1.5} />
               </button>
+            )}
+            {banners.length > 1 && (
+              <div className="absolute bottom-4 right-5 sm:bottom-5 sm:right-8 flex items-center gap-1.5">
+                {banners.map((b, i) => (
+                  <button
+                    key={b._id || i}
+                    type="button"
+                    aria-label={`Show banner ${i + 1}: ${b.title || ''}`}
+                    onClick={() => setBannerIndex(i)}
+                    className={`h-1.5 rounded-full transition-all ${i === bannerIndex ? 'w-7 bg-[#d9c3a0]' : 'w-3 bg-white/40 hover:bg-white/70'}`}
+                  />
+                ))}
+              </div>
             )}
           </div>
         </div>

@@ -4,6 +4,15 @@ import { logAudit } from '../utils/audit.js';
 
 const bannerLabel = (b) => `${b?.title || 'Banner'} (${b?.position || '?'})`;
 
+// Multer .fields() shape ({media:[]|image:[]|video:[]}) or legacy .single() file.
+const uploadedBannerFile = (req) => {
+  if (req.file) return req.file;
+  if (Array.isArray(req.files)) return req.files[0] || null;
+  return req.files?.media?.[0] || req.files?.video?.[0] || req.files?.image?.[0] || null;
+};
+
+const mediaTypeOfFile = (file) => (file?.mimetype?.startsWith('video/') ? 'video' : 'image');
+
 // FormData serializes booleans/numbers to strings. Normalize on write so
 // storefront filters (isActive=true, numeric sortOrder) always match, and
 // tolerate legacy string values on read.
@@ -52,10 +61,22 @@ export const getBanner = async (req, res) => {
 export const createBanner = async (req, res) => {
   try {
     const bannerData = coerceBannerFields({ ...req.body });
+    delete bannerData.clearMedia;
 
-    if (req.file) {
-      const result = await uploadToCloudinary(req.file);
-      bannerData.image = result.secure_url;
+    const file = uploadedBannerFile(req);
+    if (file) {
+      const result = await uploadToCloudinary(file);
+      const type = mediaTypeOfFile(file);
+      bannerData.mediaType = type;
+      if (type === 'video') {
+        bannerData.videoUrl = result.secure_url;
+        bannerData.image = typeof bannerData.image === 'string' && bannerData.image.startsWith('http') ? bannerData.image : '';
+      } else {
+        bannerData.image = result.secure_url;
+        bannerData.videoUrl = '';
+      }
+    } else {
+      bannerData.mediaType = bannerData.mediaType === 'video' && bannerData.videoUrl ? 'video' : 'image';
     }
 
     const banner = await Banner.create(bannerData);
@@ -69,10 +90,30 @@ export const createBanner = async (req, res) => {
 export const updateBanner = async (req, res) => {
   try {
     const bannerData = coerceBannerFields({ ...req.body });
+    const clearMedia = bannerData.clearMedia === true || bannerData.clearMedia === 'true';
+    delete bannerData.clearMedia;
 
-    if (req.file) {
-      const result = await uploadToCloudinary(req.file);
-      bannerData.image = result.secure_url;
+    const file = uploadedBannerFile(req);
+    if (file) {
+      const result = await uploadToCloudinary(file);
+      const type = mediaTypeOfFile(file);
+      bannerData.mediaType = type;
+      if (type === 'video') {
+        bannerData.videoUrl = result.secure_url;
+        if (typeof bannerData.image === 'string' && bannerData.image.startsWith('/uploads/')) bannerData.image = '';
+      } else {
+        bannerData.image = result.secure_url;
+        bannerData.videoUrl = '';
+      }
+    } else if (clearMedia) {
+      bannerData.mediaType = 'image';
+      bannerData.videoUrl = '';
+      bannerData.image = '';
+    } else {
+      // No new file: drop media fields so the existing media is preserved.
+      delete bannerData.mediaType;
+      delete bannerData.videoUrl;
+      delete bannerData.image;
     }
 
     const banner = await Banner.findByIdAndUpdate(

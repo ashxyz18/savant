@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
-import { Plus, Edit3, Trash2, X, Upload, Image, ToggleLeft, ToggleRight, Calendar, Link, ExternalLink } from 'lucide-react';
+import { Plus, Edit3, Trash2, X, Upload, Image as ImageIcon, Film, ToggleLeft, ToggleRight, Calendar, Link, ExternalLink } from 'lucide-react';
+import { bannerMediaType } from '../../../lib/image';
 import toast from 'react-hot-toast';
 import PageHeader from '../../../components/admin/PageHeader';
 import { useConfirm } from '../../../components/admin/ConfirmDialog';
@@ -52,6 +53,8 @@ export default function AdminBannersPage() {
   });
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
+  const [mediaPreviewType, setMediaPreviewType] = useState('image');
+  const [clearMedia, setClearMedia] = useState(false);
 
   useEffect(() => {
     loadBanners();
@@ -84,6 +87,8 @@ export default function AdminBannersPage() {
     });
     setImageFile(null);
     setImagePreview('');
+    setMediaPreviewType('image');
+    setClearMedia(false);
     setEditing(null);
   };
 
@@ -105,20 +110,37 @@ export default function AdminBannersPage() {
       startDate: banner.startDate ? new Date(banner.startDate).toISOString().split('T')[0] : '',
       endDate: banner.endDate ? new Date(banner.endDate).toISOString().split('T')[0] : '',
     });
-    setImagePreview(banner.image || '');
+    const type = bannerMediaType(banner);
+    setMediaPreviewType(type);
+    setImagePreview(type === 'video' ? (banner.videoUrl || '') : (banner.image || ''));
     setImageFile(null);
+    setClearMedia(false);
     setEditing(banner._id);
     setShowModal(true);
   };
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
-    if (file) {
-      setImageFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setImagePreview(reader.result);
-      reader.readAsDataURL(file);
+    if (!file) return;
+    const isVideo = file.type.startsWith('video/');
+    if (!isVideo && !file.type.startsWith('image/')) {
+      toast.error('Please choose an image or video file');
+      return;
     }
+    if (isVideo && file.size > 50 * 1024 * 1024) {
+      toast.error('Video must be 50MB or smaller');
+      return;
+    }
+    if (!isVideo && file.size > 10 * 1024 * 1024) {
+      toast.error('Image must be 10MB or smaller');
+      return;
+    }
+    setImageFile(file);
+    setMediaPreviewType(isVideo ? 'video' : 'image');
+    setClearMedia(false);
+    const reader = new FileReader();
+    reader.onloadend = () => setImagePreview(reader.result);
+    reader.readAsDataURL(file);
   };
 
   const handleSubmit = async (e) => {
@@ -136,7 +158,8 @@ export default function AdminBannersPage() {
       formData.append('sortOrder', form.sortOrder);
       if (form.startDate) formData.append('startDate', form.startDate);
       if (form.endDate) formData.append('endDate', form.endDate);
-      if (imageFile) formData.append('image', imageFile);
+      if (imageFile) formData.append('media', imageFile);
+      if (!imageFile && clearMedia) formData.append('clearMedia', 'true');
 
       if (editing) {
         await api.updateBanner(editing, formData);
@@ -237,7 +260,7 @@ export default function AdminBannersPage() {
       {/* Banners Grid */}
       {filteredBanners.length === 0 ? (
         <div className="text-center py-12">
-          <Image size={48} className="mx-auto text-neutral-600 mb-4" />
+          <ImageIcon size={48} className="mx-auto text-neutral-600 mb-4" />
           <p className="text-neutral-400">No banners found</p>
         </div>
       ) : (
@@ -249,9 +272,24 @@ export default function AdminBannersPage() {
                 banner.isActive ? 'border-neutral-700' : 'border-neutral-800 opacity-60'
               }`}
             >
-              {/* Banner Image */}
+              {/* Banner Image/Video */}
               <div className="relative h-40 bg-neutral-800">
-                {banner.image ? (
+                {bannerMediaType(banner) === 'video' && banner.videoUrl ? (
+                  <>
+                    <video
+                      src={banner.videoUrl.startsWith('http') ? banner.videoUrl : `${UPLOAD_URL}${banner.videoUrl}`}
+                      className="w-full h-full object-cover"
+                      muted
+                      loop
+                      playsInline
+                      autoPlay
+                      preload="metadata"
+                    />
+                    <span className="absolute bottom-3 right-3 flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold bg-black/70 text-white">
+                      <Film size={12} /> VIDEO
+                    </span>
+                  </>
+                ) : banner.image ? (
                   <img
                     src={banner.image.startsWith('http') ? banner.image : `${UPLOAD_URL}${banner.image}`}
                     alt={banner.title}
@@ -259,7 +297,7 @@ export default function AdminBannersPage() {
                   />
                 ) : (
                   <div className="flex items-center justify-center h-full">
-                    <Image size={40} className="text-neutral-600" />
+                    <ImageIcon size={40} className="text-neutral-600" />
                   </div>
                 )}
                 {/* Position Badge */}
@@ -511,47 +549,66 @@ export default function AdminBannersPage() {
                 </div>
               </div>
 
-              {/* Image Upload */}
+              {/* Image/Video Upload */}
               <div>
                 <label className="block text-sm font-medium text-neutral-300 mb-1.5">
-                  Banner Image
+                  Banner Image or Video
                 </label>
+                <p className="text-xs text-neutral-500 mb-2">
+                  Upload one image **or** one video. Multiple active banners in the same position rotate every 4 seconds on the storefront.
+                </p>
                 <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-neutral-700 border-dashed rounded-lg hover:border-neutral-600 transition-colors">
                   <div className="space-y-2 text-center">
                     {imagePreview ? (
                       <div className="relative">
-                        <img
-                          src={imagePreview}
-                          alt="Preview"
-                          className="mx-auto h-32 w-auto rounded-lg object-cover"
-                        />
+                        {mediaPreviewType === 'video' ? (
+                          <video
+                            src={imagePreview.startsWith('http') || imagePreview.startsWith('data:') || imagePreview.startsWith('blob:') ? imagePreview : `${UPLOAD_URL}${imagePreview}`}
+                            className="mx-auto h-32 w-auto max-w-full rounded-lg object-cover"
+                            controls
+                            muted
+                            loop
+                            playsInline
+                          />
+                        ) : (
+                          <img
+                            src={imagePreview.startsWith('http') || imagePreview.startsWith('data:') || imagePreview.startsWith('blob:') ? imagePreview : `${UPLOAD_URL}${imagePreview}`}
+                            alt="Preview"
+                            className="mx-auto h-32 w-auto rounded-lg object-cover"
+                          />
+                        )}
                         <button
                           type="button"
                           onClick={() => {
                             setImagePreview('');
                             setImageFile(null);
+                            setMediaPreviewType('image');
+                            if (editing) setClearMedia(true);
                           }}
                           className="absolute -top-2 -right-2 p-1 bg-red-500 rounded-full text-white hover:bg-red-600"
+                          title="Remove media"
                         >
                           <X size={14} />
                         </button>
+                        <p className="text-[11px] text-neutral-400 mt-1 flex items-center justify-center gap-1">
+                          {mediaPreviewType === 'video' ? <><Film size={12} /> Video banner — autoplays muted & loops</> : <><ImageIcon size={12} /> Image banner</>}
+                        </p>
                       </div>
                     ) : (
                       <Upload className="mx-auto h-10 w-10 text-neutral-500" />
                     )}
-                    <div className="flex text-sm text-neutral-400">
+                    <div className="flex text-sm text-neutral-400 justify-center">
                       <label className="relative cursor-pointer rounded-md font-medium text-primary-400 hover:text-primary-300">
-                        <span>Upload a file</span>
+                        <span>Upload image or video</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/*,video/*"
                           onChange={handleImageChange}
                           className="sr-only"
                         />
                       </label>
-                      <p className="pl-1">or drag and drop</p>
                     </div>
-                    <p className="text-xs text-neutral-500">PNG, JPG, GIF up to 5MB</p>
+                    <p className="text-xs text-neutral-500">Images: PNG, JPG, GIF, WebP up to 10MB · Videos: MP4, WebM up to 50MB</p>
                   </div>
                 </div>
               </div>
