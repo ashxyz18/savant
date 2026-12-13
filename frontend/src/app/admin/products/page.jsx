@@ -36,6 +36,14 @@ const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-k
 // button. qty is blank by default = "shares the product Stock above".
 const blankColorRow = () => ({ name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: '' });
 
+// New product starts with as many visible colour rows as the Color Count
+// field says (default 3), so the counter and the rows always agree. Blank
+// rows are filtered out on submit, so creating a colourless product is safe.
+const initialColorRows = (count) => {
+  const n = Math.max(1, Math.min(12, parseInt(count, 10) || 1));
+  return Array.from({ length: n }, () => blankColorRow());
+};
+
 export default function AdminProductsPage() {
   const router = useRouter();
   const confirm = useConfirm();
@@ -75,7 +83,7 @@ export default function AdminProductsPage() {
     isActive: true,
     tags: '',
     sizes: '',
-    colors: [blankColorRow()],
+    colors: initialColorRows('3'),
     warranty: '6 Months',
     dimensionHeight: '',
     dimensionWidth: '',
@@ -145,7 +153,7 @@ export default function AdminProductsPage() {
       isActive: true,
       tags: '',
       sizes: '',
-      colors: [blankColorRow()],
+      colors: initialColorRows('3'),
       warranty: '6 Months',
       dimensionHeight: '',
       dimensionWidth: '',
@@ -235,6 +243,25 @@ export default function AdminProductsPage() {
   };
 
   const touchEdit = () => { editStartedRef.current = true; };
+
+  // Keep the visible colour rows in step with the Color Count field: raising
+  // the count adds blank rows, lowering it trims only trailing BLANK rows
+  // (named rows are never discarded implicitly — use the row's X to remove).
+  const handleColorCountChange = (value) => {
+    touchEdit();
+    setForm((f) => {
+      const wanted = Math.max(0, Math.min(12, parseInt(value, 10) || 0));
+      let colors = [...(f.colors || [])];
+      while (colors.length < wanted) colors.push({ ...blankColorRow(), stock: f.stock ?? '' });
+      while (colors.length > wanted) {
+        const last = colors[colors.length - 1];
+        const isBlank = !last?.name?.trim() && !last?.imageFile && !last?.imageUrl;
+        if (!isBlank) break;
+        colors.pop();
+      }
+      return { ...f, colorCount: value, colors };
+    });
+  };
 
   const addColorRow = () => {
     touchEdit();
@@ -1018,7 +1045,7 @@ export default function AdminProductsPage() {
                       <input
                         type="number"
                         value={form.colorCount}
-                        onChange={(e) => setForm(f => ({ ...f, colorCount: e.target.value }))}
+                        onChange={(e) => handleColorCountChange(e.target.value)}
                         className="w-full px-4 py-3 bg-neutral-800 border border-neutral-700 rounded-xl text-white placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       />
                     </div>
@@ -1108,7 +1135,7 @@ export default function AdminProductsPage() {
                                 step="1"
                                 value={col.stock ?? ''}
                                 onChange={(e) => updateColorRow(idx, { stock: e.target.value })}
-                                placeholder={form.stock !== '' && form.stock != null ? String(form.stock) : 'Qty'}
+                                placeholder="Qty"
                                 title="Quantity for this colour only (leave empty to share the product stock above)"
                                 className="w-16 px-2 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm text-center placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                               />
