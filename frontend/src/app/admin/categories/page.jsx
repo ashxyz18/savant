@@ -268,6 +268,9 @@ export default function AdminCategoriesPage() {
 
               <div>
                 <label className="block text-sm font-medium text-neutral-300 mb-2">Category Image</label>
+                <p className="text-xs text-neutral-500 mb-2">
+                  This exact picture appears on the storefront “Shop by collection” card for this category. If empty, the first featured product photo is used instead.
+                </p>
                 {imagePreview ? (
                   <div className="relative mb-3 rounded-xl overflow-hidden bg-neutral-800">
                     <img src={imagePreview} alt="Preview" className="w-full h-40 object-cover" />

@@ -16,6 +16,18 @@ async function fetchProducts(paramsInput) {
   }
 }
 
+async function fetchCategories() {
+  const base = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/$/, '');
+  try {
+    const res = await fetch(`${base}/categories`, { cache: 'no-store' });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function Home({ searchParams }) {
   const category = searchParams?.category;
   const sub = searchParams?.sub || '';
@@ -38,10 +50,12 @@ export default async function Home({ searchParams }) {
     if (activeSubcategory) mainParams.subcategory = activeSubcategory;
   }
 
-  // Parallel server fetches: main grid + featured row + one cover image per category tile.
-  let [data, featuredData, ...tileResults] = await Promise.all([
+  // Parallel server fetches: main grid + featured row + category records +
+  // one fallback cover image per category tile.
+  let [data, featuredData, categories, ...tileResults] = await Promise.all([
     fetchProducts(mainParams),
     fetchProducts({ page: '1', limit: '8', sort: 'featured', featured: 'true' }),
+    fetchCategories(),
     ...TILE_CATEGORIES.map((c) => fetchProducts({ page: '1', limit: '1', sort: 'featured', category: c })),
   ]);
 
@@ -50,9 +64,18 @@ export default async function Home({ searchParams }) {
     featuredData = await fetchProducts({ page: '1', limit: '8', sort: 'newest' });
   }
 
+  // Collection thumbnails: the picture the admin uploaded for that category
+  // wins. Only when a category has no uploaded image do we fall back to its
+  // first featured product photo (and then to the gradient tile).
+  const categoryBySlug = {};
+  for (const cat of categories || []) {
+    const slug = String(cat?.slug || '').trim().toLowerCase();
+    if (slug) categoryBySlug[slug] = cat;
+  }
   const categoryImages = {};
   TILE_CATEGORIES.forEach((c, i) => {
-    categoryImages[c] = tileResults[i]?.products?.[0]?.images?.[0] || null;
+    const uploaded = categoryBySlug[c]?.image;
+    categoryImages[c] = uploaded || tileResults[i]?.products?.[0]?.images?.[0] || null;
   });
 
   return (

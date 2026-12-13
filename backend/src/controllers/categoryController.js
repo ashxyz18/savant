@@ -3,6 +3,18 @@ import Product from '../models/Product.js';
 import { uploadToCloudinary } from '../middleware/upload.js';
 import { logAudit } from '../utils/audit.js';
 
+// Admin uploads arrive via FormData, so booleans/numbers are strings. Store
+// them in their real types (same pattern as banners/products) and normalize
+// the slug the storefront matches tiles against.
+const coerceCategoryFields = (data) => {
+  const out = { ...data };
+  if (out.isActive !== undefined) out.isActive = out.isActive === true || out.isActive === 'true';
+  if (out.sortOrder !== undefined && out.sortOrder !== '') out.sortOrder = Number(out.sortOrder);
+  if (typeof out.name === 'string') out.name = out.name.trim();
+  if (typeof out.slug === 'string') out.slug = out.slug.trim().toLowerCase();
+  return out;
+};
+
 export const getCategories = async (req, res) => {
   try {
     const categories = await Category.find().sort({ sortOrder: 1, name: 1 });
@@ -38,7 +50,7 @@ export const getCategory = async (req, res) => {
 
 export const createCategory = async (req, res) => {
   try {
-    const categoryData = { ...req.body };
+    const categoryData = coerceCategoryFields({ ...req.body });
 
     categoryData.slug = categoryData.name
       .toLowerCase()
@@ -63,7 +75,7 @@ export const createCategory = async (req, res) => {
 
 export const updateCategory = async (req, res) => {
   try {
-    const categoryData = { ...req.body };
+    const categoryData = coerceCategoryFields({ ...req.body });
 
     if (categoryData.name) {
       categoryData.slug = categoryData.name
