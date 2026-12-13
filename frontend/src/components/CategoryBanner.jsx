@@ -48,13 +48,13 @@ export default function CategoryBanner({ activeFilter }) {
     <section className="bg-white pb-6">
       <div className="container">
         <div
-          className={`group relative overflow-hidden rounded-3xl h-44 sm:h-56 bg-primary-950 ${banner.link ? 'cursor-pointer' : ''}`}
+          className={`group relative overflow-hidden rounded-3xl aspect-[16/9] sm:aspect-auto sm:h-56 bg-primary-950 ${banner.link ? 'cursor-pointer' : ''}`}
           onClick={banner.link ? handleClick : undefined}
           role={banner.link ? 'link' : undefined}
           aria-label={banner.link ? (banner.title || 'Promotion') : undefined}
         >
           {(banner.image || banner.videoUrl) && (
-            <BannerMedia key={banner._id || bannerIndex} banner={banner} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover h-full w-full" />
+            <BannerMedia key={banner._id || bannerIndex} banner={banner} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover h-full w-full" mobileClassName="object-cover object-center h-full w-full" />
           )}
           {/* No gradient/blur over uploaded media; text only shows what the
               admin filled in (title/subtitle/description/button optional). */}

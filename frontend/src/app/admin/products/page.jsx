@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
+import { usableImages, primaryImageOf } from '../../../lib/image';
 import { printBarcodeLabel } from '../../../lib/barcode';
 import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer, CheckSquare, FileText, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -155,36 +156,49 @@ export default function AdminProductsPage() {
   };
 
   const openEdit = (product) => {
-    setEditing(product);
-    setForm({
-      name: product.name,
-      description: product.description,
-      shortDescription: product.shortDescription || '',
-      price: product.price.toString(),
-      originalPrice: product.originalPrice?.toString() || '',
-      category: product.category,
-      subcategory: product.subcategory || '',
-      sku: product.sku || '',
-      material: product.material || 'Premium Leather',
-      stock: product.stock.toString(),
-      colorCount: (product.colorCount || 3).toString(),
-      featured: product.featured || false,
-      isActive: product.isActive,
-      tags: product.tags?.join(', ') || '',
-      sizes: (product.sizes || []).join(', '),
-      colors: (product.colors || []).map((c) => (typeof c === 'string'
-        ? { name: c, hex: '', imageUrl: '', imageFile: null }
-        : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null })),
-      warranty: product.warranty || '6 Months',
-      dimensionHeight: product.dimensions?.height || '',
-      dimensionWidth: product.dimensions?.width || '',
-      dimensionDepth: product.dimensions?.depth || '',
-      dimensionUnit: product.dimensions?.unit || 'inches',
-    });
-    setExistingImages(product.images || []);
-    setImagePreviews((product.images || []).map(img => img.startsWith('http') ? img : `${UPLOAD_URL}${img}`));
-    setImageFiles([]);
-    setShowModal(true);
+    // Always edit from a FRESH copy fetched from the API — never the row
+    // snapshot from the list (that can be stale, e.g. after another tab /
+    // the mobile app changed the product), and never cached data.
+    const applyProduct = (p) => {
+      setEditing(p);
+      setForm({
+        name: p.name,
+        description: p.description,
+        shortDescription: p.shortDescription || '',
+        price: p.price.toString(),
+        originalPrice: p.originalPrice?.toString() || '',
+        category: p.category,
+        subcategory: p.subcategory || '',
+        sku: p.sku || '',
+        material: p.material || 'Premium Leather',
+        stock: p.stock.toString(),
+        colorCount: (p.colorCount || 3).toString(),
+        featured: p.featured || false,
+        isActive: p.isActive,
+        tags: p.tags?.join(', ') || '',
+        sizes: (p.sizes || []).join(', '),
+        colors: (p.colors || []).map((c) => (typeof c === 'string'
+          ? { name: c, hex: '', imageUrl: '', imageFile: null }
+          : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null })),
+        warranty: p.warranty || '6 Months',
+        dimensionHeight: p.dimensions?.height || '',
+        dimensionWidth: p.dimensions?.width || '',
+        dimensionDepth: p.dimensions?.depth || '',
+        dimensionUnit: p.dimensions?.unit || 'inches',
+      });
+      // Drop legacy corrupted entries (e.g. "[" / "]") so they can't be
+      // re-saved or shown as broken thumbnails in the edit form.
+      const cleanImages = usableImages(p.images);
+      setExistingImages(cleanImages);
+      setImagePreviews(cleanImages.map(img => img.startsWith('http') ? img : `${UPLOAD_URL}${img}`));
+      setImageFiles([]);
+      setShowModal(true);
+    };
+
+    applyProduct(product);
+    api.getProduct(product._id)
+      .then((fresh) => { if (fresh?._id) applyProduct(fresh); })
+      .catch(() => {});
   };
 
   const handleImageChange = (e) => {
@@ -684,8 +698,8 @@ export default function AdminProductsPage() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 bg-neutral-800 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
-                          {product.images && product.images[0] ? (
-                            <img src={product.images[0].startsWith('http') ? product.images[0] : `${(process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '')}${product.images[0]}`} alt="" className="w-full h-full object-cover" />
+                          {primaryImageOf(product) ? (
+                            <img src={primaryImageOf(product).startsWith('http') ? primaryImageOf(product) : `${(process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '')}${primaryImageOf(product)}`} alt="" className="w-full h-full object-cover" />
                           ) : (
                             <span className="text-lg font-bold text-neutral-500">{product.name?.charAt(0) || 'R'}</span>
                           )}
@@ -1298,8 +1312,8 @@ export default function AdminProductsPage() {
                         className="w-4 h-4 rounded border-neutral-600 bg-neutral-800 text-primary-500 focus:ring-primary-500 cursor-pointer flex-shrink-0"
                       />
                       <div className="w-10 h-10 bg-neutral-700 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
-                        {product.images && product.images[0] ? (
-                          <img src={product.images[0].startsWith('http') ? product.images[0] : `${(process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '')}${product.images[0]}`} alt="" className="w-full h-full object-cover" />
+                        {primaryImageOf(product) ? (
+                          <img src={primaryImageOf(product).startsWith('http') ? primaryImageOf(product) : `${(process.env.NEXT_PUBLIC_API_URL || 'https://api.savant.com/api').replace('/api', '')}${primaryImageOf(product)}`} alt="" className="w-full h-full object-cover" />
                         ) : (
                           <span className="text-sm font-bold text-neutral-500">{product.name?.charAt(0) || 'R'}</span>
                         )}

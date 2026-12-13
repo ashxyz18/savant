@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { TrendingUp, ArrowRight, Flame } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
-import { getImageUrl } from '../lib/image';
+import { getImageUrl, primaryImageOf } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import api from '../lib/api';
 import { formatBDT } from '../lib/format';
@@ -94,9 +94,9 @@ const TrendingNow = () => {
             >
               <div className="bg-white  rounded-xl border border-neutral-200  overflow-hidden hover:shadow-xl hover:-translate-y-1 hover:border-neutral-300 transition-all duration-500">
                 <div className="relative aspect-[4/3] bg-neutral-50  overflow-hidden">
-                  {product.images && product.images[0] ? (
+                  {primaryImageOf(product) ? (
                     <Image
-                      src={getImageUrl(product.images[0])}
+                      src={getImageUrl(primaryImageOf(product))}
                       alt={product.name}
                       fill
                       sizes="288px"

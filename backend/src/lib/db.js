@@ -85,7 +85,9 @@ function attachMethods(doc, name) {
     value: async function () {
       if (opts.hooks?.beforeSave) await opts.hooks.beforeSave(this);
       const { _id, ...rest } = this;
-      const updated = await model.findByIdAndUpdate(_id, rest, { new: true });
+      // $set-wrapped (see findByIdAndUpdate): a bare object on a schemaless
+      // model would be a full replacement, silently dropping untouched fields.
+      const updated = await model.findByIdAndUpdate(_id, { $set: rest }, { new: true });
       return updated ? attachMethods(updated.toObject(), name) : null;
     },
   });
@@ -242,7 +244,18 @@ export function defineCollection(name, options = {}) {
         delete merged._id;
         updateObj = merged;
       }
-      const updated = await model.findByIdAndUpdate(id, updateObj, {
+      // Undefined values mean "not provided" (e.g. an unchanged form field).
+      // Passing them through makes Mongoose drop the key from the $set, which
+      // is correct — but a raw `undefined` must never be written as null.
+      Object.keys(updateObj).forEach((key) => {
+        if (updateObj[key] === undefined) delete updateObj[key];
+      });
+      // IMPORTANT: wrap the fields in $set. These models are schemaless
+      // (strict:false), so a bare replacement-style update is treated by
+      // Mongoose as a full-document replacement — every field NOT sent by the
+      // caller silently reverts to its old value (or vanishes), which made
+      // product/banner edits appear to "show previous things" after saving.
+      const updated = await model.findByIdAndUpdate(id, { $set: updateObj }, {
         new: o.new ?? true,
         runValidators: o.runValidators,
       });

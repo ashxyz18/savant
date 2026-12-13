@@ -52,8 +52,11 @@ export const uploadProductFiles = multer({
   { name: 'colorImages', maxCount: 12 },
 ]);
 
-// Banner media: one image OR one video per banner. Videos get a larger limit
-// (50MB) and are never run through the Sharp image pipeline.
+// Banner media: one image OR one video per banner, plus an optional second
+// file for phones (`mobileMedia`) — wide desktop artwork gets cropped on
+// both sides in the narrow mobile frame, so banners can carry portrait
+// artwork that the storefront swaps in on small screens. Videos get a
+// larger limit (50MB) and are never run through the Sharp image pipeline.
 const bannerMediaFileFilter = (req, file, cb) => {
   const allowedTypes = /jpeg|jpg|png|webp|gif|mp4|webm|quicktime/;
   if (allowedTypes.test(file.mimetype)) {
@@ -70,6 +73,7 @@ export const uploadBannerMedia = multer({
   { name: 'media', maxCount: 1 },
   { name: 'image', maxCount: 1 },
   { name: 'video', maxCount: 1 },
+  { name: 'mobileMedia', maxCount: 1 },
 ]);
 
 // Resize + encode on the server before storing. Browsers downscaling huge

@@ -43,6 +43,15 @@ app.use(cors({
   origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
   credentials: true,
 }));
+// API responses must never be served from a stale HTTP cache (browser /
+// CDN / Render edge): after an admin edit, the very next storefront fetch
+// has to return the new data, not a cached copy of the previous one.
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

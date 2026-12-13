@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import api from '../../../lib/api';
-import { Plus, Edit3, Trash2, X, Upload, Image as ImageIcon, Film, ToggleLeft, ToggleRight, Calendar, Link, ExternalLink } from 'lucide-react';
-import { bannerMediaType } from '../../../lib/image';
+import { Plus, Edit3, Trash2, X, Upload, Image as ImageIcon, Film, ToggleLeft, ToggleRight, Calendar, Link, ExternalLink, Smartphone } from 'lucide-react';
+import { bannerMediaType, mobileBannerMediaType, hasMobileBannerMedia } from '../../../lib/image';
 import toast from 'react-hot-toast';
 import PageHeader from '../../../components/admin/PageHeader';
 import { useConfirm } from '../../../components/admin/ConfirmDialog';
@@ -17,6 +17,17 @@ const POSITIONS = [
   { value: 'footer', label: 'Footer' },
   { value: 'category', label: 'Category Page' },
 ];
+
+// Recommended artwork sizes per position. The mobile size matters: wide
+// desktop artwork is cropped on both sides in the narrow phone frame, so
+// upload the portrait/mobile file as well (or keep key text/logo centred).
+const POSITION_SIZE_GUIDE = {
+  hero: 'Desktop 1920×800 · Mobile portrait 1080×1350 (4:5)',
+  promo: 'Desktop 1920×700 · Mobile 1080×810 (4:3)',
+  category: 'Desktop 1920×600 · Mobile 1080×608 (16:9)',
+  popup: 'Desktop 1200×675 · Mobile 1080×608 (16:9)',
+  footer: 'Desktop 1920×600 · Mobile 1080×608 (16:9)',
+};
 
 const POSITION_COLORS = {
   hero: 'bg-purple-500/20 text-purple-400',
@@ -55,6 +66,12 @@ export default function AdminBannersPage() {
   const [imagePreview, setImagePreview] = useState('');
   const [mediaPreviewType, setMediaPreviewType] = useState('image');
   const [clearMedia, setClearMedia] = useState(false);
+  // Optional phone-only artwork (shown below the sm breakpoint on the
+  // storefront instead of the side-cropped desktop file).
+  const [mobileImageFile, setMobileImageFile] = useState(null);
+  const [mobileImagePreview, setMobileImagePreview] = useState('');
+  const [mobileMediaPreviewType, setMobileMediaPreviewType] = useState('image');
+  const [clearMobileMedia, setClearMobileMedia] = useState(false);
 
   useEffect(() => {
     loadBanners();
@@ -89,6 +106,10 @@ export default function AdminBannersPage() {
     setImagePreview('');
     setMediaPreviewType('image');
     setClearMedia(false);
+    setMobileImageFile(null);
+    setMobileImagePreview('');
+    setMobileMediaPreviewType('image');
+    setClearMobileMedia(false);
     setEditing(null);
   };
 
@@ -115,6 +136,11 @@ export default function AdminBannersPage() {
     setImagePreview(type === 'video' ? (banner.videoUrl || '') : (banner.image || ''));
     setImageFile(null);
     setClearMedia(false);
+    const mobileType = mobileBannerMediaType(banner);
+    setMobileMediaPreviewType(mobileType);
+    setMobileImagePreview(mobileType === 'video' ? (banner.mobileVideoUrl || '') : (banner.mobileImage || ''));
+    setMobileImageFile(null);
+    setClearMobileMedia(false);
     setEditing(banner._id);
     setShowModal(true);
   };
@@ -143,6 +169,30 @@ export default function AdminBannersPage() {
     reader.readAsDataURL(file);
   };
 
+  const handleMobileImageChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const isVideo = file.type.startsWith('video/');
+    if (!isVideo && !file.type.startsWith('image/')) {
+      toast.error('Please choose an image or video file');
+      return;
+    }
+    if (isVideo && file.size > 50 * 1024 * 1024) {
+      toast.error('Video must be 50MB or smaller');
+      return;
+    }
+    if (!isVideo && file.size > 10 * 1024 * 1024) {
+      toast.error('Image must be 10MB or smaller');
+      return;
+    }
+    setMobileImageFile(file);
+    setMobileMediaPreviewType(isVideo ? 'video' : 'image');
+    setClearMobileMedia(false);
+    const reader = new FileReader();
+    reader.onloadend = () => setMobileImagePreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
@@ -160,6 +210,8 @@ export default function AdminBannersPage() {
       if (form.endDate) formData.append('endDate', form.endDate);
       if (imageFile) formData.append('media', imageFile);
       if (!imageFile && clearMedia) formData.append('clearMedia', 'true');
+      if (mobileImageFile) formData.append('mobileMedia', mobileImageFile);
+      if (!mobileImageFile && clearMobileMedia) formData.append('clearMobileMedia', 'true');
 
       if (editing) {
         await api.updateBanner(editing, formData);
@@ -347,6 +399,12 @@ export default function AdminBannersPage() {
                     <Calendar size={12} />
                     Sort: {banner.sortOrder}
                   </span>
+                  {hasMobileBannerMedia(banner) && (
+                    <span className="flex items-center gap-1 text-emerald-400" title="Separate mobile artwork uploaded — phones show it instead of the cropped desktop file">
+                      <Smartphone size={12} />
+                      Mobile image
+                    </span>
+                  )}
                 </div>
 
                 {/* Date Range */}
@@ -466,7 +524,10 @@ export default function AdminBannersPage() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-neutral-300 mb-1.5">
-                    Position <span className="text-red-400">*</span>
+                    Position <span className="text-red-400">*</span>{' '}
+                    <span className="text-neutral-500 font-normal">
+                      — {(POSITION_SIZE_GUIDE[form.position] || POSITION_SIZE_GUIDE.hero)}
+                    </span>
                   </label>
                   <select
                     value={form.position}
@@ -603,6 +664,72 @@ export default function AdminBannersPage() {
                           type="file"
                           accept="image/*,video/*"
                           onChange={handleImageChange}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                    <p className="text-xs text-neutral-500">Images: PNG, JPG, GIF, WebP up to 10MB · Videos: MP4, WebM up to 50MB</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Mobile Image/Video Upload (optional) */}
+              <div>
+                <label className="block text-sm font-medium text-neutral-300 mb-1.5">
+                  Mobile Image or Video <span className="text-neutral-500 font-normal">(optional — phones only)</span>
+                </label>
+                <p className="text-xs text-neutral-500 mb-2">
+                  Wide desktop artwork loses both side edges on phones. Upload a portrait version here and phones will show it
+                  instead — without one, phones show the full desktop image uncropped (letterboxed). Recommended mobile size:{' '}
+                  {(POSITION_SIZE_GUIDE[form.position] || POSITION_SIZE_GUIDE.hero).split('· ')[1] || POSITION_SIZE_GUIDE.hero}
+                </p>
+                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-neutral-700 border-dashed rounded-lg hover:border-neutral-600 transition-colors">
+                  <div className="space-y-2 text-center">
+                    {mobileImagePreview ? (
+                      <div className="relative">
+                        {mobileMediaPreviewType === 'video' ? (
+                          <video
+                            src={mobileImagePreview.startsWith('http') || mobileImagePreview.startsWith('data:') || mobileImagePreview.startsWith('blob:') ? mobileImagePreview : `${UPLOAD_URL}${mobileImagePreview}`}
+                            className="mx-auto h-32 w-auto max-w-full rounded-lg object-cover"
+                            controls
+                            muted
+                            loop
+                            playsInline
+                          />
+                        ) : (
+                          <img
+                            src={mobileImagePreview.startsWith('http') || mobileImagePreview.startsWith('data:') || mobileImagePreview.startsWith('blob:') ? mobileImagePreview : `${UPLOAD_URL}${mobileImagePreview}`}
+                            alt="Mobile preview"
+                            className="mx-auto h-32 w-auto rounded-lg object-cover"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMobileImagePreview('');
+                            setMobileImageFile(null);
+                            setMobileMediaPreviewType('image');
+                            if (editing) setClearMobileMedia(true);
+                          }}
+                          className="absolute -top-2 -right-2 p-1 bg-red-500 rounded-full text-white hover:bg-red-600"
+                          title="Remove mobile media"
+                        >
+                          <X size={14} />
+                        </button>
+                        <p className="text-[11px] text-neutral-400 mt-1 flex items-center justify-center gap-1">
+                          {mobileMediaPreviewType === 'video' ? <><Film size={12} /> Mobile video — phones only, autoplays muted & loops</> : <><Smartphone size={12} /> Mobile image — phones only</>}
+                        </p>
+                      </div>
+                    ) : (
+                      <Smartphone className="mx-auto h-10 w-10 text-neutral-500" />
+                    )}
+                    <div className="flex text-sm text-neutral-400 justify-center">
+                      <label className="relative cursor-pointer rounded-md font-medium text-primary-400 hover:text-primary-300">
+                        <span>Upload mobile image or video</span>
+                        <input
+                          type="file"
+                          accept="image/*,video/*"
+                          onChange={handleMobileImageChange}
                           className="sr-only"
                         />
                       </label>

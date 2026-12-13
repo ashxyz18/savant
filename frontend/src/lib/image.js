@@ -8,6 +8,22 @@ export const getImageUrl = (img) => {
   return `${UPLOAD_URL}${img}`;
 };
 
+// A usable image reference: absolute URL (or data/blob/local upload path)
+// with more than a stray character. Guards galleries against legacy
+// corrupted entries such as "[" or "]" that older uploads may have stored.
+export const isUsableImageRef = (v) =>
+  typeof v === 'string' &&
+  v.trim().length > 1 &&
+  (v.startsWith('http') || v.startsWith('/uploads/') || v.startsWith('data:image/') || v.startsWith('blob:'));
+
+// Gallery images filtered to usable references only (drops legacy junk
+// entries so a broken first item can't hide the real photos).
+export const usableImages = (list) =>
+  (Array.isArray(list) ? list : []).filter(isUsableImageRef);
+
+// First usable gallery image (raw value, before getImageUrl) or ''.
+export const primaryImageOf = (product) => usableImages(product?.images)[0] || '';
+
 export const getLogoUrl = (logo) => {
   if (!logo) return '';
   if (logo.startsWith('http')) return logo;
@@ -73,6 +89,22 @@ export const bannerMediaType = (banner) => {
   if (banner.videoUrl && VIDEO_EXT.test(String(banner.videoUrl))) return 'video';
   return 'image';
 };
+
+// Optional portrait artwork uploaded just for phones (Admin → Banners →
+// "Mobile image/video"). Wide desktop banners cropped on portrait screens
+// lose both side edges, so banners may carry a second, mobile-sized file
+// that the storefront swaps in below the sm breakpoint. Shape mirrors the
+// desktop fields: `mobileMediaType` ('image' | 'video'), `mobileImage`,
+// `mobileVideoUrl` — all optional, legacy banners simply omit them.
+export const mobileBannerMediaType = (banner) => {
+  if (!banner) return 'image';
+  if (banner.mobileMediaType === 'video' && banner.mobileVideoUrl) return 'video';
+  if (banner.mobileVideoUrl && VIDEO_EXT.test(String(banner.mobileVideoUrl))) return 'video';
+  return 'image';
+};
+
+export const hasMobileBannerMedia = (banner) =>
+  Boolean(banner?.mobileImage || banner?.mobileVideoUrl);
 
 export const isBannerLive = (b) => {
   if (!b) return false;

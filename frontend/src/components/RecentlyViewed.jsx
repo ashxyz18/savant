@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Clock, ArrowRight, X } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
-import { getImageUrl } from '../lib/image';
+import { getImageUrl, primaryImageOf } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import api from '../lib/api';
 import { formatBDT } from '../lib/format';
@@ -94,9 +94,9 @@ const RecentlyViewed = () => {
             >
               <div className="bg-white  rounded-xl border border-neutral-200  overflow-hidden hover:shadow-lg hover:-translate-y-1 hover:border-neutral-300 transition-all duration-400">
                 <div className="aspect-square bg-neutral-50  overflow-hidden relative">
-                  {product.images && product.images[0] ? (
+                  {primaryImageOf(product) ? (
                     <Image
-                      src={getImageUrl(product.images[0])}
+                      src={getImageUrl(primaryImageOf(product))}
                       alt={product.name}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 16vw"

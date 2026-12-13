@@ -29,6 +29,33 @@ const uploadFilesToUrls = async (files) => {
   return results.map((r) => r.secure_url).filter(Boolean);
 };
 
+// Existing gallery URLs arrive from the admin form as a JSON string
+// (FormData). Spreading that string directly — [...existingImages] — splits
+// it into characters, corrupting the gallery (e.g. "[]" -> ["[", "]"]), which
+// then puts a broken image first on the product page. Always parse first,
+// and keep only entries that look like real image references (absolute URL
+// or an /uploads path), dropping stray characters/empties.
+const isUsableImageRef = (v) =>
+  typeof v === 'string' &&
+  v.trim().length > 1 &&
+  (v.startsWith('http') || v.startsWith('/uploads/') || v.startsWith('data:image/'));
+
+const parseExistingImages = (value) => {
+  let list = [];
+  if (Array.isArray(value)) list = value;
+  else if (typeof value === 'string' && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      list = Array.isArray(parsed) ? parsed : [parsed];
+    } catch {
+      list = value.split(',').map((s) => s.trim());
+    }
+  }
+  return list.filter(isUsableImageRef);
+};
+
+const sanitizeImageList = (list) => (Array.isArray(list) ? list : []).filter(isUsableImageRef);
+
 // Colors arrive as legacy strings or { name, hex, image | imageIndex } objects.
 // imageIndex points into the colorImages uploads (submission order).
 const resolveColors = async (colors, colorFiles) => {
@@ -264,18 +291,20 @@ export const createProduct = async (req, res) => {
     // Handle uploaded images
     const { gallery: galleryFiles, colorImages: createColorFiles } = filesByField(req);
     if (galleryFiles.length > 0) {
-      productData.images = await uploadFilesToUrls(galleryFiles);
+      productData.images = [
+        ...parseExistingImages(req.body.existingImages),
+        ...(await uploadFilesToUrls(galleryFiles)),
+      ];
     } else if (req.body.images) {
-      productData.images = Array.isArray(req.body.images) ? req.body.images : [req.body.images];
+      productData.images = parseExistingImages(req.body.images);
     } else if (req.body.existingImages) {
       // Duplicate-product flow reuses the source product's image URLs.
-      try {
-        const parsed = JSON.parse(req.body.existingImages);
-        productData.images = Array.isArray(parsed) ? parsed : [];
-      } catch {
-        productData.images = [];
-      }
+      productData.images = parseExistingImages(req.body.existingImages);
     }
+    if (Array.isArray(productData.images)) {
+      productData.images = sanitizeImageList(productData.images);
+    }
+    delete productData.existingImages;
 
     // Parse colors if sent as string
     if (typeof productData.colors === 'string') {
@@ -408,11 +437,21 @@ export const updateProduct = async (req, res) => {
         .replace(/(^-|-$)/g, '');
     }
 
-    // Handle uploaded images
+    // Handle uploaded images. `existingImages` arrives as a JSON string from
+    // FormData — parse it (never spread the raw string, which would split it
+    // into characters and corrupt the gallery).
     const { gallery: updateGalleryFiles, colorImages: updateColorFiles } = filesByField(req);
+    const keptImages = parseExistingImages(productData.existingImages);
     if (updateGalleryFiles.length > 0) {
       const newImages = await uploadFilesToUrls(updateGalleryFiles);
-      productData.images = [...(productData.existingImages || []), ...newImages];
+      productData.images = [...keptImages, ...newImages];
+    } else if (productData.existingImages !== undefined) {
+      // Form resubmitted without new files (e.g. price/stock edit): keep the
+      // submitted gallery so removed photos stay removed, never the raw string.
+      productData.images = keptImages;
+    }
+    if (Array.isArray(productData.images)) {
+      productData.images = sanitizeImageList(productData.images);
     }
 
     // Parse colors if sent as string

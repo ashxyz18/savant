@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
+import { primaryImageOf } from '../../../lib/image';
 import { printBarcodeLabel } from '../../../lib/barcode';
 import { SkeletonRows } from '../../../components/admin/Skeleton';
 import { 
@@ -401,8 +402,8 @@ export default function AdminInventoryPage() {
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-12 h-12 bg-neutral-800 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
-                            {product.images && product.images[0] ? (
-                              <img src={product.images[0].startsWith('http') ? product.images[0] : `${UPLOAD_URL}${product.images[0]}`} alt="" className="w-full h-full object-cover" />
+                            {primaryImageOf(product) ? (
+                              <img src={primaryImageOf(product).startsWith('http') ? primaryImageOf(product) : `${UPLOAD_URL}${primaryImageOf(product)}`} alt="" className="w-full h-full object-cover" />
                             ) : (
                               <span className="text-lg font-bold text-neutral-500">{product.name?.charAt(0) || 'R'}</span>
                             )}

@@ -110,7 +110,7 @@ const Hero = () => {
               className={`absolute inset-0 transition-opacity duration-700 ${i === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
               aria-hidden={i !== heroIndex}
             >
-              <BannerMedia banner={b} sizes="100vw" priority={i === 0} className="object-cover object-center h-full w-full" />
+              <BannerMedia banner={b} sizes="100vw" priority={i === 0} className="object-cover object-center h-full w-full" mobileClassName="object-cover object-center h-full w-full" />
             </div>
           ))
         ) : (

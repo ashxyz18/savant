@@ -34,7 +34,13 @@ class ApiClient {
     }
 
     try {
-      const response = await fetch(url, config);
+      // Always revalidate GETs: browsers otherwise heuristically cache API
+      // JSON, so a just-updated product can keep showing its previous data.
+      const response = await fetch(url, {
+        cache: 'no-store',
+        ...config,
+        headers: { ...(config.headers || {}), 'Cache-Control': 'no-cache' },
+      });
       const data = await response.json();
 
       if (!response.ok) {

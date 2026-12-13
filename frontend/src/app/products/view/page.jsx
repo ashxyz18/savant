@@ -7,7 +7,7 @@ import api from '../../../lib/api';
 import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
-import { getImageUrl, colorImageOf } from '../../../lib/image';
+import { getImageUrl, colorImageOf, usableImages, primaryImageOf } from '../../../lib/image';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
 import {
@@ -83,11 +83,14 @@ function ProductDetailPage() {
   const isWishlisted = product ? wishlistHas(product._id) : false;
 
   // Picking a colour with its own picture swaps the gallery to that picture.
+  // Gallery is filtered to usable URLs first so any legacy corrupted entries
+  // (e.g. "[" / "]" from an old upload bug) can't become the broken main image.
+  const galleryImages = usableImages(product?.images);
   const selectedColorObj = product?.colors?.[selectedColor];
   const selectedColorImage = selectedColorObj && typeof selectedColorObj === 'object' ? selectedColorObj.image : null;
   const mainImage = colorImageActive && selectedColorImage
     ? selectedColorImage
-    : product?.images?.[activeImage];
+    : galleryImages[activeImage] || galleryImages[0];
 
   const selectColor = (idx) => {
     setSelectedColor(idx);
@@ -126,7 +129,7 @@ function ProductDetailPage() {
       setLoading(true);
       const data = await api.getProduct(id);
       setProduct(data);
-      if (data.images && data.images.length > 0) {
+      if (usableImages(data.images).length > 0) {
         setActiveImage(0);
       }
       // If the first colour has its own picture, show it right away (live swaps
@@ -290,9 +293,9 @@ function ProductDetailPage() {
             </div>
 
             {/* Gallery Thumbnails */}
-            {((product.images && product.images.length > 1) || (selectedColorImage && !(product.images || []).includes(selectedColorImage))) && (
+            {((galleryImages.length > 1) || (selectedColorImage && !galleryImages.includes(selectedColorImage))) && (
               <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
-                {selectedColorImage && !(product.images || []).includes(selectedColorImage) && (
+                {selectedColorImage && !galleryImages.includes(selectedColorImage) && (
                   <button
                     type="button"
                     onClick={() => setColorImageActive(true)}
@@ -312,9 +315,9 @@ function ProductDetailPage() {
                     />
                   </button>
                 )}
-                {product.images.map((img, idx) => (
+                {galleryImages.map((img, idx) => (
                   <button
-                    key={idx}
+                    key={`${img}-${idx}`}
                     onClick={() => { setActiveImage(idx); setColorImageActive(false); }}
                     className={`flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all relative ${
                       activeImage === idx && !colorImageActive
@@ -715,9 +718,9 @@ function ProductDetailPage() {
               </div>
             )}
 
-            {((product.images && product.images.length > 1) || (selectedColorImage && !(product.images || []).includes(selectedColorImage))) && (
+            {((galleryImages.length > 1) || (selectedColorImage && !galleryImages.includes(selectedColorImage))) && (
               <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-3">
-                {selectedColorImage && !(product.images || []).includes(selectedColorImage) && (
+                {selectedColorImage && !galleryImages.includes(selectedColorImage) && (
                   <button
                     type="button"
                     onClick={() => setColorImageActive(true)}
@@ -734,9 +737,9 @@ function ProductDetailPage() {
                     />
                   </button>
                 )}
-                {product.images.map((img, idx) => (
+                {galleryImages.map((img, idx) => (
                   <button
-                    key={idx}
+                    key={`${img}-${idx}`}
                     onClick={() => { setActiveImage(idx); setColorImageActive(false); }}
                     className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${activeImage === idx && !colorImageActive
                       ? 'border-white' : 'border-white/30 hover:border-white/60'}`}

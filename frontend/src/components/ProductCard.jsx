@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Heart, ShoppingCart, Eye, Check, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
-import { getImageUrl } from '../lib/image';
+import { getImageUrl, usableImages } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
 import toast from 'react-hot-toast';
@@ -68,10 +68,13 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
     : 0, [product.originalPrice, product.price]);
   const isOutOfStock = !product.stock;
 
-  const hasSecondImage = useMemo(() => product.images && product.images.length > 1, [product.images]);
+  // Drop legacy corrupted gallery entries (e.g. "[" / "]") so the card never
+  // renders a broken first photo while real uploads sit later in the array.
+  const galleryImages = useMemo(() => usableImages(product.images), [product.images]);
+  const hasSecondImage = galleryImages.length > 1;
 
-  const primaryImageUrl = useMemo(() => getImageUrl(product.images?.[0]), [product.images]);
-  const secondaryImageUrl = useMemo(() => getImageUrl(product.images?.[1]), [product.images]);
+  const primaryImageUrl = useMemo(() => getImageUrl(galleryImages[0]), [galleryImages]);
+  const secondaryImageUrl = useMemo(() => getImageUrl(galleryImages[1]), [galleryImages]);
 
   const handleWishlist = useCallback((e) => {
     e.stopPropagation();
@@ -112,7 +115,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
       onClick={handleCardClick}
     >
       <div className="relative aspect-square bg-neutral-50 overflow-hidden">
-        {product.images && product.images.length > 0 ? (
+        {galleryImages.length > 0 ? (
           <>
             {/* object-contain: whole photo always visible, never cropped.
                 New uploads are pre-normalized to squares on the server. */}

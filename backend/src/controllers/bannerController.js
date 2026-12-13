@@ -11,6 +11,14 @@ const uploadedBannerFile = (req) => {
   return req.files?.media?.[0] || req.files?.video?.[0] || req.files?.image?.[0] || null;
 };
 
+// Optional phone-only artwork (`mobileMedia` upload), mirroring the desktop
+// fields so the storefront can swap it in below the sm breakpoint instead of
+// cropping the wide desktop file on both sides.
+const uploadedMobileBannerFile = (req) => {
+  if (Array.isArray(req.files)) return null;
+  return req.files?.mobileMedia?.[0] || null;
+};
+
 const mediaTypeOfFile = (file) => (file?.mimetype?.startsWith('video/') ? 'video' : 'image');
 
 // FormData serializes booleans/numbers to strings. Normalize on write so
@@ -79,6 +87,22 @@ export const createBanner = async (req, res) => {
       bannerData.mediaType = bannerData.mediaType === 'video' && bannerData.videoUrl ? 'video' : 'image';
     }
 
+    const mobileFile = uploadedMobileBannerFile(req);
+    if (mobileFile) {
+      const result = await uploadToCloudinary(mobileFile);
+      const type = mediaTypeOfFile(mobileFile);
+      bannerData.mobileMediaType = type;
+      if (type === 'video') {
+        bannerData.mobileVideoUrl = result.secure_url;
+        bannerData.mobileImage = '';
+      } else {
+        bannerData.mobileImage = result.secure_url;
+        bannerData.mobileVideoUrl = '';
+      }
+    } else {
+      bannerData.mobileMediaType = bannerData.mobileMediaType === 'video' && bannerData.mobileVideoUrl ? 'video' : 'image';
+    }
+
     const banner = await Banner.create(bannerData);
     logAudit(req, { action: 'banner.create', entityType: 'banner', entityId: banner._id, entityLabel: bannerLabel(banner), changes: { position: banner.position, isActive: banner.isActive } });
     res.status(201).json(banner);
@@ -92,6 +116,8 @@ export const updateBanner = async (req, res) => {
     const bannerData = coerceBannerFields({ ...req.body });
     const clearMedia = bannerData.clearMedia === true || bannerData.clearMedia === 'true';
     delete bannerData.clearMedia;
+    const clearMobileMedia = bannerData.clearMobileMedia === true || bannerData.clearMobileMedia === 'true';
+    delete bannerData.clearMobileMedia;
 
     const file = uploadedBannerFile(req);
     if (file) {
@@ -114,6 +140,31 @@ export const updateBanner = async (req, res) => {
       delete bannerData.mediaType;
       delete bannerData.videoUrl;
       delete bannerData.image;
+    }
+
+    // Phone-only artwork follows the same rules as the desktop media above:
+    // a new upload replaces it, clearMobileMedia removes it, and with neither
+    // the stored fields are dropped so the existing file is kept untouched.
+    const mobileFile = uploadedMobileBannerFile(req);
+    if (mobileFile) {
+      const result = await uploadToCloudinary(mobileFile);
+      const type = mediaTypeOfFile(mobileFile);
+      bannerData.mobileMediaType = type;
+      if (type === 'video') {
+        bannerData.mobileVideoUrl = result.secure_url;
+        bannerData.mobileImage = '';
+      } else {
+        bannerData.mobileImage = result.secure_url;
+        bannerData.mobileVideoUrl = '';
+      }
+    } else if (clearMobileMedia) {
+      bannerData.mobileMediaType = 'image';
+      bannerData.mobileVideoUrl = '';
+      bannerData.mobileImage = '';
+    } else {
+      delete bannerData.mobileMediaType;
+      delete bannerData.mobileVideoUrl;
+      delete bannerData.mobileImage;
     }
 
     const banner = await Banner.findByIdAndUpdate(

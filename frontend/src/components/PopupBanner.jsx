@@ -69,13 +69,13 @@ export default function PopupBanner() {
         </button>
         {(banner.image || banner.videoUrl) && (
           <div
-            className={`relative h-48 ${banner.link ? 'cursor-pointer' : ''}`}
+            className={`relative aspect-[16/9] sm:h-48 sm:aspect-auto ${banner.link ? 'cursor-pointer' : ''}`}
             onClick={banner.link ? handleClick : undefined}
             role={banner.link ? 'link' : undefined}
             aria-label={banner.link ? (banner.title || 'Promotion') : undefined}
             title={banner.link ? 'Open promotion' : undefined}
           >
-            <BannerMedia banner={banner} sizes="(max-width: 640px) 100vw, 448px" className="object-cover h-full w-full" />
+            <BannerMedia banner={banner} sizes="(max-width: 640px) 100vw, 448px" className="object-cover h-full w-full" mobileClassName="object-cover object-center h-full w-full" />
           </div>
         )}
         <div className="p-6 sm:p-8 text-center">

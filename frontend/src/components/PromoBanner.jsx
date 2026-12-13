@@ -58,12 +58,12 @@ export default function PromoBanner({ onShopSale }) {
       <div className="container">
         {hasMedia ? (
           <div
-            className={`group relative overflow-hidden rounded-3xl h-72 sm:h-96 bg-primary-950 ${banner.link ? 'cursor-pointer' : ''}`}
+            className={`group relative overflow-hidden rounded-3xl aspect-[4/3] sm:aspect-auto sm:h-96 bg-primary-950 ${banner.link ? 'cursor-pointer' : ''}`}
             onClick={banner.link ? handleClick : undefined}
             role={banner.link ? 'link' : undefined}
             aria-label={banner.link ? (title || 'Promotion') : undefined}
           >
-            <BannerMedia key={banner._id || bannerIndex} banner={banner} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover h-full w-full" />
+            <BannerMedia key={banner._id || bannerIndex} banner={banner} sizes="(max-width: 1280px) 100vw, 1280px" className="object-cover h-full w-full" mobileClassName="object-cover object-center h-full w-full" />
             {/* No gradient/blur over uploaded banner media — text (only when
                 the admin filled it in) sits directly on the image. */}
             {hasText && (
