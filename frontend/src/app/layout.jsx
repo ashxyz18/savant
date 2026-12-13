@@ -1,5 +1,6 @@
 import './globals.css'
 import { Providers } from './providers'
+import MetaPixel, { META_PIXEL_ID } from '../components/MetaPixel'
 
 // Fonts are loaded via <link> below (not next/font) so the production build
 // never depends on fetching Google Fonts at build time — that fetch is what
@@ -42,6 +43,18 @@ export default function RootLayout({ children }) {
       </head>
       <body className="font-sans bg-neutral-50 text-neutral-900 antialiased  ">
         <Providers>{children}</Providers>
+        {/* Meta Pixel: base snippet + PageView on client-side navigations */}
+        <MetaPixel />
+        <noscript>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            height="1"
+            width="1"
+            style={{ display: 'none' }}
+            src={`https://www.facebook.com/tr?id=${META_PIXEL_ID}&ev=PageView&noscript=1`}
+            alt=""
+          />
+        </noscript>
       </body>
     </html>
   )
