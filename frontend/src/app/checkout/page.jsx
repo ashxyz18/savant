@@ -44,8 +44,10 @@ export default function CheckoutPage() {
     country: 'Bangladesh',
   });
 
+  // Online payment is temporarily turned off (SSLCommerz code is kept in
+  // the backend for re-enabling later). COD is the only checkout option.
   const [payment, setPayment] = useState({
-    method: 'card',
+    method: 'cod',
     cardNumber: '',
     cardName: '',
     expiry: '',
@@ -150,7 +152,9 @@ export default function CheckoutPage() {
       const order = await api.createOrder(orderData);
       clearCart();
 
-      // SSLCOMMERZ returns a hosted gateway URL — redirect the browser there.
+      // Kept for when online payment is re-enabled: an SSLCommerz order
+      // returns a hosted gateway URL and the browser redirects there.
+      // (Online payment is currently off — see the COD-only guard above.)
       if (order.paymentUrl) {
         window.location.href = order.paymentUrl;
         return;
@@ -258,7 +262,7 @@ export default function CheckoutPage() {
         <div className="flex items-center justify-center gap-4 mb-10">
           {[
             { num: 1, label: 'Shipping' },
-            { num: 2, label: 'Payment' },
+            { num: 2, label: 'Delivery Payment' },
           ].map((s) => (
             <div key={s.num} className="flex items-center gap-2">
               <div
@@ -492,7 +496,7 @@ export default function CheckoutPage() {
                     }}
                     className="px-8 py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg transition-colors"
                   >
-                    Continue to Payment
+                    Continue to Delivery
                   </button>
                 </div>
               </div>
@@ -502,29 +506,14 @@ export default function CheckoutPage() {
               <div className="space-y-6">
                 <div className="bg-white  rounded-xl border border-neutral-200  p-6">
                   <div className="flex items-center gap-2 mb-6">
-                    <CreditCard size={20} className="text-primary-400" />
+                    <Truck size={20} className="text-primary-400" />
                     <h2 className="text-lg font-bold text-neutral-900 ">Payment Method</h2>
                   </div>
 
+                  {/* Online payment is temporarily off: Cash on Delivery is
+                      the only option. Re-enable the card/SSLCommerz radios
+                      here (backend kept intact) when payments resume. */}
                   <div className="space-y-3">
-                    <label
-                      className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
-                        payment.method === 'card'
-                          ? 'border-primary-500 bg-primary-50'
-                          : 'border-neutral-200  hover:border-neutral-300'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="method"
-                        value="card"
-                        checked={payment.method === 'card'}
-                        onChange={handlePaymentChange}
-                        className="text-primary-400 focus:ring-primary-500"
-                      />
-                      <CreditCard size={20} className="text-neutral-600" />
-                      <span className="font-medium text-neutral-800">Credit / Debit Card</span>
-                    </label>
                     <label
                       className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
                         payment.method === 'cod'
@@ -542,91 +531,10 @@ export default function CheckoutPage() {
                       />
                       <Truck size={20} className="text-neutral-600" />
                       <span className="font-medium text-neutral-800">Cash on Delivery</span>
-                    </label>
-                    <label
-                      className={`flex items-center gap-3 p-4 border rounded-lg cursor-pointer transition-colors ${
-                        payment.method === 'sslcommerz'
-                          ? 'border-primary-500 bg-primary-50'
-                          : 'border-neutral-200  hover:border-neutral-300'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="method"
-                        value="sslcommerz"
-                        checked={payment.method === 'sslcommerz'}
-                        onChange={handlePaymentChange}
-                        className="text-primary-400 focus:ring-primary-500"
-                      />
-                      <CreditCard size={20} className="text-neutral-600" />
-                      <span className="font-medium text-neutral-800">Online Payment (bKash, Nagad, Card)</span>
+                      <span className="ml-auto text-xs text-neutral-500">Pay when your order arrives</span>
                     </label>
                   </div>
 
-                  {payment.method === 'card' && (
-                    <div className="mt-6 space-y-4">
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                          Card Number
-                        </label>
-                        <div className="relative">
-                          <Lock size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-                          <input
-                            type="text"
-                            name="cardNumber"
-                            value={payment.cardNumber}
-                            onChange={handlePaymentChange}
-                            className="w-full pl-9 pr-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
-                            placeholder="1234 5678 9012 3456"
-                            maxLength={19}
-                          />
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                          Name on Card
-                        </label>
-                        <input
-                          type="text"
-                          name="cardName"
-                          value={payment.cardName}
-                          onChange={handlePaymentChange}
-                          className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
-                          placeholder="John Doe"
-                        />
-                      </div>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                            Expiry Date
-                          </label>
-                          <input
-                            type="text"
-                            name="expiry"
-                            value={payment.expiry}
-                            onChange={handlePaymentChange}
-                            className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
-                            placeholder="MM/YY"
-                            maxLength={5}
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-sm font-medium text-neutral-700 mb-1.5">
-                            CVV
-                          </label>
-                          <input
-                            type="text"
-                            name="cvv"
-                            value={payment.cvv}
-                            onChange={handlePaymentChange}
-                            className="w-full px-3 py-2.5 border border-neutral-200  rounded-lg text-sm focus:outline-none focus:border-primary-500"
-                            placeholder="123"
-                            maxLength={4}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
 
                 <div className="bg-white  rounded-xl border border-neutral-200  p-6">
@@ -783,7 +691,7 @@ export default function CheckoutPage() {
 
               <div className="mt-6 flex items-center gap-2 text-xs text-neutral-500 bg-neutral-50  p-3 rounded-lg">
                 <Shield size={14} className="text-green-500 flex-shrink-0" />
-                Your payment information is encrypted and secure.
+                Pay in cash when your order is delivered. No advance payment needed.
               </div>
             </div>
           </div>

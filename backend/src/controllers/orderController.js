@@ -186,7 +186,17 @@ export const getOrder = async (req, res) => {
 
 export const createOrder = async (req, res) => {
   try {
-    const { items, shippingAddress, paymentMethod, couponCode } = req.body;
+    const { items, shippingAddress, couponCode } = req.body;
+
+    // Online payment is temporarily turned off (the SSLCommerz integration
+    // and payment callbacks below are kept intact for when it is re-enabled).
+    // Cash on Delivery is the only storefront payment method for now.
+    const ONLINE_PAYMENT_METHODS = ['sslcommerz', 'card', 'bkash', 'nagad', 'online'];
+    const requestedPaymentMethod = String(req.body.paymentMethod || 'cod').trim().toLowerCase();
+    if (ONLINE_PAYMENT_METHODS.includes(requestedPaymentMethod)) {
+      return res.status(400).json({ message: 'Online payment is currently unavailable. Please choose Cash on Delivery.' });
+    }
+    const paymentMethod = 'cod';
 
     // Require a phone number and a complete shipping address before any order
     // can be placed. This is enforced server-side so it cannot be bypassed
