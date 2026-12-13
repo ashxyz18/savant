@@ -4,12 +4,31 @@ import { logAudit } from '../utils/audit.js';
 
 const bannerLabel = (b) => `${b?.title || 'Banner'} (${b?.position || '?'})`;
 
+// FormData serializes booleans/numbers to strings. Normalize on write so
+// storefront filters (isActive=true, numeric sortOrder) always match, and
+// tolerate legacy string values on read.
+const coerceBannerFields = (data) => {
+  const out = { ...data };
+  if (out.isActive !== undefined) out.isActive = out.isActive === true || out.isActive === 'true';
+  if (out.sortOrder !== undefined && out.sortOrder !== '') out.sortOrder = Number(out.sortOrder);
+  for (const f of ['title', 'subtitle', 'description', 'link', 'buttonText', 'position']) {
+    if (typeof out[f] === 'string') out[f] = out[f].trim();
+  }
+  if (out.position) out.position = out.position.toLowerCase();
+  for (const f of ['startDate', 'endDate']) {
+    if (out[f] !== undefined && out[f] !== '' && out[f] !== null) out[f] = new Date(out[f]);
+  }
+  return out;
+};
+
 export const getBanners = async (req, res) => {
   try {
     const { position, isActive } = req.query;
     const filter = {};
     if (position) filter.position = position;
-    if (isActive !== undefined) filter.isActive = isActive === 'true';
+    // Accept both stored forms (legacy string "true" rows + new booleans).
+    if (isActive === 'true' || isActive === true) filter.isActive = { $in: [true, 'true'] };
+    else if (isActive === 'false' || isActive === false) filter.isActive = { $in: [false, 'false'] };
 
     const banners = await Banner.find(filter).sort({ sortOrder: 1, createdAt: -1 });
     res.json(banners);
@@ -32,7 +51,7 @@ export const getBanner = async (req, res) => {
 
 export const createBanner = async (req, res) => {
   try {
-    const bannerData = { ...req.body };
+    const bannerData = coerceBannerFields({ ...req.body });
 
     if (req.file) {
       const result = await uploadToCloudinary(req.file);
@@ -49,7 +68,7 @@ export const createBanner = async (req, res) => {
 
 export const updateBanner = async (req, res) => {
   try {
-    const bannerData = { ...req.body };
+    const bannerData = coerceBannerFields({ ...req.body });
 
     if (req.file) {
       const result = await uploadToCloudinary(req.file);
