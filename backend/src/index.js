@@ -22,6 +22,7 @@ import notificationRoutes from './routes/notificationRoutes.js';
 import auditRoutes from './routes/auditRoutes.js';
 import customerRoutes from './routes/customerRoutes.js';
 import couponRoutes from './routes/couponRoutes.js';
+import adRoutes from './routes/adRoutes.js';
 
 dotenv.config();
 
@@ -64,6 +65,7 @@ app.use('/api/notifications', notificationRoutes);
 app.use('/api/audit-logs', auditRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/coupons', couponRoutes);
+app.use('/api/ads', adRoutes);
 
 // Root route — used by Elastic Beanstalk / load-balancer health checks.
 app.get('/', (req, res) => {

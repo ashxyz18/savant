@@ -320,6 +320,35 @@ class ApiClient {
     return this.post('/coupons/validate', data);
   }
 
+  // Ads Manager (marketing campaigns)
+  getCampaigns(params = {}) {
+    return this.get('/ads', params);
+  }
+
+  getCampaignSummary() {
+    return this.get('/ads/summary');
+  }
+
+  createCampaign(data) {
+    return this.post('/ads', data);
+  }
+
+  updateCampaign(id, data) {
+    return this.put(`/ads/${id}`, data);
+  }
+
+  deleteCampaign(id) {
+    return this.delete(`/ads/${id}`);
+  }
+
+  setCampaignStatus(id, status) {
+    return this.patch(`/ads/${id}/status`, { status });
+  }
+
+  postCampaign(id) {
+    return this.post(`/ads/${id}/post`);
+  }
+
   // Categories
   getCategories() {
     return this.get('/categories');

@@ -29,6 +29,7 @@ import {
   Users,
   BadgePercent,
   ScrollText,
+  Megaphone,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -56,6 +57,7 @@ const NAV_GROUPS = [
       { label: 'Brands', icon: Award, href: '/admin/brands' },
       { label: 'Categories', icon: Tags, href: '/admin/categories' },
       { label: 'Coupons', icon: BadgePercent, href: '/admin/coupons' },
+      { label: 'Ads Manager', icon: Megaphone, href: '/admin/ads' },
     ],
   },
   {
