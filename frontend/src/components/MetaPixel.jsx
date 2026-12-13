@@ -7,17 +7,12 @@ import PixelPageViewTracker from './PixelPageViewTracker';
 // into the HTML on every page via next/script, and PixelPageViewTracker
 // (client) fires PageView on subsequent navigations. The noscript <img>
 // fallback lives in the root layout next to this component.
-const PIXEL_ID = '1155239563576805';
+const PIXEL_ID = '2195621334790297';
 
 export const META_PIXEL_ID = PIXEL_ID;
 
-// Event helper for other components (e.g. checkout can fire
-// trackMetaPixel('Purchase', { ... })). No-ops until the pixel has loaded.
-export function trackMetaPixel(event, params) {
-  if (typeof window === 'undefined' || typeof window.fbq !== 'function') return;
-  if (params) window.fbq('track', event, params);
-  else window.fbq('track', event);
-}
+// trackMetaPixel(event, params) lives in lib/metaPixelTest.js — import it
+// from there in client components (this file is a server component).
 
 export default function MetaPixel() {
   return (
