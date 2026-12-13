@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { X, ShoppingCart, Heart, Truck, Shield, RotateCcw, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { getImageUrl, colorImageOf, usableImages } from '../lib/image';
+import { getImageUrl, colorImageOf, usableImages, availableStockForColor } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import api from '../lib/api';
 import { formatBDT } from '../lib/format';
@@ -60,6 +60,8 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   const galleryImages = usableImages(product?.images);
   const selectedColorObj = product?.colors?.[selectedColor];
   const selectedColorImage = selectedColorObj && typeof selectedColorObj === 'object' ? selectedColorObj.image : null;
+  const selectedStock = product ? availableStockForColor(product, selectedColor) : 0;
+  const outOfStock = selectedStock === 0;
   const mainImage = colorImageActive && selectedColorImage
     ? selectedColorImage
     : galleryImages[activeImage] || galleryImages[0];
@@ -109,7 +111,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   };
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product || outOfStock) return;
     const chosenColor = product.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
@@ -121,7 +123,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   };
 
   const handleBuyNow = () => {
-    if (!product) return;
+    if (!product || outOfStock) return;
     const chosenColor = product.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
@@ -231,6 +233,11 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
 
               <div className="flex items-center gap-2 mb-4">
                 <span className="text-sm text-neutral-500">Premium Quality Product</span>
+                {selectedStock === 0 ? (
+                  <span className="text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded">Out of stock{selectedColorObj ? ` (${typeof selectedColorObj === 'object' ? selectedColorObj.name : selectedColorObj})` : ''}</span>
+                ) : selectedStock <= 5 ? (
+                  <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">Only {selectedStock} left</span>
+                ) : null}
               </div>
 
               <div className="flex items-end gap-3 mb-4">
@@ -330,6 +337,11 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                             />
                           ) : null}
                           {colorName}
+                          {availableStockForColor(product, idx) !== (Number(product.stock) || 0) && (
+                            <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${availableStockForColor(product, idx) === 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                              {availableStockForColor(product, idx) === 0 ? 'out' : `×${availableStockForColor(product, idx)}`}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -340,13 +352,16 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
               <div className="flex items-center gap-3 mb-5">
                 <button
                   onClick={handleAddToCart}
-                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-semibold text-sm transition-all duration-300 ${
+                  disabled={outOfStock}
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-semibold text-sm transition-all duration-300 disabled:bg-neutral-300 disabled:cursor-not-allowed ${
                     addedToCart
                       ? 'bg-success-500 text-white'
                       : 'bg-neutral-900 text-white hover:bg-primary-900'
                   }`}
                 >
-                  {addedToCart ? (
+                  {outOfStock ? (
+                    'Out of Stock'
+                  ) : addedToCart ? (
                     <>
                       <Check className="w-4 h-4" />
                       Added!
@@ -373,9 +388,10 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
 
               <button
                 onClick={handleBuyNow}
-                className="w-full py-3 bg-primary-900 text-white rounded-lg font-semibold text-sm hover:bg-primary-800 transition-all duration-300 mb-5"
+                disabled={outOfStock}
+                className="w-full py-3 bg-primary-900 text-white rounded-lg font-semibold text-sm hover:bg-primary-800 transition-all duration-300 mb-5 disabled:bg-neutral-300 disabled:cursor-not-allowed"
               >
-                Buy Now
+                {outOfStock ? 'Out of Stock' : 'Buy Now'}
               </button>
 
               <div className="grid grid-cols-3 gap-3 pt-5 border-t border-neutral-200  mt-auto">

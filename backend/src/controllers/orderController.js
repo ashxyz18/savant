@@ -5,6 +5,35 @@ import { createNotification, notifyLowStock, getLowStockThreshold } from '../uti
 import { findValidCoupon, incrementCouponUsage } from './couponController.js';
 import { logAudit } from '../utils/audit.js';
 import { sendOrderStatusEmail } from '../utils/email.js';
+import { availableStockFor, colorOwnStock, productStockFromColors } from './productController.js';
+
+// Apply a stock delta (+/-) to one order line's colour: its own quantity when
+// the colour carries one (with the product total re-summed), otherwise the
+// shared product-level stock. Restocks (refunds/rollbacks) use +qty, orders -qty.
+const applyLineStockDelta = async (product, colorName, qty) => {
+  const delta = Number(qty) || 0;
+  if (!delta) return product;
+  let variantName = colorName || '';
+  let colors = Array.isArray(product.colors) ? product.colors.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : product.colors;
+  if (!variantName && Array.isArray(colors)) {
+    const first = colors.find((c) => typeof c === 'object' && colorOwnStock(c) !== null);
+    if (first) variantName = first.name || '';
+  }
+  if (variantName && Array.isArray(colors)) {
+    const idx = colors.findIndex((c) => (typeof c === 'string' ? c : c?.name || '') === variantName);
+    if (idx >= 0) {
+      const variant = typeof colors[idx] === 'string' ? { name: colors[idx] } : colors[idx];
+      const own = colorOwnStock(variant);
+      if (own !== null) {
+        variant.stock = Math.max(0, own + delta);
+        colors[idx] = variant;
+        const total = productStockFromColors({ colors });
+        return Product.findByIdAndUpdate(product._id, { colors, stock: total !== null ? total : product.stock }, { new: true });
+      }
+    }
+  }
+  return Product.findByIdAndUpdate(product._id, { stock: Math.max(0, (Number(product.stock) || 0) + delta) }, { new: true });
+};
 
 // Allowed order status flow. `refunded` is handled by the dedicated refund
 // endpoint (it may restock), never as a plain status change.
@@ -230,12 +259,17 @@ export const createOrder = async (req, res) => {
       if (!product) {
         return res.status(404).json({ message: `Product ${item.product} not found` });
       }
-      if (product.stock < item.quantity) {
-        return res.status(400).json({ message: `Insufficient stock for ${product.name}` });
+      item.selectedColor = item.selectedColor || item.color || '';
+      // Per-colour quantity: a colour with its own stock limits the order to
+      // THAT quantity; colours without one share the product-level stock.
+      const available = availableStockFor(product, item.selectedColor);
+      if (available < item.quantity) {
+        return res.status(400).json({
+          message: `Insufficient stock for ${product.name}${item.selectedColor ? ` (${item.selectedColor})` : ''}`,
+        });
       }
       item.price = product.price;
       item.name = product.name;
-      item.selectedColor = item.selectedColor || item.color || '';
       // Shopify-style: the order line keeps the picture of the chosen colour
       // variant when that colour has its own picture.
       const colorVariant = (product.colors || []).find(
@@ -249,10 +283,9 @@ export const createOrder = async (req, res) => {
       item.selectedSize = item.selectedSize || item.size || '';
       subtotal += product.price * item.quantity;
 
-      // Decrease stock
-      product.stock -= item.quantity;
-      await product.save();
-      deductedProducts.push(product);
+      // Decrease stock (the chosen colour's own quantity when it has one)
+      const updatedProduct = await applyLineStockDelta(product, item.selectedColor, -item.quantity);
+      deductedProducts.push({ product: updatedProduct || product, item });
     }
 
     // Coupon (optional): validate against the server-computed subtotal.
@@ -266,9 +299,8 @@ export const createOrder = async (req, res) => {
         couponDoc = validated.coupon;
         discount = validated.discount;
       } catch (e) {
-        for (const p of deductedProducts) {
-          const orig = items.find((i) => String(i.product) === String(p._id));
-          await Product.model.updateOne({ _id: p._id }, { $inc: { stock: Number(orig?.quantity) || 0 } });
+        for (const d of deductedProducts) {
+          await applyLineStockDelta(d.product, d.item.selectedColor, Number(d.item.quantity) || 0);
         }
         return res.status(400).json({ message: e.message });
       }
@@ -307,9 +339,8 @@ export const createOrder = async (req, res) => {
       const incremented = await incrementCouponUsage(couponDoc._id);
       if (!incremented) {
         await Order.findByIdAndDelete(order._id);
-        for (const p of deductedProducts) {
-          const orig = items.find((i) => String(i.product) === String(p._id));
-          await Product.model.updateOne({ _id: p._id }, { $inc: { stock: Number(orig?.quantity) || 0 } });
+        for (const d of deductedProducts) {
+          await applyLineStockDelta(d.product, d.item.selectedColor, Number(d.item.quantity) || 0);
         }
         return res.status(400).json({ message: 'This coupon has reached its usage limit' });
       }
@@ -324,8 +355,14 @@ export const createOrder = async (req, res) => {
       refId: String(order._id),
     });
     const threshold = await getLowStockThreshold();
-    for (const p of deductedProducts) {
-      notifyLowStock({ _id: p._id, name: p.name, sku: p.sku || '', stock: p.stock }, threshold);
+    for (const d of deductedProducts) {
+      const p = d.product;
+      const remaining = availableStockFor(p, d.item.selectedColor);
+      notifyLowStock(
+        { _id: p._id, name: p.name, sku: p.sku || '', stock: remaining },
+        threshold,
+        d.item.selectedColor ? `${p.name} (${d.item.selectedColor})` : undefined
+      );
     }
 
     // SSLCOMMERZ hosted checkout: create the order, then redirect the user
@@ -535,9 +572,30 @@ export const refundOrder = async (req, res) => {
         const before = await Product.findById(item.product);
         if (!before) continue;
         const stockBefore = Number(before.stock) || 0;
+        const colorName = item.selectedColor || item.color || '';
+        // Restock the chosen colour's own quantity when it has one,
+        // otherwise the shared product-level stock.
+        if (colorName && Array.isArray(before.colors)) {
+          const idx = before.colors.findIndex(
+            (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
+          );
+          if (idx >= 0) {
+            const variant = typeof before.colors[idx] === 'string' ? { name: before.colors[idx] } : { ...before.colors[idx] };
+            const own = colorOwnStock(variant);
+            if (own !== null) {
+              variant.stock = own + qty;
+              const colors = before.colors.map((c, i) => (i === idx ? variant : c));
+              const total = productStockFromColors({ colors });
+              const patch = { colors, stock: total !== null ? total : stockBefore + qty };
+              // Mirror the offline-sale rule: an inactive product at zero
+              // stock comes back once it has stock again.
+              if (before.isActive === false && stockBefore === 0) patch.isActive = true;
+              await Product.findByIdAndUpdate(item.product, patch, { new: true });
+              continue;
+            }
+          }
+        }
         const update = { $inc: { stock: qty } };
-        // Mirror the offline-sale rule: an inactive product that was at
-        // zero stock comes back to the website once it has stock again.
         if (before.isActive === false && stockBefore === 0) update.$set = { isActive: true };
         await Product.model.updateOne({ _id: item.product }, update);
       }

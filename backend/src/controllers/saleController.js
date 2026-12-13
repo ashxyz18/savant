@@ -2,6 +2,7 @@ import Sale from '../models/Sale.js';
 import Product from '../models/Product.js';
 import { notifyLowStock } from '../utils/notify.js';
 import { logAudit } from '../utils/audit.js';
+import { availableStockFor, colorOwnStock, productStockFromColors } from './productController.js';
 
 const PAYMENT_METHODS = ['cash', 'bkash', 'nagad', 'card', 'other'];
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -27,7 +28,8 @@ export const createSale = async (req, res) => {
       return res.status(400).json({ message: 'Invalid payment method' });
     }
 
-    // Merge duplicate lines for the same product.
+    // Merge duplicate lines for the same product + colour (each colour has
+    // its own quantity, so SILVER and PINK lines must not be merged).
     const merged = new Map();
     for (const raw of items) {
       const pid = raw?.product || raw?.id || raw?._id;
@@ -38,25 +40,29 @@ export const createSale = async (req, res) => {
       if (!Number.isFinite(qty) || qty < 1) {
         return res.status(400).json({ message: 'Quantity must be at least 1' });
       }
-      const prev = merged.get(String(pid)) || { product: String(pid), quantity: 0, price: raw.price };
+      const color = raw.color !== undefined && raw.color !== null && String(raw.color).trim() ? String(raw.color).trim() : '';
+      const key = `${String(pid)}|${color}`;
+      const prev = merged.get(key) || { product: String(pid), quantity: 0, price: raw.price, color };
       prev.quantity += qty;
       if (raw.price !== undefined) prev.price = raw.price;
-      merged.set(String(pid), prev);
+      merged.set(key, prev);
     }
 
-    // Load and validate every line before touching any stock.
+    // Load and validate every line before touching any stock. Availability is
+    // per colour when the colour carries its own quantity.
     const lines = [];
     for (const line of merged.values()) {
       const product = await Product.findById(line.product);
       if (!product) {
         return res.status(404).json({ message: `Product not found: ${line.product}` });
       }
-      const available = Number(product.stock) || 0;
+      const available = availableStockFor(product, line.color);
       if (available < line.quantity) {
         return res.status(400).json({
-          message: `Only ${available} left in stock for ${product.name}`,
+          message: `Only ${available} left in stock for ${product.name}${line.color ? ` (${line.color})` : ''}`,
           product: product._id,
           available,
+          color: line.color || '',
         });
       }
       let unitPrice = Number(product.price) || 0;
@@ -70,6 +76,7 @@ export const createSale = async (req, res) => {
         product: product._id,
         name: product.name,
         sku: product.sku || '',
+        color: line.color || '',
         price: round2(unitPrice),
         quantity: line.quantity,
         subtotal: round2(unitPrice * line.quantity),
@@ -84,28 +91,63 @@ export const createSale = async (req, res) => {
     if (discountAmount > subtotal) discountAmount = subtotal;
     const total = round2(subtotal - discountAmount);
 
-    // Deduct atomically per product; roll back earlier lines on any failure.
+    // Deduct per line; roll back earlier lines on any failure. Lines whose
+    // colour carries its own quantity deduct from that colour (guarded so
+    // it can never go negative); other lines use the atomic guarded $inc.
     const deducted = [];
     const results = [];
-    for (const line of lines) {
+
+    const rollback = async () => {
+      for (const done of deducted) {
+        const fresh = await Product.findById(done.product);
+        if (!fresh) continue;
+        await applySaleLineDelta(fresh, done.color, done.quantity);
+      }
+    };
+
+    const applySaleLineDelta = async (product, colorName, qty) => {
+      const delta = Number(qty) || 0;
+      if (!delta) return product;
+      let colors = Array.isArray(product.colors) ? product.colors.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : product.colors;
+      if (colorName && Array.isArray(colors)) {
+        const idx = colors.findIndex((c) => (typeof c === 'string' ? c : c?.name || '') === colorName);
+        if (idx >= 0) {
+          const variant = typeof colors[idx] === 'string' ? { name: colors[idx] } : colors[idx];
+          const own = colorOwnStock(variant);
+          if (own !== null) {
+            if (delta < 0 && own < -delta) return null;
+            variant.stock = Math.max(0, own + delta);
+            colors[idx] = variant;
+            const total = productStockFromColors({ colors });
+            return Product.findByIdAndUpdate(product._id, { colors, stock: total !== null ? total : product.stock }, { new: true });
+          }
+        }
+      }
       const updated = await Product.model
         .findOneAndUpdate(
-          { _id: line.product, stock: { $gte: line.quantity } },
-          { $inc: { stock: -line.quantity } },
+          delta < 0
+            ? { _id: product._id, stock: { $gte: -delta } }
+            : { _id: product._id },
+          { $inc: { stock: delta } },
           { new: true }
         )
         .lean();
+      return updated;
+    };
+
+    for (const line of lines) {
+      const beforeDoc = await Product.findById(line.product);
+      const updated = beforeDoc ? await applySaleLineDelta(beforeDoc, line.color, -line.quantity) : null;
 
       if (!updated) {
-        for (const done of deducted) {
-          await Product.model.updateOne({ _id: done.product }, { $inc: { stock: done.quantity } });
-        }
+        await rollback();
         const fresh = await Product.findById(line.product);
-        const availableNow = Number(fresh?.stock) || 0;
+        const availableNow = availableStockFor(fresh, line.color);
         return res.status(409).json({
-          message: `Stock just changed for ${line.name} — only ${availableNow} left. Please retry.`,
+          message: `Stock just changed for ${line.name}${line.color ? ` (${line.color})` : ''} — only ${availableNow} left. Please retry.`,
           product: line.product,
           available: availableNow,
+          color: line.color || '',
         });
       }
 
@@ -246,9 +288,34 @@ export const deleteSale = async (req, res) => {
     }
 
     for (const item of sale.items || []) {
-      const update = { $inc: { stock: Number(item.quantity) || 0 } };
-      if (item.removedFromStore) update.$set = { isActive: true };
-      await Product.model.updateOne({ _id: item.product }, update);
+      const qty = Number(item.quantity) || 0;
+      const before = await Product.findById(item.product);
+      if (!before) continue;
+      const colorName = item.color || '';
+      let restored = false;
+      if (colorName && Array.isArray(before.colors)) {
+        const idx = before.colors.findIndex(
+          (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
+        );
+        if (idx >= 0) {
+          const variant = typeof before.colors[idx] === 'string' ? { name: before.colors[idx] } : { ...before.colors[idx] };
+          const own = colorOwnStock(variant);
+          if (own !== null) {
+            variant.stock = own + qty;
+            const colors = before.colors.map((c, i) => (i === idx ? variant : c));
+            const total = productStockFromColors({ colors });
+            const patch = { colors, stock: total !== null ? total : Number(before.stock) + qty };
+            if (item.removedFromStore) patch.isActive = true;
+            await Product.findByIdAndUpdate(item.product, patch, { new: true });
+            restored = true;
+          }
+        }
+      }
+      if (!restored) {
+        const update = { $inc: { stock: qty } };
+        if (item.removedFromStore) update.$set = { isActive: true };
+        await Product.model.updateOne({ _id: item.product }, update);
+      }
     }
 
     await Sale.findByIdAndDelete(req.params.id);

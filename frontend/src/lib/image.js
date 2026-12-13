@@ -37,8 +37,8 @@ export const getLogoUrl = (logo) => {
 
 export const normalizeColor = (color) =>
   typeof color === 'string'
-    ? { name: color, hex: '', image: null }
-    : { name: color?.name || '', hex: color?.hex || '', image: color?.image || null };
+    ? { name: color, hex: '', image: null, stock: null }
+    : { name: color?.name || '', hex: color?.hex || '', image: color?.image || null, stock: color?.stock ?? null };
 
 export const colorNameOf = (color) => normalizeColor(color).name;
 
@@ -61,6 +61,39 @@ export const findColorVariant = (product, colorName) => {
   if (!product?.colors?.length || !colorName) return null;
   const wanted = String(colorName).trim().toLowerCase();
   return product.colors.find((c) => colorNameOf(c).trim().toLowerCase() === wanted) || null;
+};
+
+// --- Per-colour quantities ------------------------------------------------------
+// Each colour may carry its own quantity (`stock`). When present it is that
+// colour's independent inventory; when absent the colour shares the
+// product-level `stock` (legacy products). The product-level `stock` is the
+// SUM of the per-colour quantities whenever any colour carries one, so
+// listing-level availability keeps working unchanged.
+
+export const colorOwnStock = (color) => {
+  const c = normalizeColor(color);
+  if (c.stock === undefined || c.stock === null || c.stock === '') return null;
+  const n = Number(c.stock);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+};
+
+export const hasPerColorStock = (product) =>
+  Array.isArray(product?.colors) && product.colors.some((c) => colorOwnStock(c) !== null);
+
+// Available quantity for a colour name (or index): its own quantity when it
+// has one, otherwise the shared product-level stock.
+export const availableStockForColor = (product, colorNameOrIndex) => {
+  if (!product) return 0;
+  if (typeof colorNameOrIndex === 'number') {
+    return colorOwnStock(product.colors?.[colorNameOrIndex]) ?? (Number(product.stock) || 0);
+  }
+  if (colorNameOrIndex && Array.isArray(product.colors)) {
+    const wanted = String(colorNameOrIndex).trim().toLowerCase();
+    const variant = product.colors.find((c) => colorNameOf(c).trim().toLowerCase() === wanted);
+    const own = colorOwnStock(variant);
+    if (own !== null) return own;
+  }
+  return Number(product.stock) || 0;
 };
 
 // Picture a cart/order line should display: the picture stored at add-to-cart

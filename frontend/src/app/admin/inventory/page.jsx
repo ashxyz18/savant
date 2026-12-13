@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import { primaryImageOf } from '../../../lib/image';
+import { primaryImageOf, colorOwnStock, availableStockForColor } from '../../../lib/image';
 import { printBarcodeLabel } from '../../../lib/barcode';
 import { SkeletonRows } from '../../../components/admin/Skeleton';
 import { 
@@ -123,10 +123,13 @@ export default function AdminInventoryPage() {
     return styles[cat] || 'bg-neutral-500/20 text-neutral-400';
   };
 
-  const adjustStock = async (product, change) => {
+  const adjustStock = async (product, change, color = null) => {
     try {
-      const updated = await api.adjustProductStock(product._id, { delta: change, reason: 'Inventory quick adjust' });
-      toast.success(`Stock updated to ${updated.stock}`);
+      const payload = { delta: change, reason: 'Inventory quick adjust' };
+      if (color) payload.color = color;
+      const updated = await api.adjustProductStock(product._id, payload);
+      const label = color ? `${color}: ${availableStockForColor(updated, color)}` : `${updated.stock}`;
+      toast.success(`Stock updated to ${label}`);
       loadInventory();
     } catch (error) {
       toast.error(error.message);
@@ -423,27 +426,45 @@ export default function AdminInventoryPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <span className={`font-mono font-bold text-lg ${product.stock <= 0 ? 'text-red-400' : product.stock <= 10 ? 'text-yellow-400' : 'text-white'}`}>
-                            {product.stock}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => adjustStock(product, -1)}
-                              disabled={product.stock <= 0}
-                              className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                              title="Decrease stock"
-                            >
-                              <Minus className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => adjustStock(product, 1)}
-                              className="p-1.5 text-neutral-400 hover:text-green-400 hover:bg-neutral-800 rounded-lg transition-colors"
-                              title="Increase stock"
-                            >
-                              <Plus className="w-4 h-4" />
-                            </button>
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex items-center gap-3">
+                            <span className={`font-mono font-bold text-lg ${product.stock <= 0 ? 'text-red-400' : product.stock <= 10 ? 'text-yellow-400' : 'text-white'}`}>
+                              {product.stock}
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => adjustStock(product, -1)}
+                                disabled={product.stock <= 0}
+                                className="p-1.5 text-neutral-400 hover:text-red-400 hover:bg-neutral-800 rounded-lg transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                title="Decrease stock"
+                              >
+                                <Minus className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => adjustStock(product, 1)}
+                                className="p-1.5 text-neutral-400 hover:text-green-400 hover:bg-neutral-800 rounded-lg transition-colors"
+                                title="Increase stock"
+                              >
+                                <Plus className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
+                          {(product.colors || []).filter((c) => colorOwnStock(c) !== null).length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {(product.colors || []).filter((c) => colorOwnStock(c) !== null).map((c, ci) => {
+                                const cName = typeof c === 'object' ? c.name : c;
+                                const cStock = colorOwnStock(c);
+                                return (
+                                  <span key={`${cName}-${ci}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-neutral-800 border border-neutral-700 text-xs text-neutral-300">
+                                    <span className="text-neutral-400">{cName}:</span>
+                                    <span className={`font-bold ${cStock === 0 ? 'text-red-400' : cStock <= 10 ? 'text-yellow-400' : 'text-white'}`}>{cStock}</span>
+                                    <button type="button" onClick={() => adjustStock(product, -1, cName)} disabled={cStock <= 0} className="p-0.5 text-neutral-400 hover:text-red-400 disabled:opacity-30" title={`Decrease ${cName} stock`}><Minus size={12} /></button>
+                                    <button type="button" onClick={() => adjustStock(product, 1, cName)} className="p-0.5 text-neutral-400 hover:text-green-400" title={`Increase ${cName} stock`}><Plus size={12} /></button>
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4">

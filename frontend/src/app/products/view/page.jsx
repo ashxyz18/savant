@@ -7,7 +7,7 @@ import api from '../../../lib/api';
 import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
-import { getImageUrl, colorImageOf, usableImages, primaryImageOf } from '../../../lib/image';
+import { getImageUrl, colorImageOf, usableImages, primaryImageOf, availableStockForColor, colorOwnStock } from '../../../lib/image';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
 import {
@@ -88,6 +88,12 @@ function ProductDetailPage() {
   const galleryImages = usableImages(product?.images);
   const selectedColorObj = product?.colors?.[selectedColor];
   const selectedColorImage = selectedColorObj && typeof selectedColorObj === 'object' ? selectedColorObj.image : null;
+  // Per-colour quantity: the selected colour's own stock when it has one,
+  // otherwise the shared product-level stock (legacy products).
+  const selectedColorName = selectedColorObj ? (typeof selectedColorObj === 'object' ? selectedColorObj.name : selectedColorObj) : '';
+  const selectedStock = product ? availableStockForColor(product, selectedColor) : (Number(product?.stock) || 0);
+  const selectedOwnStock = colorOwnStock(selectedColorObj);
+  const outOfStock = selectedStock === 0;
   const mainImage = colorImageActive && selectedColorImage
     ? selectedColorImage
     : galleryImages[activeImage] || galleryImages[0];
@@ -96,6 +102,9 @@ function ProductDetailPage() {
     setSelectedColor(idx);
     const c = product?.colors?.[idx];
     setColorImageActive(!!(c && typeof c === 'object' && c.image));
+    // Never carry over a quantity the newly selected colour doesn't have.
+    const avail = product ? availableStockForColor(product, idx) : 0;
+    setQuantity((q) => Math.max(1, Math.min(q, avail || 1)));
   };
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [activeTab, setActiveTab] = useState('description');
@@ -172,6 +181,10 @@ function ProductDetailPage() {
   };
 
   const handleAddToCart = () => {
+    if (outOfStock) {
+      toast.error(selectedColorName ? `${selectedColorName} is out of stock` : 'This colour is out of stock');
+      return;
+    }
     const chosenColor = product?.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
@@ -181,6 +194,10 @@ function ProductDetailPage() {
   };
 
   const handleBuyNow = () => {
+    if (outOfStock) {
+      toast.error(selectedColorName ? `${selectedColorName} is out of stock` : 'This colour is out of stock');
+      return;
+    }
     const chosenColor = product?.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
@@ -465,6 +482,11 @@ function ProductDetailPage() {
                             />
                           ) : null}
                           {colorName}
+                          {colorOwnStock(color) !== null && (
+                            <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${colorOwnStock(color) === 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                              {colorOwnStock(color) === 0 ? 'out' : `×${colorOwnStock(color)}`}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -472,21 +494,49 @@ function ProductDetailPage() {
                 </div>
               )}
 
+              {/* Per-colour stock status (selected colour's own quantity) */}
+              <div className="flex items-center gap-2 pt-1">
+                {selectedStock > 0 ? (
+                  <>
+                    <Check size={16} className="text-emerald-600 font-bold" />
+                    <span className="text-sm text-emerald-700 font-semibold">
+                      {selectedOwnStock !== null && selectedColorName
+                        ? `${selectedColorName} — In Stock & Ready to Ship`
+                        : 'In Stock & Ready to Ship'}
+                    </span>
+                    {selectedStock <= 5 && (
+                      <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-bold">
+                        Only {selectedStock} left!
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <X size={16} className="text-red-600 font-bold" />
+                    <span className="text-sm text-red-600 font-semibold">
+                      {selectedOwnStock !== null && selectedColorName ? `${selectedColorName} — Out of Stock` : 'Out of Stock'}
+                    </span>
+                  </>
+                )}
+              </div>
+
               {/* Buy Buttons */}
               <div className="space-y-3 pt-2">
                 <button
                   onClick={handleAddToCart}
-                  className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-xl transition-all shadow-md active:scale-[0.98] text-sm"
+                  disabled={outOfStock}
+                  className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-xl transition-all shadow-md active:scale-[0.98] text-sm disabled:bg-neutral-300 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart size={18} />
-                  Add to Cart
+                  {outOfStock ? 'Out of Stock' : 'Add to Cart'}
                 </button>
 
                 <button
                   onClick={handleBuyNow}
-                  className="w-full py-3.5 bg-[#7B1E3B] hover:bg-[#651828] text-white font-bold rounded-xl transition-all shadow-lg shadow-[#7B1E3B]/25 active:scale-[0.98] text-sm"
+                  disabled={outOfStock}
+                  className="w-full py-3.5 bg-[#7B1E3B] hover:bg-[#651828] text-white font-bold rounded-xl transition-all shadow-lg shadow-[#7B1E3B]/25 active:scale-[0.98] text-sm disabled:bg-neutral-300 disabled:cursor-not-allowed"
                 >
-                  Buy Now — Fast Checkout
+                  {outOfStock ? 'Out of Stock' : 'Buy Now — Fast Checkout'}
                 </button>
               </div>
 
@@ -501,16 +551,18 @@ function ProductDetailPage() {
                   </div>
                   <button
                     onClick={handleAddToCart}
-                    className="flex items-center justify-center gap-1.5 px-4 py-3 bg-neutral-900  text-white  font-bold rounded-xl active:scale-[0.98] text-sm"
+                    disabled={outOfStock}
+                    className="flex items-center justify-center gap-1.5 px-4 py-3 bg-neutral-900  text-white  font-bold rounded-xl active:scale-[0.98] text-sm disabled:bg-neutral-300"
                   >
                     <ShoppingCart size={16} />
-                    Add
+                    {outOfStock ? 'Out' : 'Add'}
                   </button>
                   <button
                     onClick={handleBuyNow}
-                    className="flex-1 py-3 bg-[#7B1E3B] text-white font-bold rounded-xl active:scale-[0.98] text-sm"
+                    disabled={outOfStock}
+                    className="flex-1 py-3 bg-[#7B1E3B] text-white font-bold rounded-xl active:scale-[0.98] text-sm disabled:bg-neutral-300"
                   >
-                    Buy Now
+                    {outOfStock ? 'Out of Stock' : 'Buy Now'}
                   </button>
                 </div>
               </div>

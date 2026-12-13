@@ -56,8 +56,55 @@ const parseExistingImages = (value) => {
 
 const sanitizeImageList = (list) => (Array.isArray(list) ? list : []).filter(isUsableImageRef);
 
-// Colors arrive as legacy strings or { name, hex, image | imageIndex } objects.
-// imageIndex points into the colorImages uploads (submission order).
+// --- Per-colour quantities (colors[i].stock) ----------------------------------
+// Every colour can carry its own quantity: selecting that colour on the
+// storefront shows/limits/buys against THAT quantity. When a colour has no
+// own quantity it shares the product-level `stock` (legacy products). The
+// product-level `stock` stays the SUM of the per-colour quantities whenever
+// any colour carries one, so every existing listing/low-stock/availability
+// reader keeps working unchanged. Helpers are shared with the order/sale
+// controllers (imported from here) so the rule lives in exactly one place.
+
+// Own quantity of a colour variant, or null when it has none (shared pool).
+export const colorOwnStock = (color) => {
+  if (!color || typeof color !== 'object') return null;
+  if (color.stock === undefined || color.stock === null || color.stock === '') return null;
+  const n = Number(color.stock);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+};
+
+// Available quantity for a (product, colour-name) pair: the colour's own
+// quantity when it has one, otherwise the shared product-level stock.
+export const availableStockFor = (product, colorName) => {
+  if (!product) return 0;
+  if (colorName && Array.isArray(product.colors)) {
+    const variant = product.colors.find(
+      (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
+    );
+    const own = colorOwnStock(variant);
+    if (own !== null) return own;
+  }
+  return Number(product.stock) || 0;
+};
+
+// Recompute the product-level stock as the sum of per-colour quantities.
+// Returns null (leave as-is) when no colour carries its own quantity.
+export const productStockFromColors = (product) => {
+  if (!product || !Array.isArray(product.colors)) return null;
+  let total = 0;
+  let any = false;
+  for (const c of product.colors) {
+    const own = colorOwnStock(c);
+    if (own !== null) { total += own; any = true; }
+  }
+  return any ? total : null;
+};
+
+// Colors arrive as legacy strings or { name, hex, image | imageIndex, stock }
+// objects. imageIndex points into the colorImages uploads (submission order).
+// Each colour carries its OWN quantity (`stock`): when set, it is that
+// colour's independent inventory; when omitted, the colour shares the
+// product-level `stock` (legacy behaviour — see colorOwnStock below).
 const resolveColors = async (colors, colorFiles) => {
   if (!Array.isArray(colors)) return colors;
   const uploaded = colorFiles?.length ? await uploadFilesToUrls(colorFiles) : [];
@@ -73,9 +120,29 @@ const resolveColors = async (colors, colorFiles) => {
     const entry = { name, hex: String(c.hex || '').trim() };
     if (typeof c.image === 'string' && c.image) entry.image = c.image;
     else if (Number.isInteger(c.imageIndex) && uploaded[c.imageIndex]) entry.image = uploaded[c.imageIndex];
+    if (c.stock !== undefined && c.stock !== null && c.stock !== '') {
+      const own = Number(c.stock);
+      if (Number.isFinite(own) && own >= 0) entry.stock = Math.floor(own);
+    }
     out.push(entry);
   }
   return out;
+};
+
+// Sum of the per-colour quantities (only counting colours that carry their
+// own quantity). Returns null when no colour has one — the caller then
+// keeps the product-level stock as-is (legacy single-pool products).
+const sumColorStocks = (colors) => {
+  if (!Array.isArray(colors)) return null;
+  let total = 0;
+  let any = false;
+  for (const c of colors) {
+    if (c && typeof c === 'object' && c.stock !== undefined && c.stock !== null && c.stock !== '') {
+      const n = Number(c.stock);
+      if (Number.isFinite(n)) { total += Math.max(0, Math.floor(n)); any = true; }
+    }
+  }
+  return any ? total : null;
 };
 
 export const getProducts = async (req, res) => {
@@ -317,6 +384,10 @@ export const createProduct = async (req, res) => {
     if (Array.isArray(productData.colors)) {
       productData.colors = await resolveColors(productData.colors, createColorFiles);
     }
+    // Per-colour quantities are authoritative when present: the product-level
+    // stock becomes their sum so listings/low-stock checks stay correct.
+    const colorStockSum = sumColorStocks(productData.colors);
+    if (colorStockSum !== null) productData.stock = colorStockSum;
 
     // Parse tags if sent as string
     if (typeof productData.tags === 'string') {
@@ -465,6 +536,11 @@ export const updateProduct = async (req, res) => {
     if (Array.isArray(productData.colors)) {
       productData.colors = await resolveColors(productData.colors, updateColorFiles);
     }
+    // Per-colour quantities are authoritative when present: the product-level
+    // stock becomes their sum so listings/low-stock checks stay correct.
+    // (No colour carries a quantity → keep the submitted product-level stock.)
+    const colorStockSum = sumColorStocks(productData.colors);
+    if (colorStockSum !== null) productData.stock = colorStockSum;
 
     // Parse tags if sent as string
     if (typeof productData.tags === 'string') {
@@ -616,17 +692,51 @@ export const bulkDeleteProducts = async (req, res) => {
 };
 
 // Audited stock-only adjustment used by the Inventory page quick +/- buttons.
+// With `color` set, the adjustment applies to THAT colour's own quantity
+// (and the product-level stock is re-summed); without it, the shared
+// product-level stock is adjusted as before (legacy single quantity).
 export const adjustProductStock = async (req, res) => {
   try {
-    const { delta, stock, reason = '' } = req.body || {};
+    const { delta, stock, color, reason = '' } = req.body || {};
     const product = await Product.findById(req.params.id);
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
 
     const before = Number(product.stock) || 0;
+    const colorName = color !== undefined && color !== null && String(color).trim() ? String(color).trim() : null;
+    let colors = Array.isArray(product.colors) ? product.colors.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : product.colors;
+    let auditColor = null;
+
+    if (colorName) {
+      const idx = (colors || []).findIndex(
+        (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
+      );
+      if (idx < 0) {
+        return res.status(400).json({ message: `Colour not found for this product: ${colorName}` });
+      }
+      const variant = typeof colors[idx] === 'string' ? { name: colors[idx] } : colors[idx];
+      const ownBefore = colorOwnStock(variant);
+      const base = ownBefore !== null ? ownBefore : before;
+      let nextOwn;
+      if (stock !== undefined && stock !== null && stock !== '') {
+        nextOwn = Number(stock);
+      } else {
+        nextOwn = base + (Number(delta) || 0);
+      }
+      if (!Number.isFinite(nextOwn) || Math.floor(nextOwn) !== nextOwn || nextOwn < 0) {
+        return res.status(400).json({ message: 'Stock must be a whole number of 0 or more' });
+      }
+      variant.stock = nextOwn;
+      colors[idx] = variant;
+      auditColor = { color: variant.name, from: ownBefore, to: nextOwn };
+    }
+
     let next;
-    if (stock !== undefined && stock !== null && stock !== '') {
+    if (colorName) {
+      const sum = productStockFromColors({ colors });
+      next = sum !== null ? sum : before;
+    } else if (stock !== undefined && stock !== null && stock !== '') {
       next = Number(stock);
     } else {
       next = before + (Number(delta) || 0);
@@ -635,13 +745,15 @@ export const adjustProductStock = async (req, res) => {
       return res.status(400).json({ message: 'Stock must be a whole number of 0 or more' });
     }
 
-    const updated = await Product.findByIdAndUpdate(req.params.id, { stock: next }, { new: true });
+    const patch = { stock: next };
+    if (colorName) patch.colors = colors;
+    const updated = await Product.findByIdAndUpdate(req.params.id, patch, { new: true });
     logAudit(req, {
       action: 'product.stock',
       entityType: 'product',
       entityId: product._id,
       entityLabel: `${product.name}${product.sku ? ` (${product.sku})` : ''}`,
-      changes: { from: before, to: next, reason: String(reason || '') },
+      changes: { from: before, to: next, ...(auditColor ? { colour: auditColor } : {}), reason: String(reason || '') },
     });
     const threshold = await getLowStockThreshold();
     if (next <= threshold && before > threshold) {

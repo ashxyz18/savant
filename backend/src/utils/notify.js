@@ -30,25 +30,19 @@ export const createNotification = async ({ type, title, message, link, refId }) 
 // Low-stock alert, deduped: at most one unread alert per product until it
 // is restocked above the threshold (admin opening it also clears the way
 // for a future alert).
-export const notifyLowStock = async (product, threshold) => {
+export const notifyLowStock = async (product, threshold, label) => {
   try {
     const stock = Number(product?.stock) || 0;
     const limit = threshold ?? (await getLowStockThreshold());
     if (!product?._id || stock > limit) return;
 
-    const existing = await Notification.findOne({
-      type: 'lowstock',
-      refId: String(product._id),
-      isRead: false,
-    });
-    if (existing) return;
-
+    const labelText = label ? ` — ${label}` : '';
     await createNotification({
       type: 'lowstock',
       title: stock === 0 ? 'Out of stock' : 'Low stock',
       message: stock === 0
-        ? `${product.name} is out of stock${product.sku ? ` (${product.sku})` : ''}`
-        : `${product.name} has ${stock} left${product.sku ? ` (${product.sku})` : ''}`,
+        ? `${product.name}${labelText} is out of stock${product.sku ? ` (${product.sku})` : ''}`
+        : `${product.name}${labelText} has ${stock} left${product.sku ? ` (${product.sku})` : ''}`,
       link: '/admin/inventory',
       refId: String(product._id),
     });

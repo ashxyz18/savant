@@ -185,8 +185,8 @@ export default function AdminProductsPage() {
         tags: p.tags?.join(', ') || '',
         sizes: (p.sizes || []).join(', '),
         colors: (p.colors || []).map((c) => (typeof c === 'string'
-          ? { name: c, hex: '', imageUrl: '', imageFile: null, imagePreview: '' }
-          : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null, imagePreview: c.image ? (c.image.startsWith('http') ? c.image : `${UPLOAD_URL}${c.image}`) : '' })),
+          ? { name: c, hex: '', imageUrl: '', imageFile: null, imagePreview: '', stock: '' }
+          : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null, imagePreview: c.image ? (c.image.startsWith('http') ? c.image : `${UPLOAD_URL}${c.image}`) : '', stock: c.stock ?? '' })),
         warranty: p.warranty || '6 Months',
         dimensionHeight: p.dimensions?.height || '',
         dimensionWidth: p.dimensions?.width || '',
@@ -234,7 +234,7 @@ export default function AdminProductsPage() {
 
   const addColorRow = () => {
     touchEdit();
-    setForm((f) => ({ ...f, colors: [...(f.colors || []), { name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '' }] }));
+    setForm((f) => ({ ...f, colors: [...(f.colors || []), { name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: f.stock ?? '' }] }));
   };
 
   const updateColorRow = (idx, patch) => {
@@ -291,6 +291,9 @@ export default function AdminProductsPage() {
       // Uploaded colour files go in row order; each colour references its
       // file by imageIndex, existing URLs are sent through unchanged.
       const validColors = (form.colors || []).filter((c) => c.name.trim());
+      // Per-colour quantities: a typed qty (including 0) is sent so the colour
+      // tracks its OWN stock; untouched (empty) means "share the product
+      // stock" — shown in the form as the product total.
       // A colour row with a photo but no name is silently dropped by the
       // filter above (and by the API) — warn instead of losing the upload.
       const unnamedWithPhoto = (form.colors || []).filter((c) => !c.name.trim() && (c.imageFile || c.imageUrl));
@@ -304,6 +307,10 @@ export default function AdminProductsPage() {
         const entry = { name: c.name.trim(), hex: c.hex || '' };
         if (c.imageFile) entry.imageIndex = colorFileIndex++;
         else if (c.imageUrl) entry.image = c.imageUrl;
+        if (c.stock !== undefined && c.stock !== null && c.stock !== '') {
+          const own = Number(c.stock);
+          if (Number.isFinite(own) && own >= 0) entry.stock = Math.floor(own);
+        }
         return entry;
       });
       formData.append('colors', JSON.stringify(colorsPayload));
@@ -993,7 +1000,7 @@ export default function AdminProductsPage() {
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-neutral-300 mb-2">Stock *</label>
+                      <label className="block text-sm font-medium text-neutral-300 mb-2">Stock * <span className="text-neutral-500 font-normal">(shared total — or set qty per colour below)</span></label>
                       <input
                         type="number"
                         value={form.stock}
@@ -1064,7 +1071,7 @@ export default function AdminProductsPage() {
                   <div>
                     <label className="block text-sm font-medium text-neutral-300 mb-2">
                       Colour Variants
-                      <span className="text-neutral-500 font-normal ml-1">(each colour can have its own picture)</span>
+                      <span className="text-neutral-500 font-normal ml-1">(each colour: own picture + own quantity)</span>
                     </label>
                     <div className="space-y-2.5">
                       {(form.colors || []).map((col, idx) => {
@@ -1090,6 +1097,19 @@ export default function AdminProductsPage() {
                               placeholder="Colour name (e.g. Tan Brown)"
                               className="flex-1 min-w-0 px-3 py-2.5 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                             />
+                            <div className="flex flex-col items-center gap-0.5 flex-shrink-0">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                value={col.stock ?? ''}
+                                onChange={(e) => updateColorRow(idx, { stock: e.target.value })}
+                                placeholder={form.stock !== '' && form.stock != null ? String(form.stock) : 'Qty'}
+                                title="Quantity for this colour only (leave empty to share the product stock above)"
+                                className="w-16 px-2 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm text-center placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                              />
+                              <span className="text-[9px] uppercase tracking-wide text-neutral-500">qty</span>
+                            </div>
                             <label className="flex-shrink-0 w-10 h-10 rounded-lg border border-neutral-700 overflow-hidden cursor-pointer hover:border-primary-500 transition-colors flex items-center justify-center bg-neutral-900" title="Upload picture for this colour">
                               {preview ? (
                                 <img src={preview} alt="" className="w-full h-full object-cover" />
@@ -1120,7 +1140,7 @@ export default function AdminProductsPage() {
                     >
                       <Plus className="w-3.5 h-3.5" /> Add colour
                     </button>
-                    <p className="text-xs text-neutral-500 mt-1.5">On the storefront, picking a colour switches the product picture to that colour's photo.</p>
+                    <p className="text-xs text-neutral-500 mt-1.5">Each colour has its OWN quantity: type a number in the qty box and that colour tracks its own stock (buying it deducts only that colour). Leave qty empty to share the product Stock above. On the storefront, picking a colour switches the picture to that colour's photo.</p>
                   </div>
 
                   {/* Dimensions */}
