@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, ShieldCheck, Truck, RotateCcw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useSiteSettings } from '../context/SiteSettingsContext';
+import { trackLead, trackContact } from '../lib/metaPixelEvents';
 
 const Footer = () => {
   const router = useRouter();
@@ -21,6 +22,8 @@ const Footer = () => {
       toast.error('Please enter a valid email address');
       return;
     }
+    // Meta Pixel: Lead on newsletter email signup.
+    trackLead();
     setSubscribed(true);
     toast.success('Thank you for subscribing to SAVANT updates');
     setEmail('');
@@ -118,6 +121,7 @@ const Footer = () => {
                 href={whatsappDigits ? `https://wa.me/${whatsappDigits}` : 'https://wa.me'}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => trackContact('whatsapp')}
                 aria-label="WhatsApp"
                 className="w-9 h-9 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 flex items-center justify-center text-white/80 hover:text-white transition-all"
               >

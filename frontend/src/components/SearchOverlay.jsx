@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Search, X, ArrowRight, Loader2 } from 'lucide-react';
 import api from '../lib/api';
+import { trackSearch } from '../lib/metaPixelEvents';
 import { getImageUrl } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
@@ -44,6 +45,8 @@ export default function SearchOverlay({ open, onClose }) {
       return;
     }
     setLoading(true);
+    // Meta Pixel: Search once per distinct debounced query.
+    trackSearch(q);
     const t = setTimeout(async () => {
       try {
         const data = await api.getProducts({ search: q, limit: 6, sort: 'featured' });

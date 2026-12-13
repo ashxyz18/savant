@@ -77,6 +77,67 @@ export function trackCompleteRegistration() {
   trackMetaPixel('CompleteRegistration', { status: true });
 }
 
+// --- Remaining applicable standard events -----------------------------------
+// (Donate / Schedule / StartTrial / paid Subscribe / SubmitApplication /
+//  FindLocation have no equivalent action on this storefront and are
+//  intentionally not fired — firing them without a real action would
+//  pollute Ads Manager reporting.)
+
+// Search performed on the website (SearchOverlay "See all results", debounced
+// live search, or arriving via /?search=…).
+export function trackSearch(searchString) {
+  const q = String(searchString || '').trim();
+  if (!q) return;
+  trackMetaPixel('Search', { search_string: q });
+}
+
+// Contact initiated with the business (chat message sent, or a WhatsApp /
+// call / email link tapped). `method`: 'chat' | 'whatsapp' | 'phone' | 'email'.
+export function trackContact(method = 'chat') {
+  trackMetaPixel('Contact', method ? { method } : {});
+}
+
+// Lead: information submitted expecting later contact. Email newsletter
+// signup in the footer; signup-as-customer is CompleteRegistration (above).
+export function trackLead() {
+  trackMetaPixel('Lead', {});
+}
+
+// CustomizeProduct: configuring a product (choosing a colour/size variant
+// on the product page or in quick view).
+export function trackCustomizeProduct(product, selection = {}) {
+  if (!product) return;
+  const id = metaProductId(product);
+  trackMetaPixel('CustomizeProduct', {
+    content_ids: id ? [id] : [],
+    content_type: 'product',
+    content_name: product.name || '',
+    ...(selection.color ? { color: String(selection.color) } : {}),
+    ...(selection.size ? { size: String(selection.size) } : {}),
+    currency: 'BDT',
+    value: round2(product.price),
+  });
+}
+
+// AddPaymentInfo: customer reaches the payment step during checkout with
+// payment information (COD selected / order about to be placed). Called
+// alongside InitiateCheckout's contents so Ads Manager can optimize for it.
+export function trackAddPaymentInfo(items, totalValue) {
+  const lines = (items || []).filter((i) => i?.product);
+  if (!lines.length) return;
+  trackMetaPixel('AddPaymentInfo', {
+    content_ids: lines.map((i) => metaProductId(i.product)).filter(Boolean),
+    content_type: 'product',
+    contents: lines.map((i) => ({
+      id: metaProductId(i.product),
+      quantity: Math.max(1, Math.floor(Number(i.quantity) || 1)),
+      item_price: round2(i.product.price),
+    })).filter((c) => c.id),
+    currency: 'BDT',
+    value: round2(totalValue),
+  });
+}
+
 // order: the created order (items keep product ids/quantities/prices as
 // sent). eventID = the order number, so the same purchase can be
 // deduplicated against a future Conversions API event with the same ID.

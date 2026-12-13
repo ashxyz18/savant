@@ -8,7 +8,7 @@ import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import { getImageUrl, colorImageOf, usableImages, primaryImageOf, availableStockForColor, colorOwnStock } from '../../../lib/image';
-import { trackViewContent, trackAddToWishlist } from '../../../lib/metaPixelEvents';
+import { trackViewContent, trackAddToWishlist, trackCustomizeProduct } from '../../../lib/metaPixelEvents';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
 import {
@@ -103,6 +103,13 @@ function ProductDetailPage() {
     setSelectedColor(idx);
     const c = product?.colors?.[idx];
     setColorImageActive(!!(c && typeof c === 'object' && c.image));
+    // Meta Pixel: CustomizeProduct when a colour variant is chosen.
+    if (product && c) {
+      trackCustomizeProduct(product, {
+        color: typeof c === 'object' ? c.name : c,
+        size: product.sizes?.[selectedSize] || undefined,
+      });
+    }
     // Never carry over a quantity the newly selected colour doesn't have.
     const avail = product ? availableStockForColor(product, idx) : 0;
     setQuantity((q) => Math.max(1, Math.min(q, avail || 1)));
@@ -414,7 +421,16 @@ function ProductDetailPage() {
                     {product.sizes.map((size, idx) => (
                       <button
                         key={idx}
-                        onClick={() => setSelectedSize(idx)}
+                        onClick={() => {
+                          setSelectedSize(idx);
+                          // Meta Pixel: CustomizeProduct when a size is chosen.
+                          if (product) {
+                            trackCustomizeProduct(product, {
+                              color: selectedColorName || undefined,
+                              size,
+                            });
+                          }
+                        }}
                         className={`px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${
                           selectedSize === idx
                             ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20 scale-105'

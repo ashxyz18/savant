@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getImageUrl, productImageForItem } from '../../lib/image';
 import api from '../../lib/api';
 import { formatBDT } from '../../lib/format';
-import { trackInitiateCheckout, trackPurchase } from '../../lib/metaPixelEvents';
+import { trackInitiateCheckout, trackPurchase, trackAddPaymentInfo } from '../../lib/metaPixelEvents';
 import {
   ArrowLeft,
   CreditCard,
@@ -125,6 +125,9 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async () => {
     if (!validateShipping()) return;
+
+    // Meta Pixel: AddPaymentInfo — payment info (COD) entered at placement.
+    trackAddPaymentInfo(items, total);
 
     try {
       setPlacing(true);

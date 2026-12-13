@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MessageCircle, X, Send, ChevronDown } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import api from '../lib/api';
+import { trackContact } from '../lib/metaPixelEvents';
 import toast from 'react-hot-toast';
 
 const ChatBox = () => {
@@ -62,6 +63,8 @@ const ChatBox = () => {
     setSending(true);
     try {
       const data = await api.createChat(subject, message.trim());
+      // Meta Pixel: Contact when a chat message is sent to the business.
+      trackContact('chat');
       setChat(data);
       setMessage('');
     } catch (error) {
