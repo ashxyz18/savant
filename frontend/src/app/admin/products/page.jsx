@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import { usableImages, primaryImageOf } from '../../../lib/image';
@@ -80,6 +80,9 @@ export default function AdminProductsPage() {
   const [imageFiles, setImageFiles] = useState([]);
   const [existingImages, setExistingImages] = useState([]);
   const [imagePreviews, setImagePreviews] = useState([]);
+  // Set true the moment the admin touches the edit form, so the fresh-fetch
+  // refresh in openEdit never overwrites in-progress input (see openEdit).
+  const editStartedRefLocal = useRef(false);
 
   useEffect(() => {
     loadProducts();
@@ -156,9 +159,13 @@ export default function AdminProductsPage() {
   };
 
   const openEdit = (product) => {
-    // Always edit from a FRESH copy fetched from the API — never the row
-    // snapshot from the list (that can be stale, e.g. after another tab /
-    // the mobile app changed the product), and never cached data.
+    // Show the modal immediately from the row snapshot, then refresh it with
+    // a FRESH copy fetched from the API (the snapshot can be stale, e.g. after
+    // another tab / the mobile app changed the product). The refresh ONLY
+    // replaces the form if the admin hasn't started editing yet — re-applying
+    // over in-progress input (typed colours, picked files) is exactly how a
+    // newly added colour row + its photo used to get silently wiped.
+    const editStartedRef = editStartedRefLocal.current;
     const applyProduct = (p) => {
       setEditing(p);
       setForm({
@@ -178,8 +185,8 @@ export default function AdminProductsPage() {
         tags: p.tags?.join(', ') || '',
         sizes: (p.sizes || []).join(', '),
         colors: (p.colors || []).map((c) => (typeof c === 'string'
-          ? { name: c, hex: '', imageUrl: '', imageFile: null }
-          : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null })),
+          ? { name: c, hex: '', imageUrl: '', imageFile: null, imagePreview: '' }
+          : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null, imagePreview: c.image ? (c.image.startsWith('http') ? c.image : `${UPLOAD_URL}${c.image}`) : '' })),
         warranty: p.warranty || '6 Months',
         dimensionHeight: p.dimensions?.height || '',
         dimensionWidth: p.dimensions?.width || '',
@@ -195,13 +202,17 @@ export default function AdminProductsPage() {
       setShowModal(true);
     };
 
+    editStartedRef.current = false;
     applyProduct(product);
     api.getProduct(product._id)
-      .then((fresh) => { if (fresh?._id) applyProduct(fresh); })
+      .then((fresh) => {
+        if (fresh?._id && !editStartedRef.current) applyProduct(fresh);
+      })
       .catch(() => {});
   };
 
   const handleImageChange = (e) => {
+    touchEdit();
     const files = Array.from(e.target.files);
     setImageFiles(prev => [...prev, ...files]);
     const newPreviews = files.map(f => URL.createObjectURL(f));
@@ -209,6 +220,7 @@ export default function AdminProductsPage() {
   };
 
   const removeImage = (index) => {
+    touchEdit();
     if (index < existingImages.length) {
       setExistingImages(prev => prev.filter((_, i) => i !== index));
     } else {
@@ -218,14 +230,22 @@ export default function AdminProductsPage() {
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
-  const addColorRow = () =>
-    setForm((f) => ({ ...f, colors: [...(f.colors || []), { name: '', hex: '#000000', imageUrl: '', imageFile: null }] }));
+  const touchEdit = () => { editStartedRefLocal.current = true; };
 
-  const updateColorRow = (idx, patch) =>
+  const addColorRow = () => {
+    touchEdit();
+    setForm((f) => ({ ...f, colors: [...(f.colors || []), { name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '' }] }));
+  };
+
+  const updateColorRow = (idx, patch) => {
+    touchEdit();
     setForm((f) => ({ ...f, colors: (f.colors || []).map((c, i) => (i === idx ? { ...c, ...patch } : c)) }));
+  };
 
-  const removeColorRow = (idx) =>
+  const removeColorRow = (idx) => {
+    touchEdit();
     setForm((f) => ({ ...f, colors: (f.colors || []).filter((_, i) => i !== idx) }));
+  };
 
   const toggleDressSize = (size) => {
     setForm((current) => {
@@ -271,6 +291,14 @@ export default function AdminProductsPage() {
       // Uploaded colour files go in row order; each colour references its
       // file by imageIndex, existing URLs are sent through unchanged.
       const validColors = (form.colors || []).filter((c) => c.name.trim());
+      // A colour row with a photo but no name is silently dropped by the
+      // filter above (and by the API) — warn instead of losing the upload.
+      const unnamedWithPhoto = (form.colors || []).filter((c) => !c.name.trim() && (c.imageFile || c.imageUrl));
+      if (unnamedWithPhoto.length > 0) {
+        toast.error('Please add a colour name for the colour(s) with a picture — unnamed colours are not saved');
+        setSaving(false);
+        return;
+      }
       let colorFileIndex = 0;
       const colorsPayload = validColors.map((c) => {
         const entry = { name: c.name.trim(), hex: c.hex || '' };
@@ -837,7 +865,7 @@ export default function AdminProductsPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6">
+            <form onSubmit={handleSubmit} onInput={touchEdit} onChange={touchEdit} className="p-6">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 {/* Left Column */}
                 <div className="space-y-5">
@@ -1040,8 +1068,11 @@ export default function AdminProductsPage() {
                     </label>
                     <div className="space-y-2.5">
                       {(form.colors || []).map((col, idx) => {
-                        const preview = col.imageFile
-                          ? URL.createObjectURL(col.imageFile)
+                        // Preview URL is stored on the row when the file is picked
+                        // (never created during render — that leaked a new blob
+                        // URL on every re-render and could lose the association).
+                        const preview = col.imagePreview
+                          ? col.imagePreview
                           : col.imageUrl ? (col.imageUrl.startsWith('http') ? col.imageUrl : `${UPLOAD_URL}${col.imageUrl}`) : null;
                         return (
                           <div key={idx} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-neutral-800/60 border border-neutral-700/60">
@@ -1071,7 +1102,7 @@ export default function AdminProductsPage() {
                                 className="hidden"
                                 onChange={(e) => {
                                   const f = e.target.files?.[0];
-                                  if (f) updateColorRow(idx, { imageFile: f, imageUrl: '' });
+                                  if (f) updateColorRow(idx, { imageFile: f, imageUrl: '', imagePreview: URL.createObjectURL(f) });
                                 }}
                               />
                             </label>
