@@ -8,7 +8,10 @@ import { logAudit } from '../utils/audit.js';
 // the slug the storefront matches tiles against.
 const coerceCategoryFields = (data) => {
   const out = { ...data };
+  // Default to active when omitted (products do the same) — an edit that
+  // doesn't send the flag stays visible instead of silently deactivating.
   if (out.isActive !== undefined) out.isActive = out.isActive === true || out.isActive === 'true';
+  else out.isActive = true;
   if (out.sortOrder !== undefined && out.sortOrder !== '') out.sortOrder = Number(out.sortOrder);
   if (typeof out.name === 'string') out.name = out.name.trim();
   if (typeof out.slug === 'string') out.slug = out.slug.trim().toLowerCase();
