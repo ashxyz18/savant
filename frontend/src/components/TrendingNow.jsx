@@ -100,7 +100,7 @@ const TrendingNow = () => {
                       alt={product.name}
                       fill
                       sizes="288px"
-                      className="object-cover group-hover:scale-105 transition-transform duration-700"
+                      className="object-contain group-hover:scale-105 transition-transform duration-700"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center">

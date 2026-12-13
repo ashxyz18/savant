@@ -114,12 +114,14 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
       <div className="relative aspect-square bg-neutral-50 overflow-hidden">
         {product.images && product.images.length > 0 ? (
           <>
+            {/* object-contain: whole photo always visible, never cropped.
+                New uploads are pre-normalized to squares on the server. */}
             <ProductImage
               src={primaryImageUrl}
               alt={product.name}
               width={CARD_IMAGE_WIDTH}
               height={CARD_IMAGE_HEIGHT}
-              className="h-full w-full object-cover transition-transform duration-300 hover:scale-105"
+              className="h-full w-full object-contain transition-transform duration-300 hover:scale-105"
               loading="lazy"
             />
             {hasSecondImage && isHovered && (
@@ -128,7 +130,7 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
                 alt={`${product.name} - alternate view`}
                 width={CARD_IMAGE_WIDTH}
                 height={CARD_IMAGE_HEIGHT}
-                className="absolute inset-0 h-full w-full object-cover transition-opacity duration-300"
+                className="absolute inset-0 h-full w-full object-contain transition-opacity duration-300"
                 loading="lazy"
               />
             )}

@@ -701,7 +701,7 @@ export default function CheckoutPage() {
                             alt={product.name}
                             fill
                             sizes="48px"
-                            className="object-cover"
+                            className="object-contain"
                           />
                         ) : (
                           <span className="text-sm font-bold text-neutral-300 absolute inset-0 flex items-center justify-center">{product.name?.charAt(0) || 'S'}</span>

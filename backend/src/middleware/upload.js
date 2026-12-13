@@ -105,15 +105,82 @@ const processImageFile = async (file) => {
   }
 };
 
+// Product pictures: normalize EVERY upload to a uniform square so the
+// storefront never has to crop. The whole photo is kept (fit: contain),
+// EXIF rotation is applied (phone photos), and the empty edges are filled
+// with a blurred, enlarged copy of the photo itself — no white bars, no
+// shifted/cropped product, regardless of the original aspect ratio.
+const PRODUCT_IMAGE_SIZE = 1600;
+
+const processProductImageFile = async (file) => {
+  try {
+    const input = await fs.promises.readFile(file.path);
+    const base = sharp(input).rotate();
+    const meta = await base.metadata();
+    const srcW = meta.width || PRODUCT_IMAGE_SIZE;
+    const srcH = meta.height || PRODUCT_IMAGE_SIZE;
+
+    // Foreground: full photo contained in a square canvas (scaled to touch
+    // the edges so every product photo fills its frame consistently,
+    // never cropped). Small photos are upscaled slightly for consistency.
+    const foreground = await sharp(input)
+      .rotate()
+      .resize({ width: PRODUCT_IMAGE_SIZE, height: PRODUCT_IMAGE_SIZE, fit: 'inside' })
+      .flatten({ background: '#ffffff' })
+      .jpeg({ quality: 88, mozjpeg: true })
+      .toBuffer();
+
+    let output;
+    if (srcW === srcH) {
+      output = foreground;
+    } else {
+      // Background: the same photo stretched to cover the square, blurred
+      // and darkened slightly so the foreground stands out.
+      const background = await sharp(input)
+        .rotate()
+        .resize({ width: PRODUCT_IMAGE_SIZE, height: PRODUCT_IMAGE_SIZE, fit: 'cover' })
+        .modulate({ brightness: 0.92 })
+        .blur(24)
+        .jpeg({ quality: 82, mozjpeg: true })
+        .toBuffer();
+      output = await sharp(background)
+        .composite([{ input: foreground, gravity: 'centre' }])
+        .jpeg({ quality: 88, mozjpeg: true })
+        .toBuffer();
+    }
+
+    await fs.promises.writeFile(file.path, output);
+    file.mimetype = 'image/jpeg';
+
+    const jpgName = file.filename.replace(/\.[^.]+$/, '.jpg');
+    if (jpgName !== file.filename) {
+      const newPath = path.join(uploadDir, jpgName);
+      await fs.promises.rename(file.path, newPath);
+      file.path = newPath;
+      file.filename = jpgName;
+    }
+    return true;
+  } catch (e) {
+    console.warn('[upload] product image processing skipped:', e.message);
+    return false;
+  }
+};
+
 // Uploads the saved file to a persistent store when configured, returning a
 // public HTTPS URL. Preference: S3 (then Cloudinary), with a local /uploads
 // fallback (ephemeral on Render) so uploads never hard-fail.
-export const uploadToCloudinary = async (file) => {
+export const uploadToCloudinary = async (file, { square = false } = {}) => {
   if (!file) return { secure_url: '' };
 
   // Videos must not go through Sharp — only process still images.
+  // Product pictures opt into square normalization via { square: true };
+  // banners/brands/categories keep their original aspect ratio.
   if (file.mimetype?.startsWith('image/')) {
-    await processImageFile(file);
+    if (square) {
+      await processProductImageFile(file);
+    } else {
+      await processImageFile(file);
+    }
   }
 
   if (isS3Configured) {

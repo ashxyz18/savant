@@ -164,7 +164,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                     alt={product.name}
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-cover"
+                    className="object-contain"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
@@ -194,7 +194,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                         alt=""
                         fill
                         sizes="64px"
-                        className="object-cover"
+                        className="object-contain bg-neutral-50"
                       />
                     </button>
                   )}
@@ -211,7 +211,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                         alt=""
                         fill
                         sizes="64px"
-                        className="object-cover"
+                        className="object-contain bg-neutral-50"
                       />
                     </button>
                   ))}

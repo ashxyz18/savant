@@ -221,7 +221,7 @@ function ProductDetailPage() {
                   alt={product.name}
                   fill
                   sizes="(max-width: 1024px) 100vw, 55vw"
-                  className="object-cover"
+                  className="object-contain"
                   priority
                 />
               ) : (
@@ -287,7 +287,7 @@ function ProductDetailPage() {
                       alt={`${product.name} selected colour`}
                       fill
                       sizes="80px"
-                      className="object-cover"
+                      className="object-contain bg-neutral-50"
                     />
                   </button>
                 )}
@@ -306,7 +306,7 @@ function ProductDetailPage() {
                       alt={`${product.name} ${idx + 1}`}
                       fill
                       sizes="80px"
-                      className="object-cover"
+                      className="object-contain bg-neutral-50"
                     />
                   </button>
                 ))}
@@ -671,7 +671,7 @@ function ProductDetailPage() {
                         alt={p.name}
                         fill
                         sizes="(max-width: 768px) 50vw, 25vw"
-                        className="object-cover group-hover:scale-105 transition-transform duration-300"
+                        className="object-contain group-hover:scale-105 transition-transform duration-300"
                       />
                     ) : (
                       <span className="text-4xl font-bold text-neutral-200">{p.name?.charAt(0) || 'R'}</span>
@@ -735,7 +735,7 @@ function ProductDetailPage() {
                       alt=""
                       fill
                       sizes="64px"
-                      className="object-cover"
+                      className="object-contain bg-neutral-50"
                     />
                   </button>
                 )}
@@ -751,7 +751,7 @@ function ProductDetailPage() {
                       alt=""
                       fill
                       sizes="64px"
-                      className="object-cover"
+                      className="object-contain bg-neutral-50"
                     />
                   </button>
                 ))}

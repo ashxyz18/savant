@@ -18,7 +18,9 @@ const filesByField = (req) => {
 
 const uploadFilesToUrls = async (files) => {
   if (!files?.length) return [];
-  const results = await Promise.all(files.map((f) => uploadToCloudinary(f)));
+  // square: gallery + per-colour product pictures are normalized to uniform
+  // squares (full photo kept, no cropping) — see processProductImageFile.
+  const results = await Promise.all(files.map((f) => uploadToCloudinary(f, { square: true })));
   return results.map((r) => r.secure_url).filter(Boolean);
 };
 

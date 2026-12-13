@@ -107,7 +107,7 @@ export default function SearchOverlay({ open, onClose }) {
             >
               <div className="w-12 h-12 rounded-lg bg-neutral-100  overflow-hidden shrink-0">
                 {p.images?.[0] ? (
-                  <Image src={getImageUrl(p.images[0])} alt="" width={48} height={48} className="w-full h-full object-cover" />
+                  <Image src={getImageUrl(p.images[0])} alt="" width={48} height={48} className="w-full h-full object-contain" />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-neutral-400 font-bold">{p.name?.charAt(0) || 'S'}</div>
                 )}

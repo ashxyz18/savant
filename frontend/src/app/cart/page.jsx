@@ -83,7 +83,7 @@ export default function CartPage() {
                       alt={product.name}
                       fill
                       sizes="(max-width: 640px) 96px, 128px"
-                      className="object-cover"
+                      className="object-contain"
                     />
                   ) : (
                     <div className="flex items-center justify-center h-full">

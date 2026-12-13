@@ -519,7 +519,7 @@ export default function AccountPage() {
                        <div className="flex items-center gap-3">
                          <div className="w-14 h-14 bg-gray-200 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border border-gray-200">
                            {imgUrl ? (
-                             <img src={imgUrl} alt={item.name} className="w-full h-full object-cover" />
+                             <img src={imgUrl} alt={item.name} className="w-full h-full object-contain" />
                            ) : (
                              <span className="text-base font-bold text-gray-400">{item.name?.charAt(0) || 'P'}</span>
                            )}
