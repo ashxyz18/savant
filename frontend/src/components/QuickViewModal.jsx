@@ -99,9 +99,9 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
       setLoading(true);
       const data = await api.getProduct(productId);
       setProduct(data);
-      // Show the first colour's own picture immediately when it has one.
-      const firstColor = data.colors?.[0];
-      setColorImageActive(!!(firstColor && typeof firstColor === 'object' && firstColor.image));
+      // Main photo is always the gallery (Product Images) picture; colour
+      // pictures only appear when that colour is picked.
+      setColorImageActive(false);
     } catch (error) {
       console.error('Failed to load product:', error);
       onClose();
@@ -183,26 +183,9 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                 )}
               </div>
 
-              {((galleryImages.length > 1) || (selectedColorImage && !galleryImages.includes(selectedColorImage))) && (
+              {/* Gallery strip = Product Images ONLY (colour pictures never mixed in) */}
+              {galleryImages.length > 1 && (
                 <div className="flex gap-2 overflow-x-auto pb-1">
-                  {selectedColorImage && !galleryImages.includes(selectedColorImage) && (
-                    <button
-                      type="button"
-                      onClick={() => setColorImageActive(true)}
-                      className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${
-                        colorImageActive ? 'border-primary-900' : 'border-neutral-200  hover:border-neutral-400'
-                      }`}
-                      title="Selected colour picture"
-                    >
-                      <ProductImage
-                        src={getImageUrl(selectedColorImage)}
-                        alt=""
-                        fill
-                        sizes="64px"
-                        className="object-contain bg-neutral-50"
-                      />
-                    </button>
-                  )}
                   {galleryImages.map((img, idx) => (
                     <button
                       key={`${img}-${idx}`}

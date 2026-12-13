@@ -141,10 +141,10 @@ function ProductDetailPage() {
       if (usableImages(data.images).length > 0) {
         setActiveImage(0);
       }
-      // If the first colour has its own picture, show it right away (live swaps
-      // happen in selectColor whenever a different colour is picked).
-      const firstColor = data.colors?.[0];
-      setColorImageActive(!!(firstColor && typeof firstColor === 'object' && firstColor.image));
+      // The main photo is ALWAYS the gallery (Product Images) picture.
+      // Colour pictures are separate: they only appear when that colour is
+      // picked (main image swaps), never in the gallery thumbnail strip.
+      setColorImageActive(false);
       // Relevant products, in priority order: same subcategory, then same
       // category (featured first), then other featured products. Hidden
       // storefront categories are excluded by the public API, and the
@@ -309,29 +309,11 @@ function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Gallery Thumbnails */}
-            {((galleryImages.length > 1) || (selectedColorImage && !galleryImages.includes(selectedColorImage))) && (
+            {/* Gallery Thumbnails — Product Images ONLY. Colour pictures are
+                shown as the main image when that colour is picked; they are
+                never mixed into this gallery strip. */}
+            {galleryImages.length > 1 && (
               <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-thin">
-                {selectedColorImage && !galleryImages.includes(selectedColorImage) && (
-                  <button
-                    type="button"
-                    onClick={() => setColorImageActive(true)}
-                    className={`flex-shrink-0 w-20 h-20 rounded-xl overflow-hidden border-2 transition-all relative ${
-                      colorImageActive
-                        ? 'border-[#7B1E3B] ring-2 ring-[#7B1E3B]/20 scale-105'
-                        : 'border-neutral-200  hover:border-neutral-400 opacity-70 hover:opacity-100'
-                    }`}
-                    title="Selected colour picture"
-                  >
-                    <ProductImage
-                      src={getImageUrl(selectedColorImage)}
-                      alt={`${product.name} selected colour`}
-                      fill
-                      sizes="80px"
-                      className="object-contain bg-neutral-50"
-                    />
-                  </button>
-                )}
                 {galleryImages.map((img, idx) => (
                   <button
                     key={`${img}-${idx}`}
@@ -770,25 +752,8 @@ function ProductDetailPage() {
               </div>
             )}
 
-            {((galleryImages.length > 1) || (selectedColorImage && !galleryImages.includes(selectedColorImage))) && (
+            {galleryImages.length > 1 && (
               <div className="absolute bottom-4 left-0 right-0 flex justify-center gap-3">
-                {selectedColorImage && !galleryImages.includes(selectedColorImage) && (
-                  <button
-                    type="button"
-                    onClick={() => setColorImageActive(true)}
-                    className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${colorImageActive
-                      ? 'border-white' : 'border-white/30 hover:border-white/60'}`}
-                    title="Selected colour picture"
-                  >
-                    <ProductImage
-                      src={getImageUrl(selectedColorImage)}
-                      alt=""
-                      fill
-                      sizes="64px"
-                      className="object-contain bg-neutral-50"
-                    />
-                  </button>
-                )}
                 {galleryImages.map((img, idx) => (
                   <button
                     key={`${img}-${idx}`}
