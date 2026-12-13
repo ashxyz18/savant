@@ -8,6 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getImageUrl, productImageForItem } from '../../lib/image';
 import api from '../../lib/api';
 import { formatBDT } from '../../lib/format';
+import { trackInitiateCheckout, trackPurchase } from '../../lib/metaPixelEvents';
 import {
   ArrowLeft,
   CreditCard,
@@ -71,6 +72,17 @@ export default function CheckoutPage() {
       setAppliedPromo(null);
     }
   }, [subtotal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Meta Pixel: InitiateCheckout once when the checkout form is first shown
+  // with items (re-fires if the cart contents change on this page).
+  const initiatedRef = React.useRef('');
+  useEffect(() => {
+    if (step !== 1 || items.length === 0) return;
+    const key = items.map((i) => `${i.product._id}:${i.quantity}`).join('|');
+    if (initiatedRef.current === key) return;
+    initiatedRef.current = key;
+    trackInitiateCheckout(items, total);
+  }, [step, items, total]);
 
   const handleApplyPromo = async () => {
     const code = promoCode.trim();
@@ -150,6 +162,9 @@ export default function CheckoutPage() {
       };
 
       const order = await api.createOrder(orderData);
+      // Meta Pixel: Purchase with the server-confirmed totals (eventID =
+      // order number, for future Conversions API deduplication).
+      trackPurchase(order, order.total ?? total);
       clearCart();
 
       // Kept for when online payment is re-enabled: an SSLCommerz order

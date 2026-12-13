@@ -8,6 +8,7 @@ import { getImageUrl, colorImageOf, usableImages, availableStockForColor } from 
 import { productUrl } from '../lib/routes';
 import api from '../lib/api';
 import { formatBDT } from '../lib/format';
+import { trackViewContent, trackAddToWishlist } from '../lib/metaPixelEvents';
 import toast from 'react-hot-toast';
 
 // Fallback image component that tries Next.js Image first, falls back to regular img
@@ -99,6 +100,8 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
       setLoading(true);
       const data = await api.getProduct(productId);
       setProduct(data);
+      // Meta Pixel: ViewContent when this product is viewed in quick view.
+      trackViewContent(data);
       // Main photo is always the gallery (Product Images) picture; colour
       // pictures only appear when that colour is picked.
       setColorImageActive(false);
@@ -358,7 +361,10 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                 </button>
 
                 <button
-                  onClick={() => setIsWishlisted(!isWishlisted)}
+                  onClick={() => {
+                    if (!isWishlisted) trackAddToWishlist(product);
+                    setIsWishlisted(!isWishlisted);
+                  }}
                   className={`p-3 rounded-lg border transition-all duration-300 ${
                     isWishlisted
                       ? 'border-red-200 bg-red-50 text-red-500'

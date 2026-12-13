@@ -34,11 +34,17 @@ export function metaPixelTestOptions() {
 // No-ops until the pixel (window.fbq) has loaded. Import from here in
 // client components rather than from components/MetaPixel.jsx (a server
 // component that renders the base snippet).
-export function trackMetaPixel(event, params) {
+//   eventID (optional) — 4th fbq argument slot for deduplication with the
+//   Conversions API; merged with { test_code } when both are present.
+export function trackMetaPixel(event, params, eventID) {
   if (typeof window === 'undefined' || typeof window.fbq !== 'function') return;
   const options = metaPixelTestOptions();
-  if (params && options) window.fbq('track', event, params, options);
+  const opts = {};
+  if (options) Object.assign(opts, options);
+  if (eventID) opts.eventID = eventID;
+  const hasOpts = Object.keys(opts).length > 0;
+  if (params && hasOpts) window.fbq('track', event, params, opts);
   else if (params) window.fbq('track', event, params);
-  else if (options) window.fbq('track', event, {}, options);
+  else if (hasOpts) window.fbq('track', event, {}, opts);
   else window.fbq('track', event);
 }

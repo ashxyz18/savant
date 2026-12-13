@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { trackAddToCart } from '../lib/metaPixelEvents';
 
 const CartContext = createContext(null);
 
@@ -37,6 +38,8 @@ export const CartProvider = ({ children }) => {
   }, [items, isLoaded]);
 
   const addItem = useCallback((product, quantity = 1, selectedSize = null, selectedColor = null) => {
+    // Meta Pixel: AddToCart for every addition (card, product page, quick view).
+    trackAddToCart(product, quantity);
     // Remember the picture of the chosen colour variant (if any) so the
     // cart/checkout line shows that colour's picture, Shopify-style.
     const variant = (product.colors || []).find((c) =>

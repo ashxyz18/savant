@@ -8,6 +8,7 @@ import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
 import { getImageUrl, colorImageOf, usableImages, primaryImageOf, availableStockForColor, colorOwnStock } from '../../../lib/image';
+import { trackViewContent, trackAddToWishlist } from '../../../lib/metaPixelEvents';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
 import {
@@ -138,6 +139,8 @@ function ProductDetailPage() {
       setLoading(true);
       const data = await api.getProduct(id);
       setProduct(data);
+      // Meta Pixel: ViewContent once per product load.
+      trackViewContent(data);
       if (usableImages(data.images).length > 0) {
         setActiveImage(0);
       }
@@ -286,6 +289,7 @@ function ProductDetailPage() {
                   onClick={(e) => {
                     e.stopPropagation();
                     wishlistToggle(product._id);
+                    if (!isWishlisted) trackAddToWishlist(product);
                     toast.success(isWishlisted ? 'Removed from wishlist' : 'Added to wishlist!');
                   }}
                   className="p-2.5 bg-white/90 backdrop-blur-md rounded-xl shadow-md hover:bg-white  transition-all active:scale-95"

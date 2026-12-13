@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
+import { trackCompleteRegistration } from '../../lib/metaPixelEvents';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
 
@@ -50,6 +51,8 @@ export default function SignupPage() {
         phone: fullPhone,
         password: form.password,
       });
+      // Meta Pixel: CompleteRegistration on successful signup.
+      trackCompleteRegistration();
       toast.success('Account created successfully!');
       router.push('/');
     } catch (error) {

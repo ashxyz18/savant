@@ -9,6 +9,7 @@ import { useWishlist } from '../context/WishlistContext';
 import { getImageUrl, usableImages } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
+import { trackAddToWishlist } from '../lib/metaPixelEvents';
 import toast from 'react-hot-toast';
 
 const CARD_IMAGE_WIDTH = 384;
@@ -80,9 +81,10 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
     e.stopPropagation();
     wishlistToggle(product._id);
     if (!isWishlisted) {
+      trackAddToWishlist(product);
       toast.success('Added to wishlist');
     }
-  }, [isWishlisted, wishlistToggle, product._id]);
+  }, [isWishlisted, wishlistToggle, product]);
 
   const handleAddToCart = useCallback((e) => {
     e.stopPropagation();
