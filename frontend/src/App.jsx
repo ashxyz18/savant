@@ -77,9 +77,11 @@ function App({ initialFilter = 'all', initialSubcategory = '', initialSearch = '
       <AnnouncementBar />
       <Navbar />
       <Hero />
-      <CategoryTiles categoryImages={categoryImages} onSelect={selectCategory} />
+      {/* Product-first flow (Gootipa/GrabGo-style): bestsellers up top,
+          then promo band, then collection takeovers, then the full shop grid. */}
       <FeaturedRow products={featuredProducts} onQuickView={openQuickView} />
       <PromoBanner onShopSale={shopSale} />
+      <CategoryTiles categoryImages={categoryImages} onSelect={selectCategory} />
       <FilterTabs
         activeFilter={activeFilter}
         setActiveFilter={handleFilterChange}
