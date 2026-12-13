@@ -41,7 +41,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body className="font-sans bg-ivory text-ink antialiased  ">
+      <body className="font-sans bg-neutral-50 text-neutral-900 antialiased  ">
         <Providers>{children}</Providers>
         {/* Meta Pixel: base snippet + PageView on client-side navigations */}
         <MetaPixel />

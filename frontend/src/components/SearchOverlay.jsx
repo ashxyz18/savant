@@ -82,23 +82,23 @@ export default function SearchOverlay({ open, onClose }) {
   };
 
   return (
-    <div className="fixed inset-0 z-[80] bg-primary-950/60 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm" onClick={onClose}>
       <div
-        className="mx-auto mt-20 sm:mt-28 w-[calc(100%-2rem)] max-w-2xl bg-ivory border border-neutral-200 rounded-3xl shadow-warm-lg overflow-hidden animate-in fade-in slide-down"
+        className="mx-auto mt-20 sm:mt-28 w-[calc(100%-2rem)] max-w-2xl bg-white  border border-neutral-200  rounded-2xl shadow-2xl overflow-hidden animate-in fade-in slide-down"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-neutral-200">
-          <Search className="w-5 h-5 text-champagne-dark shrink-0" />
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-neutral-200 ">
+          <Search className="w-5 h-5 text-neutral-400 shrink-0" />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') seeAll(); }}
             placeholder="Search bags, belts, wallets…"
-            className="flex-1 bg-transparent text-ink placeholder-neutral-400 focus:outline-none text-base"
+            className="flex-1 bg-transparent text-neutral-900  placeholder-neutral-400 focus:outline-none text-base"
           />
           {loading && <Loader2 className="w-5 h-5 text-neutral-400 animate-spin" />}
-          <button onClick={onClose} aria-label="Close search" className="p-1 rounded-lg hover:bg-sand-100 transition-colors">
+          <button onClick={onClose} aria-label="Close search" className="p-1 rounded-lg hover:bg-neutral-100  transition-colors">
             <X className="w-5 h-5 text-neutral-500" />
           </button>
         </div>
@@ -108,9 +108,9 @@ export default function SearchOverlay({ open, onClose }) {
             <button
               key={p._id}
               onClick={() => goToProduct(p._id)}
-              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-sand-50 transition-colors text-left"
+              className="w-full flex items-center gap-3 px-4 py-3 hover:bg-neutral-50  transition-colors text-left"
             >
-              <div className="w-12 h-12 rounded-xl bg-sand-100 overflow-hidden shrink-0">
+              <div className="w-12 h-12 rounded-lg bg-neutral-100  overflow-hidden shrink-0">
                 {p.images?.[0] ? (
                   <Image src={getImageUrl(p.images[0])} alt="" width={48} height={48} className="w-full h-full object-contain" />
                 ) : (
@@ -118,10 +118,10 @@ export default function SearchOverlay({ open, onClose }) {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-ink truncate">{p.name}</p>
+                <p className="text-sm font-semibold text-neutral-900  truncate">{p.name}</p>
                 <p className="text-xs text-neutral-500 truncate">{p.sku || p.category}</p>
               </div>
-              <span className="text-sm font-bold text-primary-900">{formatBDT(p.price)}</span>
+              <span className="text-sm font-bold text-primary-900 ">{formatBDT(p.price)}</span>
             </button>
           ))}
 
@@ -138,7 +138,7 @@ export default function SearchOverlay({ open, onClose }) {
         {results.length > 0 && (
           <button
             onClick={seeAll}
-            className="w-full flex items-center justify-center gap-2 px-4 py-3 border-t border-neutral-200 text-sm font-semibold text-primary-900 hover:bg-sand-50 transition-colors"
+            className="w-full flex items-center justify-center gap-2 px-4 py-3 border-t border-neutral-200  text-sm font-semibold text-primary-900  hover:bg-neutral-50  transition-colors"
           >
             See all results for “{query.trim()}” <ArrowRight className="w-4 h-4" />
           </button>

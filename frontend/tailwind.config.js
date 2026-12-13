@@ -37,37 +37,20 @@ module.exports = {
           900: '#353a47',
           950: '#23262f',
         },
-        // Neutral palette (warm editorial grays)
+        // Neutral palette
         neutral: {
-          50: '#faf8f4',
-          100: '#f3efe7',
-          200: '#e7dfd2',
-          300: '#d8ccb8',
-          400: '#a89a83',
-          500: '#7d7261',
-          600: '#5f574c',
-          700: '#453f36',
-          800: '#2b2620',
-          900: '#1a1512',
-          950: '#120d0b',
+          50: '#f9f9f9',
+          100: '#f2f2f2',
+          200: '#e6e6e6',
+          300: '#d4d4d4',
+          400: '#a3a3a3',
+          500: '#737373',
+          600: '#525252',
+          700: '#404040',
+          800: '#262626',
+          900: '#171717',
+          950: '#0a0a0a',
         },
-        // SAVANT editorial luxury tokens
-        ivory: {
-          DEFAULT: '#fbf8f1',
-          soft: '#f5efe4',
-        },
-        sand: {
-          50: '#fbf8f1',
-          100: '#f5eee1',
-          200: '#eadfc8',
-          300: '#dcc7a3',
-        },
-        cream: '#f4ece0',
-        champagne: {
-          DEFAULT: '#d9c3a0',
-          dark: '#b98a44',
-        },
-        ink: '#211915',
         // Success, warning, error
         success: {
           50: '#f0fdf4',
@@ -108,9 +91,7 @@ module.exports = {
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],
-        // Editorial display face sitewide (was Poppins sans): Cormorant
-        // Garamond serif for headings — see globals.css for rationale.
-        display: ['var(--font-serif)', 'Cormorant Garamond', 'Georgia', 'serif'],
+        display: ['Poppins', 'Inter', 'system-ui', 'sans-serif'],
         mono: ['JetBrains Mono', 'monospace'],
         serif: ['var(--font-serif)', 'Cormorant Garamond', 'Georgia', 'serif'],
       },
@@ -151,10 +132,6 @@ module.exports = {
         'none': 'none',
         'glow': '0 0 20px rgba(10, 25, 41, 0.15)',
         'glow-primary': '0 0 30px rgba(51, 78, 104, 0.2)',
-        // Warm editorial elevations
-        'warm-sm': '0 1px 2px rgba(74, 15, 31, 0.05), 0 1px 6px rgba(74, 15, 31, 0.04)',
-        'warm': '0 2px 6px rgba(74, 15, 31, 0.06), 0 12px 32px -12px rgba(74, 15, 31, 0.18)',
-        'warm-lg': '0 4px 10px rgba(74, 15, 31, 0.07), 0 24px 48px -16px rgba(74, 15, 31, 0.22)',
       },
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',

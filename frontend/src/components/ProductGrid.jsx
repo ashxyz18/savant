@@ -115,17 +115,20 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
   const gridColumns = viewMode === 'grid' ? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 sm:grid-cols-1';
 
   return (
-    <section id="product-section" ref={gridRef} className="py-14 sm:py-20 bg-ivory scroll-mt-20">
+    <section id="product-section" ref={gridRef} className="py-12 sm:py-16 bg-white  scroll-mt-20">
       <div className="container">
         {/* Grid Header */}
         <div className={`mb-10 transition-all duration-500 ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 mb-6">
             <div>
-              <span className="eyebrow mb-3">The Collection</span>
-              <h2 className="font-display text-4xl md:text-5xl font-medium tracking-tight text-ink">
+              <div className="flex items-center gap-3 mb-2">
+                <span className="block h-px w-8 bg-[#b98a44]" />
+                <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#b98a44]">The Collection</span>
+              </div>
+              <h2 className="font-display text-3xl md:text-4xl font-bold tracking-tight text-neutral-900 ">
                 {getCategoryTitle()}
               </h2>
-              <p className="text-neutral-500 text-sm mt-2">
+              <p className="text-neutral-500 text-sm mt-1">
                 {pagination.total} product{pagination.total !== 1 ? 's' : ''}
               </p>
             </div>
@@ -133,10 +136,10 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setShowFilters(!showFilters)}
-                className={`flex items-center gap-2 px-4 py-2.5 border rounded-full transition-all duration-200 text-sm ${
+                className={`flex items-center gap-2 px-4 py-2.5 border rounded-lg transition-all duration-200 text-sm ${
                   showFilters
-                    ? 'border-primary-900 bg-primary-900 text-cream'
-                    : 'border-neutral-300 bg-white text-neutral-700 hover:border-primary-900 hover:text-primary-900'
+                    ? 'border-primary-900 bg-primary-50 text-primary-900'
+                    : 'border-neutral-200  hover:border-neutral-400'
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4" />
@@ -144,16 +147,16 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
                 <ChevronDown className={`w-3 h-3 transition-transform duration-200 ${showFilters ? 'rotate-180' : ''}`} />
               </button>
 
-              <div className="hidden sm:flex items-center border border-neutral-300 bg-white rounded-full overflow-hidden">
+              <div className="hidden sm:flex items-center border border-neutral-200  rounded-lg overflow-hidden">
                 <button
                   onClick={() => setViewMode('grid')}
-                  className={`p-2.5 transition-all duration-150 ${viewMode === 'grid' ? 'bg-primary-900 text-cream' : 'text-neutral-400 hover:bg-sand-100'}`}
+                  className={`p-2.5 transition-all duration-150 ${viewMode === 'grid' ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-50 '}`}
                 >
                   <Grid className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setViewMode('list')}
-                  className={`p-2.5 transition-all duration-150 ${viewMode === 'list' ? 'bg-primary-900 text-cream' : 'text-neutral-400 hover:bg-sand-100'}`}
+                  className={`p-2.5 transition-all duration-150 ${viewMode === 'list' ? 'bg-neutral-900 text-white' : 'text-neutral-400 hover:bg-neutral-50 '}`}
                 >
                   <List className="w-4 h-4" />
                 </button>
@@ -162,7 +165,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="px-4 py-2.5 border border-neutral-300 bg-white rounded-full focus:outline-none focus:border-primary-700 focus:ring-2 focus:ring-primary-700/30 text-sm text-neutral-700 transition-all duration-150 cursor-pointer"
+                className="px-4 py-2.5 border border-neutral-200  rounded-lg focus:outline-none focus:border-primary-500 focus:ring-1 focus:ring-primary-500 text-sm text-neutral-700 transition-all duration-150 cursor-pointer"
               >
                 <option value="featured">Featured</option>
                 <option value="newest">Newest</option>
@@ -176,7 +179,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
           <div className={`overflow-hidden transition-all duration-300 ${
             showFilters ? 'max-h-[500px] opacity-100' : 'max-h-0 opacity-0'
           }`}>
-            <div className="bg-sand-100 rounded-3xl border border-neutral-200 p-6 mb-8 shadow-warm-sm">
+            <div className="bg-neutral-50  rounded-xl border border-neutral-200  p-6 mb-8">
               <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <div>
                   <h4 className="font-semibold text-neutral-900  text-sm mb-3">Price Range</h4>
@@ -275,7 +278,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
             ))}
           </div>
         ) : (
-          <div className="text-center py-20 bg-sand-100 rounded-3xl border border-neutral-200">
+          <div className="text-center py-20 bg-neutral-50  rounded-xl border border-neutral-200 ">
             <Package className="w-12 h-12 text-neutral-300 mx-auto mb-4" />
             <h3 className="text-lg font-bold text-neutral-900  mb-2">No products found</h3>
             <p className="text-neutral-500 text-sm max-w-md mx-auto mb-6">
@@ -283,7 +286,7 @@ const ProductGrid = ({ activeFilter, activeSubcategory = '', onQuickView, initia
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="px-6 py-2.5 bg-primary-900 text-cream rounded-full text-sm font-medium hover:bg-primary-800 transition-all duration-150 active:scale-95"
+              className="px-6 py-2.5 bg-primary-900 text-white rounded-lg text-sm font-medium hover:bg-primary-800 transition-all duration-150 active:scale-95"
             >
               Browse All Products
             </button>

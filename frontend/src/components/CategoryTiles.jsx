@@ -60,7 +60,7 @@ export default function CategoryTiles({ categoryImages = {}, onSelect }) {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
         <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-          <p className={`font-display font-medium text-white leading-tight ${wide ? 'text-3xl sm:text-4xl' : 'text-2xl sm:text-2xl'}`}>
+          <p className={`font-display font-bold text-white leading-tight ${wide ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'}`}>
             {tile.label}
           </p>
           <p className="text-[11px] text-white/70 mt-0.5">{tile.blurb}</p>
@@ -73,7 +73,7 @@ export default function CategoryTiles({ categoryImages = {}, onSelect }) {
               ))}
             </div>
           )}
-          <span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider bg-cream text-primary-950 px-3.5 py-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+          <span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider bg-[#f4ece0] text-primary-950 px-3.5 py-2 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300">
             Buy Now <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
           </span>
         </div>
@@ -82,12 +82,15 @@ export default function CategoryTiles({ categoryImages = {}, onSelect }) {
   };
 
   return (
-    <section ref={ref} className="py-14 sm:py-20 bg-sand-100">
+    <section ref={ref} className="py-12 sm:py-16 bg-neutral-50">
       <div className="container">
-        <div className={`flex items-end justify-between gap-4 mb-8 sm:mb-10 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+        <div className={`flex items-end justify-between gap-4 mb-6 sm:mb-8 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <div>
-            <span className="eyebrow mb-3">Shop by collection</span>
-            <h2 className="font-display text-4xl sm:text-5xl font-medium tracking-tight text-ink">
+            <div className="flex items-center gap-3 mb-2">
+              <span className="block h-px w-8 bg-[#b98a44]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#b98a44]">Shop by collection</span>
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
               Collections
             </h2>
           </div>

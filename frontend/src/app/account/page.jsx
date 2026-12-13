@@ -89,10 +89,10 @@ export default function AccountPage() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-ivory flex items-center justify-center">
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-900 mx-auto"></div>
-          <p className="mt-4 text-neutral-600">Loading account...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
+          <p className="mt-4 text-gray-600">Loading account...</p>
         </div>
       </div>
     );
@@ -103,20 +103,20 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory py-8">
+    <div className="min-h-screen bg-gray-50 py-8">
       <div className="container mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Sidebar */}
           <div className="lg:w-1/4">
-            <div className="bg-white  rounded-3xl shadow-warm-sm p-6 mb-6">
+            <div className="bg-white  rounded-xl shadow-sm p-6 mb-6">
               <div className="flex items-center gap-4 mb-6">
-                <div className="w-16 h-16 bg-sand-200/70 rounded-full flex items-center justify-center">
-                  <User className="w-8 h-8 text-primary-900" />
+                <div className="w-16 h-16 bg-primary-100 rounded-full flex items-center justify-center">
+                  <User className="w-8 h-8 text-primary-600" />
                 </div>
                 <div>
-                  <h2 className="font-display text-2xl font-medium text-ink">{user.name}</h2>
-                  <p className="text-neutral-500 text-sm">{user.email}</p>
-                  <p className="text-xs text-neutral-400 mt-1">
+                  <h2 className="text-xl font-bold text-gray-900">{user.name}</h2>
+                  <p className="text-gray-500 text-sm">{user.email}</p>
+                  <p className="text-xs text-gray-400 mt-1">
                     {user.role === 'admin' ? 'Administrator' : 'Customer'}
                   </p>
                 </div>
@@ -125,14 +125,14 @@ export default function AccountPage() {
               <nav className="space-y-2">
                 <button
                   onClick={() => setActiveTab('profile')}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === 'profile' ? 'bg-primary-50 text-primary-700' : 'text-neutral-700 hover:bg-sand-100'}`}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === 'profile' ? 'bg-primary-50 text-primary-700' : 'text-gray-700 hover:bg-gray-100'}`}
                 >
                   <User size={18} />
                   <span className="font-medium">Profile</span>
                 </button>
                 <button
                   onClick={() => setActiveTab('orders')}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === 'orders' ? 'bg-primary-50 text-primary-700' : 'text-neutral-700 hover:bg-sand-100'}`}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === 'orders' ? 'bg-primary-50 text-primary-700' : 'text-gray-700 hover:bg-gray-100'}`}
                 >
                   <Package size={18} />
                   <span className="font-medium">My Orders</span>
@@ -144,7 +144,7 @@ export default function AccountPage() {
                 </button>
                 <button
                   onClick={() => setActiveTab('settings')}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === 'settings' ? 'bg-primary-50 text-primary-700' : 'text-neutral-700 hover:bg-sand-100'}`}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-left transition-colors ${activeTab === 'settings' ? 'bg-primary-50 text-primary-700' : 'text-gray-700 hover:bg-gray-100'}`}
                 >
                   <Settings size={18} />
                   <span className="font-medium">Settings</span>
@@ -159,15 +159,15 @@ export default function AccountPage() {
               </nav>
             </div>
 
-            <div className="bg-white  rounded-3xl shadow-warm-sm p-6">
-              <h3 className="font-semibold text-ink mb-4">Account Stats</h3>
+            <div className="bg-white  rounded-xl shadow-sm p-6">
+              <h3 className="font-semibold text-gray-900 mb-4">Account Stats</h3>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-neutral-600">Total Orders</span>
+                  <span className="text-gray-600">Total Orders</span>
                   <span className="font-semibold">{orders.length}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-neutral-600">Member Since</span>
+                  <span className="text-gray-600">Member Since</span>
                   <span className="font-semibold">
                     {new Date(user.createdAt || Date.now()).toLocaleDateString('en-US', {
                       month: 'short',
@@ -178,7 +178,7 @@ export default function AccountPage() {
                 {user.role === 'admin' && (
                   <a
                     href="/admin"
-                    className="block mt-4 w-full py-2 bg-primary-900 text-white text-center rounded-lg font-medium hover:bg-primary-800 transition-colors"
+                    className="block mt-4 w-full py-2 bg-primary-600 text-white text-center rounded-lg font-medium hover:bg-primary-700 transition-colors"
                   >
                     Go to Admin Panel
                   </a>
@@ -190,12 +190,12 @@ export default function AccountPage() {
           {/* Main Content */}
           <div className="lg:w-3/4">
             {activeTab === 'profile' && (
-              <div className="bg-white  rounded-3xl shadow-warm-sm p-6">
+              <div className="bg-white  rounded-xl shadow-sm p-6">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="font-display text-3xl font-medium text-ink">Profile Information</h2>
+                  <h2 className="text-2xl font-bold text-gray-900">Profile Information</h2>
                   <button
                     onClick={() => setEditProfile(!editProfile)}
-                    className="flex items-center gap-2 px-4 py-2 bg-sand-100 text-primary-900 rounded-full hover:bg-sand-200 transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 bg-primary-50 text-primary-700 rounded-lg hover:bg-primary-100 transition-colors"
                   >
                     <Edit size={16} />
                     {editProfile ? 'Cancel' : 'Edit Profile'}
@@ -212,38 +212,38 @@ export default function AccountPage() {
                     <form onSubmit={handleUpdateProfile} className="space-y-6">
                     <div className="grid md:grid-cols-2 gap-6">
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
                           Full Name
                         </label>
                         <input
                           type="text"
                           value={profileForm.name}
                           onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })}
-                          className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary-700/30 focus:border-primary-700"
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                           placeholder="Arif Rahman"
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
                           Email Address
                         </label>
                         <input
                           type="email"
                           value={profileForm.email}
                           disabled
-                          className="w-full px-4 py-3 border border-neutral-300 rounded-lg bg-ivory text-neutral-500"
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 text-gray-500"
                         />
-                        <p className="text-xs text-neutral-500 mt-1">Email cannot be changed</p>
+                        <p className="text-xs text-gray-500 mt-1">Email cannot be changed</p>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-neutral-700 mb-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
                           Phone Number
                         </label>
                         <input
                           type="tel"
                           value={profileForm.phone}
                           onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-                          className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary-700/30 focus:border-primary-700"
+                          className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                           placeholder="01XXXXXXXXX"
                         />
                       </div>
@@ -251,14 +251,14 @@ export default function AccountPage() {
                     <div className="flex gap-4">
                       <button
                         type="submit"
-                        className="px-6 py-3 bg-primary-900 text-white rounded-lg font-semibold hover:bg-primary-800 transition-colors"
+                        className="px-6 py-3 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors"
                       >
                         Save Changes
                       </button>
                       <button
                         type="button"
                         onClick={() => setEditProfile(false)}
-                        className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg font-semibold hover:bg-ivory transition-colors"
+                        className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
                       >
                         Cancel
                       </button>
@@ -268,21 +268,21 @@ export default function AccountPage() {
                 ) : (
                   <div className="space-y-6">
                     <div className="grid md:grid-cols-2 gap-6">
-                      <div className="p-4 border border-neutral-200 rounded-lg">
+                      <div className="p-4 border border-gray-200 rounded-lg">
                         <div className="flex items-center gap-3 mb-2">
-                          <User className="text-neutral-400" size={20} />
-                          <h3 className="font-medium text-ink">Personal Details</h3>
+                          <User className="text-gray-400" size={20} />
+                          <h3 className="font-medium text-gray-900">Personal Details</h3>
                         </div>
-                        <p className="text-neutral-600">{user.name}</p>
-                        <p className="text-neutral-500 text-sm mt-1">{user.email}</p>
-                        {user.phone && <p className="text-neutral-500 text-sm mt-1">{user.phone}</p>}
+                        <p className="text-gray-600">{user.name}</p>
+                        <p className="text-gray-500 text-sm mt-1">{user.email}</p>
+                        {user.phone && <p className="text-gray-500 text-sm mt-1">{user.phone}</p>}
                       </div>
-                      <div className="p-4 border border-neutral-200 rounded-lg">
+                      <div className="p-4 border border-gray-200 rounded-lg">
                         <div className="flex items-center gap-3 mb-2">
-                          <Calendar className="text-neutral-400" size={20} />
-                          <h3 className="font-medium text-ink">Member Since</h3>
+                          <Calendar className="text-gray-400" size={20} />
+                          <h3 className="font-medium text-gray-900">Member Since</h3>
                         </div>
-                        <p className="text-neutral-600">
+                        <p className="text-gray-600">
                           {new Date(user.createdAt || Date.now()).toLocaleDateString('en-US', {
                             year: 'numeric',
                             month: 'long',
@@ -291,23 +291,23 @@ export default function AccountPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="p-4 border border-neutral-200 rounded-lg">
+                    <div className="p-4 border border-gray-200 rounded-lg">
                       <div className="flex items-center gap-3 mb-2">
-                        <MapPin className="text-neutral-400" size={20} />
-                        <h3 className="font-medium text-ink">Default Shipping Address</h3>
+                        <MapPin className="text-gray-400" size={20} />
+                        <h3 className="font-medium text-gray-900">Default Shipping Address</h3>
                       </div>
-                      <p className="text-neutral-600">No default address set</p>
-                      <button className="mt-3 text-primary-900 hover:text-primary-800 font-medium">
+                      <p className="text-gray-600">No default address set</p>
+                      <button className="mt-3 text-primary-600 hover:text-primary-700 font-medium">
                         Add a shipping address
                       </button>
                     </div>
-                    <div className="p-4 border border-neutral-200 rounded-lg">
+                    <div className="p-4 border border-gray-200 rounded-lg">
                       <div className="flex items-center gap-3 mb-2">
-                        <CreditCard className="text-neutral-400" size={20} />
-                        <h3 className="font-medium text-ink">Payment Methods</h3>
+                        <CreditCard className="text-gray-400" size={20} />
+                        <h3 className="font-medium text-gray-900">Payment Methods</h3>
                       </div>
-                      <p className="text-neutral-600">No saved payment methods</p>
-                      <button className="mt-3 text-primary-900 hover:text-primary-800 font-medium">
+                      <p className="text-gray-600">No saved payment methods</p>
+                      <button className="mt-3 text-primary-600 hover:text-primary-700 font-medium">
                         Add a payment method
                       </button>
                     </div>
@@ -317,12 +317,12 @@ export default function AccountPage() {
             )}
 
             {activeTab === 'orders' && (
-              <div className="bg-white  rounded-3xl shadow-warm-sm p-6">
+              <div className="bg-white  rounded-xl shadow-sm p-6">
                 <div className="flex justify-between items-center mb-6">
-                  <h2 className="font-display text-3xl font-medium text-ink">My Orders</h2>
+                  <h2 className="text-2xl font-bold text-gray-900">My Orders</h2>
                   <button
                     onClick={loadOrders}
-                    className="px-4 py-2 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-ivory transition-colors"
+                    className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
                   >
                     Refresh
                   </button>
@@ -330,16 +330,16 @@ export default function AccountPage() {
 
                 {ordersLoading ? (
                   <div className="flex justify-center py-12">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-900"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
                   </div>
                 ) : orders.length === 0 ? (
                   <div className="text-center py-12">
-                    <Package className="w-16 h-16 text-neutral-300 mx-auto mb-4" />
-                    <h3 className="text-lg font-semibold text-ink mb-2">No orders yet</h3>
-                    <p className="text-neutral-600 mb-6">Your order history will appear here.</p>
+                    <Package className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">No orders yet</h3>
+                    <p className="text-gray-600 mb-6">Your order history will appear here.</p>
                     <button
                       onClick={() => router.push('/')}
-                      className="px-6 py-3 bg-primary-900 text-white rounded-lg font-semibold hover:bg-primary-800 transition-colors"
+                      className="px-6 py-3 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors"
                     >
                       Start Shopping
                     </button>
@@ -348,42 +348,42 @@ export default function AccountPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-neutral-200">
-                          <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700">Order #</th>
-                          <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700">Date</th>
-                          <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700">Items</th>
-                          <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700">Total</th>
-                          <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700">Status</th>
-                          <th className="text-left py-3 px-4 text-sm font-medium text-neutral-700">Actions</th>
+                        <tr className="border-b border-gray-200">
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Order #</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Date</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Items</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Total</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Status</th>
+                          <th className="text-left py-3 px-4 text-sm font-medium text-gray-700">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {orders.map((order) => {
                           const StatusIcon = STATUS_CONFIG[order.status]?.icon || Clock;
                           return (
-                            <tr key={order._id} className="border-b border-neutral-200 hover:bg-ivory">
+                            <tr key={order._id} className="border-b border-gray-100 hover:bg-gray-50">
                               <td className="py-4 px-4">
-                                <div className="font-medium text-ink">{order.orderNumber}</div>
+                                <div className="font-medium text-gray-900">{order.orderNumber}</div>
                               </td>
                               <td className="py-4 px-4">
-                                <div className="text-neutral-600">
+                                <div className="text-gray-600">
                                   {new Date(order.createdAt).toLocaleDateString()}
                                 </div>
                               </td>
                               <td className="py-4 px-4">
-                                <div className="text-neutral-600">
+                                <div className="text-gray-600">
                                   {order.items?.length || 0} item{order.items?.length !== 1 ? 's' : ''}
                                 </div>
                               </td>
                               <td className="py-4 px-4">
-                                <div className="font-semibold text-ink">
+                                <div className="font-semibold text-gray-900">
                                   {formatBDT(order.total) || '৳0.00'}
                                 </div>
                               </td>
                               <td className="py-4 px-4">
                                 <div className="flex items-center gap-2">
                                   <div
-                                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${STATUS_CONFIG[order.status]?.color || 'bg-sand-100 text-ink'}`}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${STATUS_CONFIG[order.status]?.color || 'bg-gray-100 text-gray-800'}`}
                                   >
                                     <StatusIcon size={12} />
                                     {STATUS_CONFIG[order.status]?.label || order.status}
@@ -393,7 +393,7 @@ export default function AccountPage() {
                               <td className="py-4 px-4">
                                  <button
                                    onClick={() => { setSelectedOrder(order); setShowOrderModal(true); }}
-                                   className="text-primary-900 hover:text-primary-800 font-medium text-sm hover:underline"
+                                   className="text-primary-600 hover:text-primary-700 font-medium text-sm hover:underline"
                                  >
                                    View Details
                                  </button>
@@ -409,36 +409,36 @@ export default function AccountPage() {
             )}
 
             {activeTab === 'settings' && (
-              <div className="bg-white  rounded-3xl shadow-warm-sm p-6">
-                <h2 className="font-display text-3xl font-medium text-ink mb-6">Account Settings</h2>
+              <div className="bg-white  rounded-xl shadow-sm p-6">
+                <h2 className="text-2xl font-bold text-gray-900 mb-6">Account Settings</h2>
                 <div className="space-y-8">
                   <div>
-                    <h3 className="text-lg font-semibold text-ink mb-4">Notifications</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Notifications</h3>
                     <div className="space-y-4">
                       <label className="flex items-center gap-3 cursor-pointer">
-                        <input type="checkbox" className="rounded border-neutral-300 text-primary-900 focus:ring-primary-700/30" defaultChecked />
-                        <span className="text-neutral-700">Email notifications for orders</span>
+                        <input type="checkbox" className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" defaultChecked />
+                        <span className="text-gray-700">Email notifications for orders</span>
                       </label>
                       <label className="flex items-center gap-3 cursor-pointer">
-                        <input type="checkbox" className="rounded border-neutral-300 text-primary-900 focus:ring-primary-700/30" defaultChecked />
-                        <span className="text-neutral-700">Promotional emails</span>
+                        <input type="checkbox" className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" defaultChecked />
+                        <span className="text-gray-700">Promotional emails</span>
                       </label>
                       <label className="flex items-center gap-3 cursor-pointer">
-                        <input type="checkbox" className="rounded border-neutral-300 text-primary-900 focus:ring-primary-700/30" defaultChecked />
-                        <span className="text-neutral-700">Order status updates</span>
+                        <input type="checkbox" className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" defaultChecked />
+                        <span className="text-gray-700">Order status updates</span>
                       </label>
                     </div>
                   </div>
                   <div>
-                    <h3 className="text-lg font-semibold text-ink mb-4">Privacy</h3>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Privacy</h3>
                     <div className="space-y-4">
                       <label className="flex items-center gap-3 cursor-pointer">
-                        <input type="checkbox" className="rounded border-neutral-300 text-primary-900 focus:ring-primary-700/30" defaultChecked />
-                        <span className="text-neutral-700">Share profile with sellers</span>
+                        <input type="checkbox" className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" defaultChecked />
+                        <span className="text-gray-700">Share profile with sellers</span>
                       </label>
                       <label className="flex items-center gap-3 cursor-pointer">
-                        <input type="checkbox" className="rounded border-neutral-300 text-primary-900 focus:ring-primary-700/30" />
-                        <span className="text-neutral-700">Show purchase history</span>
+                        <input type="checkbox" className="rounded border-gray-300 text-primary-600 focus:ring-primary-500" />
+                        <span className="text-gray-700">Show purchase history</span>
                       </label>
                     </div>
                   </div>
@@ -462,15 +462,15 @@ export default function AccountPage() {
        {showOrderModal && selectedOrder && (
          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setShowOrderModal(false)} />
-           <div className="relative bg-white  rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-neutral-200 z-10">
-             <div className="flex items-center justify-between pb-4 border-b border-neutral-200 mb-6">
+           <div className="relative bg-white  rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-100 z-10">
+             <div className="flex items-center justify-between pb-4 border-b border-gray-100 mb-6">
                <div>
-                 <h2 className="font-display text-2xl font-medium text-ink">Order Details</h2>
-                 <p className="text-sm text-neutral-500 font-mono mt-0.5">{selectedOrder.orderNumber}</p>
+                 <h2 className="text-xl font-bold text-gray-900">Order Details</h2>
+                 <p className="text-sm text-gray-500 font-mono mt-0.5">{selectedOrder.orderNumber}</p>
                </div>
                <button
                  onClick={() => setShowOrderModal(false)}
-                 className="w-9 h-9 bg-sand-100 hover:bg-sand-200 rounded-full flex items-center justify-center text-neutral-500 transition-colors"
+                 className="w-9 h-9 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-500 transition-colors"
                >
                  <X className="w-4 h-4" />
                </button>
@@ -478,35 +478,35 @@ export default function AccountPage() {
 
              {/* Order summary info */}
              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-6">
-               <div className="bg-ivory rounded-xl p-3.5 border border-neutral-200">
-                 <p className="text-xs text-neutral-500 mb-1">Status</p>
-                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CONFIG[selectedOrder.status]?.color || 'bg-sand-100 text-ink'}`}>
+               <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
+                 <p className="text-xs text-gray-500 mb-1">Status</p>
+                 <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${STATUS_CONFIG[selectedOrder.status]?.color || 'bg-gray-100 text-gray-800'}`}>
                    {STATUS_CONFIG[selectedOrder.status]?.label || selectedOrder.status}
                  </span>
                </div>
-               <div className="bg-ivory rounded-xl p-3.5 border border-neutral-200">
-                 <p className="text-xs text-neutral-500 mb-1">Payment</p>
-                 <p className="text-sm font-semibold text-ink capitalize">{selectedOrder.paymentMethod || 'Card'}</p>
+               <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100">
+                 <p className="text-xs text-gray-500 mb-1">Payment</p>
+                 <p className="text-sm font-semibold text-gray-900 capitalize">{selectedOrder.paymentMethod || 'Card'}</p>
                </div>
-               <div className="bg-ivory rounded-xl p-3.5 border border-neutral-200 col-span-2 sm:col-span-1">
-                 <p className="text-xs text-neutral-500 mb-1">Date</p>
-                 <p className="text-sm font-semibold text-ink">{new Date(selectedOrder.createdAt).toLocaleDateString()}</p>
+               <div className="bg-gray-50 rounded-xl p-3.5 border border-gray-100 col-span-2 sm:col-span-1">
+                 <p className="text-xs text-gray-500 mb-1">Date</p>
+                 <p className="text-sm font-semibold text-gray-900">{new Date(selectedOrder.createdAt).toLocaleDateString()}</p>
                </div>
              </div>
 
              {/* Delivery Address */}
              {selectedOrder.shippingAddress && (
-               <div className="bg-ivory rounded-xl p-4 border border-neutral-200 mb-6">
-                 <h3 className="text-sm font-bold text-ink mb-2">Delivery Address</h3>
-                 <p className="text-sm text-ink font-medium">{selectedOrder.shippingAddress.firstName} {selectedOrder.shippingAddress.lastName}</p>
-                 <p className="text-xs text-neutral-600 mt-0.5">{selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.city} {selectedOrder.shippingAddress.zipCode}</p>
-                 <p className="text-xs text-neutral-600 mt-0.5">Phone: {selectedOrder.shippingAddress.phone} | Email: {selectedOrder.shippingAddress.email}</p>
+               <div className="bg-gray-50 rounded-xl p-4 border border-gray-100 mb-6">
+                 <h3 className="text-sm font-bold text-gray-900 mb-2">Delivery Address</h3>
+                 <p className="text-sm text-gray-800 font-medium">{selectedOrder.shippingAddress.firstName} {selectedOrder.shippingAddress.lastName}</p>
+                 <p className="text-xs text-gray-600 mt-0.5">{selectedOrder.shippingAddress.address}, {selectedOrder.shippingAddress.city} {selectedOrder.shippingAddress.zipCode}</p>
+                 <p className="text-xs text-gray-600 mt-0.5">Phone: {selectedOrder.shippingAddress.phone} | Email: {selectedOrder.shippingAddress.email}</p>
                </div>
              )}
 
              {/* Product Items list */}
              <div className="mb-6">
-               <h3 className="text-sm font-bold text-ink mb-3">Products in Order ({selectedOrder.items?.length || 0})</h3>
+               <h3 className="text-sm font-bold text-gray-900 mb-3">Products in Order ({selectedOrder.items?.length || 0})</h3>
                <div className="space-y-3">
                  {selectedOrder.items?.map((item, idx) => {
                    const img = item.image || item.images?.[0] || item.productDetails?.images?.[0] || item.product?.images?.[0];
@@ -515,18 +515,18 @@ export default function AccountPage() {
                    const size = item.selectedSize || item.size;
                    const color = item.selectedColor || item.color;
                    return (
-                     <div key={idx} className="flex items-center justify-between p-3 bg-ivory rounded-xl border border-neutral-200">
+                     <div key={idx} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
                        <div className="flex items-center gap-3">
-                         <div className="w-14 h-14 bg-sand-200 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border border-neutral-200">
+                         <div className="w-14 h-14 bg-gray-200 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border border-gray-200">
                            {imgUrl ? (
                              <img src={imgUrl} alt={item.name} className="w-full h-full object-contain" />
                            ) : (
-                             <span className="text-base font-bold text-neutral-400">{item.name?.charAt(0) || 'P'}</span>
+                             <span className="text-base font-bold text-gray-400">{item.name?.charAt(0) || 'P'}</span>
                            )}
                          </div>
                          <div>
                            <div className="flex items-center gap-2 flex-wrap">
-                             <p className="text-sm font-semibold text-ink">{item.name || 'Product'}</p>
+                             <p className="text-sm font-semibold text-gray-900">{item.name || 'Product'}</p>
                              {sku && (
                                <span className="px-1.5 py-0.5 rounded bg-primary-50 text-primary-700 border border-primary-200 text-xs font-mono font-medium">
                                  SKU: {sku}
@@ -534,14 +534,14 @@ export default function AccountPage() {
                              )}
                            </div>
                            <div className="flex items-center gap-2 mt-1 flex-wrap">
-                             <span className="text-xs text-neutral-500 font-mono">Qty: {item.quantity}</span>
+                             <span className="text-xs text-gray-500 font-mono">Qty: {item.quantity}</span>
                              {size && (
-                               <span className="px-2 py-0.5 rounded bg-white  text-neutral-700 text-xs font-medium border border-neutral-200">
+                               <span className="px-2 py-0.5 rounded bg-white  text-gray-700 text-xs font-medium border border-gray-200">
                                  Size: {size}
                                </span>
                              )}
                              {color && (
-                               <span className="px-2 py-0.5 rounded bg-white  text-neutral-700 text-xs font-medium border border-neutral-200">
+                               <span className="px-2 py-0.5 rounded bg-white  text-gray-700 text-xs font-medium border border-gray-200">
                                  Color: {color}
                                </span>
                              )}
@@ -549,8 +549,8 @@ export default function AccountPage() {
                          </div>
                        </div>
                        <div className="text-right">
-                         <p className="text-sm font-bold text-ink">{formatBDT(item.price * item.quantity)}</p>
-                         <p className="text-[11px] text-neutral-500">({formatBDT(item.price)} each)</p>
+                         <p className="text-sm font-bold text-gray-900">{formatBDT(item.price * item.quantity)}</p>
+                         <p className="text-[11px] text-gray-500">({formatBDT(item.price)} each)</p>
                        </div>
                      </div>
                    );
@@ -559,20 +559,20 @@ export default function AccountPage() {
              </div>
 
              {/* Order Breakdown */}
-             <div className="border-t border-neutral-200 pt-4 space-y-2 text-sm">
-               <div className="flex justify-between text-neutral-600">
+             <div className="border-t border-gray-100 pt-4 space-y-2 text-sm">
+               <div className="flex justify-between text-gray-600">
                  <span>Subtotal</span>
                  <span>{formatBDT(selectedOrder.subtotal)}</span>
                </div>
-               <div className="flex justify-between text-neutral-600">
+               <div className="flex justify-between text-gray-600">
                  <span>Shipping</span>
                  <span>{selectedOrder.shippingCost === 0 ? 'Free' : formatBDT(selectedOrder.shippingCost)}</span>
                </div>
-               <div className="flex justify-between text-neutral-600">
+               <div className="flex justify-between text-gray-600">
                  <span>Tax</span>
                  <span>{formatBDT(selectedOrder.tax)}</span>
                </div>
-               <div className="flex justify-between font-bold text-base text-ink pt-2 border-t border-neutral-200">
+               <div className="flex justify-between font-bold text-base text-gray-900 pt-2 border-t border-gray-100">
                  <span>Total Amount</span>
                  <span className="text-primary-700">{formatBDT(selectedOrder.total)}</span>
                </div>

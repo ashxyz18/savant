@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Banknote, Truck, RotateCcw, ShieldCheck, ArrowRight } from 'lucide-react';
+import { CreditCard, RefreshCw, Shield, Headphones, Gift, ArrowRight, Sparkles } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal';
 
 const FeatureCard = ({ feature, index }) => {
@@ -10,17 +10,20 @@ const FeatureCard = ({ feature, index }) => {
   return (
     <div
       ref={ref}
-      className={`reveal stagger-${index + 1} group p-8 rounded-3xl bg-white border border-neutral-200 shadow-warm-sm hover:border-primary-200 hover:shadow-warm transition-all duration-500 cursor-default ${
+      className={`reveal stagger-${index + 1} group p-8 rounded-xl border border-neutral-200  hover:border-primary-900 hover:shadow-glow transition-all duration-500 cursor-default ${
         isRevealed ? 'revealed' : ''
       }`}
     >
-      <div className="w-12 h-12 rounded-full bg-sand-100 flex items-center justify-center text-primary-900 mb-6 group-hover:bg-primary-900 group-hover:text-cream transition-all duration-500">
+      <div className="w-12 h-12 rounded-xl bg-primary-50 flex items-center justify-center text-primary-900 mb-6 group-hover:bg-primary-900 group-hover:text-white group-hover:scale-110 group-hover:rotate-3 transition-all duration-500">
         {feature.icon}
       </div>
-      <h3 className="font-display text-2xl font-medium text-ink mb-2 transition-colors duration-300">
+      <h3 className="text-lg font-semibold text-neutral-900  mb-2 group-hover:text-primary-900  transition-colors duration-300">
         {feature.title}
       </h3>
-      <p className="text-sm text-neutral-600 leading-relaxed">{feature.description}</p>
+      <p className="text-sm text-neutral-500 leading-relaxed">{feature.description}</p>
+      <div className="mt-4 flex items-center gap-1 text-xs font-medium text-primary-900 opacity-0 group-hover:opacity-100 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300">
+        Learn more <ArrowRight className="w-3 h-3" />
+      </div>
     </div>
   );
 };
@@ -31,51 +34,59 @@ const Features = () => {
 
   const features = [
     {
-      icon: <Banknote className="w-5 h-5" />,
-      title: 'Cash on Delivery',
-      description: 'Pay in cash when your order arrives — no advance payment needed.',
+      icon: <CreditCard className="w-5 h-5" />,
+      title: 'Flexible Payment',
+      description: 'Split payment into 3 installments with 0% interest. No hidden fees.',
     },
     {
-      icon: <Truck className="w-5 h-5" />,
-      title: 'Nationwide Delivery',
-      description: 'Dhaka ৳80 · Outside Dhaka ৳120, delivered across Bangladesh.',
+      icon: <RefreshCw className="w-5 h-5" />,
+      title: 'Easy Returns',
+      description: '30-day return policy. Easy returns and exchanges for any reason.',
     },
     {
-      icon: <RotateCcw className="w-5 h-5" />,
-      title: '3-Day Returns',
-      description: 'Simple exchanges on unused pieces within 3 days of delivery.',
+      icon: <Shield className="w-5 h-5" />,
+      title: 'Quality Guarantee',
+      description: 'All products come with a 2-year warranty against manufacturing defects.',
     },
     {
-      icon: <ShieldCheck className="w-5 h-5" />,
-      title: 'Warranty Included',
-      description: 'Every piece carries the warranty shown on its product page.',
+      icon: <Headphones className="w-5 h-5" />,
+      title: '24/7 Support',
+      description: 'Our customer service team is available round the clock to assist you.',
+    },
+    {
+      icon: <Gift className="w-5 h-5" />,
+      title: 'Loyalty Rewards',
+      description: 'Earn points on every purchase. Redeem for discounts and exclusive offers.',
     },
   ];
 
   return (
-    <section className="pt-20 pb-10 bg-ivory relative overflow-hidden">
+    <section className="pt-20 pb-8 bg-white  relative overflow-hidden">
       {/* Subtle background decoration */}
-      <div className="absolute top-0 right-0 w-96 h-96 bg-sand-200/40 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+      <div className="absolute top-0 right-0 w-96 h-96 bg-primary-50/50 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
       <div className="absolute bottom-0 left-0 w-80 h-80 bg-primary-100/30 rounded-full blur-3xl translate-y-1/2 -translate-x-1/2 pointer-events-none" />
 
       <div className="container relative">
         {/* Header */}
         <div
           ref={headerRef}
-          className={`reveal text-center max-w-2xl mx-auto mb-14 ${headerRevealed ? 'revealed' : ''}`}
+          className={`reveal text-center max-w-2xl mx-auto mb-16 ${headerRevealed ? 'revealed' : ''}`}
         >
-          <span className="eyebrow mb-4">The SAVANT promise</span>
-          <h2 className="font-display text-4xl md:text-5xl font-medium text-ink mb-4">
-            Considered, crafted,<br className="hidden sm:block" /> made to last
+          <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-primary-50 text-primary-900 rounded-full text-xs font-semibold tracking-widest uppercase mb-4">
+            <Sparkles className="w-3.5 h-3.5" />
+            Premium Benefits
+          </div>
+          <h2 className="font-display text-3xl md:text-4xl font-bold text-neutral-900  mb-4">
+            Why Choose <span className="text-gradient-primary">SAVANT</span>
           </h2>
-          <p className="text-neutral-500 leading-relaxed">
-            Considered materials, honest pricing, and careful service on every order —
-            from our workshop in Dhaka to your door, anywhere in Bangladesh.
+          <p className="text-neutral-500">
+            We're committed to providing the best shopping experience with premium quality,
+            exceptional service, and customer-centric policies.
           </p>
         </div>
 
         {/* Features Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {features.map((feature, index) => (
             <FeatureCard key={index} feature={feature} index={index} />
           ))}
@@ -84,7 +95,7 @@ const Features = () => {
         {/* CTA Section */}
         <div
           ref={ctaRef}
-          className={`reveal mt-16 rounded-3xl bg-gradient-to-br from-primary-900 via-primary-800 to-primary-950 p-10 md:p-16 text-center relative overflow-hidden shadow-warm-lg ${
+          className={`reveal mt-20 rounded-2xl bg-gradient-to-br from-primary-900 via-primary-800 to-primary-950 p-12 md:p-16 text-center relative overflow-hidden ${
             ctaRevealed ? 'revealed' : ''
           }`}
         >
@@ -96,7 +107,7 @@ const Features = () => {
           </div>
 
           <div className="relative">
-            <h3 className="font-serif font-light text-3xl md:text-4xl lg:text-5xl text-white mb-4">
+            <h3 className="font-serif font-light text-2xl md:text-3xl lg:text-4xl text-white mb-4">
               The SAVANT Standard
             </h3>
             <p className="text-primary-200 mb-8 max-w-xl mx-auto text-sm sm:text-base font-light leading-relaxed">
@@ -106,14 +117,14 @@ const Features = () => {
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <a
                 href="/signup"
-                className="group px-8 py-3.5 bg-cream text-primary-950 rounded-full text-xs font-semibold uppercase tracking-[0.2em] hover:bg-white transition-all duration-300 flex items-center gap-2"
+                className="group px-8 py-3.5 bg-[#f4ece0] text-primary-950 rounded-lg text-xs font-semibold uppercase tracking-[0.2em] hover:bg-white  transition-all duration-300 flex items-center gap-2"
               >
                 Create Account
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200" />
               </a>
               <a
                 href="#product-section"
-                className="px-8 py-3.5 border border-white/25 text-white rounded-full text-xs font-semibold uppercase tracking-[0.2em] hover:border-white hover:bg-white/10 transition-all duration-300"
+                className="px-8 py-3.5 border border-white/20 text-white rounded-lg text-xs font-semibold uppercase tracking-[0.2em] hover:border-white hover:bg-white/10 transition-all duration-300"
               >
                 Explore Collection
               </a>
@@ -121,16 +132,16 @@ const Features = () => {
 
             <div className="mt-8 flex flex-wrap justify-center gap-6 text-xs text-primary-300">
               <span className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-champagne rounded-full" />
+                <span className="w-1.5 h-1.5 bg-[#d9c3a0] rounded-full" />
                 Cash on Delivery Available
               </span>
               <span className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-champagne rounded-full" />
-                Nationwide Delivery
+                <span className="w-1.5 h-1.5 bg-[#d9c3a0] rounded-full" />
+                Nationwide Fast Shipping
               </span>
               <span className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 bg-champagne rounded-full" />
-                3-Day Easy Returns
+                <span className="w-1.5 h-1.5 bg-[#d9c3a0] rounded-full" />
+                6-Month Warranty
               </span>
             </div>
           </div>

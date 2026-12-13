@@ -149,23 +149,22 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
         onClick={onClose}
       />
 
-      <div className="relative bg-ivory rounded-3xl shadow-warm-lg max-w-4xl w-full max-h-[90vh] overflow-hidden animate-scale-in">
+      <div className="relative bg-white  rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden animate-scale-in">
         <button
           onClick={onClose}
-          aria-label="Close quick view"
-          className="absolute top-4 right-4 z-10 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-neutral-400 hover:text-ink hover:bg-white transition-all duration-200 shadow-warm-sm"
+          className="absolute top-4 right-4 z-10 w-10 h-10 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-neutral-400 hover:text-neutral-900  hover:bg-white  transition-all duration-200 shadow-sm"
         >
           <X className="w-5 h-5" />
         </button>
 
         {loading ? (
-          <div className="flex items-center justify-center py-32 bg-ivory">
-            <div className="animate-spin rounded-full h-8 w-8 border-2 border-neutral-300 border-t-primary-900" />
+          <div className="flex items-center justify-center py-32">
+            <div className="animate-spin rounded-full h-8 w-8 border-2 border-neutral-300 border-t-neutral-900" />
           </div>
         ) : product ? (
           <div className="grid grid-cols-1 md:grid-cols-2 max-h-[90vh] overflow-y-auto">
-            <div className="bg-sand-100 p-6">
-              <div className="relative aspect-square rounded-3xl overflow-hidden mb-4 bg-sand-100">
+            <div className="bg-neutral-50  p-6">
+              <div className="relative aspect-square rounded-xl overflow-hidden mb-4">
                 {mainImage ? (
                   <ProductImage
                     key={mainImage}
@@ -177,12 +176,12 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <span className="text-6xl font-medium text-neutral-300 font-display">{product.name?.charAt(0) || 'R'}</span>
+                    <span className="text-6xl font-bold text-neutral-200">{product.name?.charAt(0) || 'R'}</span>
                   </div>
                 )}
                 {discount > 0 && (
-                  <span className="absolute top-4 left-4 bg-primary-900 text-cream text-xs font-bold px-3 py-1 rounded-full shadow-warm-sm">
-                    −{discount}%
+                  <span className="absolute top-4 left-4 bg-red-500 text-white text-xs font-bold px-3 py-1 rounded-md">
+                    -{discount}%
                   </span>
                 )}
               </div>
@@ -194,8 +193,8 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                     <button
                       key={`${img}-${idx}`}
                       onClick={() => { setActiveImage(idx); setColorImageActive(false); }}
-                      className={`flex-shrink-0 w-16 h-16 rounded-2xl overflow-hidden border-2 transition-colors relative bg-sand-100 ${
-                        activeImage === idx && !colorImageActive ? 'border-primary-900' : 'border-neutral-200 hover:border-neutral-400'
+                      className={`flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors relative ${
+                        activeImage === idx && !colorImageActive ? 'border-primary-900' : 'border-neutral-200  hover:border-neutral-400'
                       }`}
                     >
                       <ProductImage
@@ -228,12 +227,12 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
               </div>
 
               <div className="flex items-end gap-3 mb-4">
-                <span className="text-3xl font-extrabold text-primary-900">{formatBDT(product.price)}</span>
+                <span className="text-3xl font-bold text-neutral-900 ">{formatBDT(product.price)}</span>
                 {product.originalPrice && product.originalPrice > product.price && (
                   <>
                     <span className="text-base text-neutral-400 line-through">{formatBDT(product.originalPrice)}</span>
-                    <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
-                      You save {formatBDT(product.originalPrice - product.price)}
+                    <span className="text-xs font-semibold text-red-500 bg-red-50 px-2 py-0.5 rounded">
+                      Save {formatBDT(product.originalPrice - product.price)}
                     </span>
                   </>
                 )}
@@ -251,7 +250,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
 
               {/* Physical Dimensions */}
               {product.dimensions && (product.dimensions.height || product.dimensions.width) && (
-                <div className="text-sm text-neutral-500 mb-4 bg-sand-100 p-3 rounded-2xl border border-neutral-200">
+                <div className="text-sm text-neutral-500 mb-4 bg-neutral-50  p-2.5 rounded-lg border border-neutral-200 ">
                   <span className="font-medium text-neutral-800">Dimensions:</span>{' '}
                   <span className="font-mono text-neutral-700">
                     {[product.dimensions.height, product.dimensions.width, product.dimensions.depth].filter(Boolean).join(' × ')} {product.dimensions.unit || 'in'}
@@ -271,10 +270,10 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                       <button
                         key={idx}
                         onClick={() => setSelectedSize(idx)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                        className={`px-3.5 py-1.5 rounded-md text-xs font-semibold border transition-all ${
                           selectedSize === idx
-                            ? 'border-primary-900 bg-primary-900 text-cream shadow-warm-sm'
-                            : 'border-neutral-300 text-neutral-700 hover:border-primary-900 hover:text-primary-900 bg-white'
+                            ? 'border-primary-900 bg-primary-900 text-white shadow-sm'
+                            : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
                         }`}
                       >
                         {size}
@@ -303,8 +302,8 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                           onClick={() => selectColor(idx)}
                           className={`flex items-center gap-2 pl-1 pr-3 py-1 rounded-full text-xs font-medium border transition-colors ${
                             selectedColor === idx
-                              ? 'border-primary-900 bg-primary-900 text-cream shadow-warm-sm'
-                              : 'border-neutral-300 text-neutral-600 hover:border-primary-900 hover:text-primary-900 bg-white'
+                              ? 'border-primary-900 bg-primary-900 text-white'
+                              : 'border-neutral-200  text-neutral-600 hover:border-neutral-400'
                           }`}
                         >
                           {colorPic ? (
@@ -340,10 +339,10 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                 <button
                   onClick={handleAddToCart}
                   disabled={outOfStock}
-                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-full font-semibold text-sm transition-all duration-300 disabled:bg-neutral-300 disabled:cursor-not-allowed ${
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-semibold text-sm transition-all duration-300 disabled:bg-neutral-300 disabled:cursor-not-allowed ${
                     addedToCart
-                      ? 'bg-success-600 text-white'
-                      : 'bg-white text-primary-900 border-2 border-primary-900 hover:bg-primary-50'
+                      ? 'bg-success-500 text-white'
+                      : 'bg-neutral-900 text-white hover:bg-primary-900'
                   }`}
                 >
                   {outOfStock ? (
@@ -366,7 +365,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                     if (!isWishlisted) trackAddToWishlist(product);
                     setIsWishlisted(!isWishlisted);
                   }}
-                  className={`p-3 rounded-full border transition-all duration-300 ${
+                  className={`p-3 rounded-lg border transition-all duration-300 ${
                     isWishlisted
                       ? 'border-red-200 bg-red-50 text-red-500'
                       : 'border-neutral-200  text-neutral-400 hover:text-red-500 hover:border-red-200'
@@ -379,23 +378,23 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
               <button
                 onClick={handleBuyNow}
                 disabled={outOfStock}
-                className="w-full py-3 bg-primary-900 text-cream rounded-full font-semibold text-sm hover:bg-primary-800 transition-all duration-300 mb-5 disabled:bg-neutral-300 disabled:cursor-not-allowed"
+                className="w-full py-3 bg-primary-900 text-white rounded-lg font-semibold text-sm hover:bg-primary-800 transition-all duration-300 mb-5 disabled:bg-neutral-300 disabled:cursor-not-allowed"
               >
                 {outOfStock ? 'Out of Stock' : 'Buy Now'}
               </button>
 
-              <div className="grid grid-cols-3 gap-3 pt-5 border-t border-neutral-200 mt-auto">
-                <div className="flex flex-col items-center gap-1.5 p-2.5 bg-white rounded-2xl border border-neutral-200">
-                  <Shield className="w-4 h-4 text-primary-900" />
-                  <span className="text-[10px] font-medium text-neutral-600 text-center">{product.warranty || 'Warranty Included'}</span>
+              <div className="grid grid-cols-3 gap-3 pt-5 border-t border-neutral-200  mt-auto">
+                <div className="flex flex-col items-center gap-1.5 p-2 bg-neutral-50  rounded-lg">
+                  <Shield className="w-4 h-4 text-neutral-400" />
+                  <span className="text-[10px] font-medium text-neutral-600 text-center">2-Year Warranty</span>
                 </div>
-                <div className="flex flex-col items-center gap-1.5 p-2.5 bg-white rounded-2xl border border-neutral-200">
-                  <RotateCcw className="w-4 h-4 text-primary-900" />
-                  <span className="text-[10px] font-medium text-neutral-600 text-center">3-Day Returns</span>
+                <div className="flex flex-col items-center gap-1.5 p-2 bg-neutral-50  rounded-lg">
+                  <RotateCcw className="w-4 h-4 text-neutral-400" />
+                  <span className="text-[10px] font-medium text-neutral-600 text-center">30-Day Returns</span>
                 </div>
-                <div className="flex flex-col items-center gap-1.5 p-2.5 bg-white rounded-2xl border border-neutral-200">
-                  <Truck className="w-4 h-4 text-primary-900" />
-                  <span className="text-[10px] font-medium text-neutral-600 text-center">Nationwide Delivery</span>
+                <div className="flex flex-col items-center gap-1.5 p-2 bg-neutral-50  rounded-lg">
+                  <Truck className="w-4 h-4 text-neutral-400" />
+                  <span className="text-[10px] font-medium text-neutral-600 text-center">Standard Delivery</span>
                 </div>
               </div>
 

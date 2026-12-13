@@ -30,19 +30,19 @@ const AnnouncementBar = () => {
   const current = announcements[currentIndex];
 
   return (
-    <div className="bg-primary-950 text-cream relative overflow-hidden">
+    <div className="bg-primary-900 text-white relative overflow-hidden">
       <div className="container">
-        <div className="flex items-center justify-center py-2 gap-3">
-          <div className="flex items-center gap-2 text-champagne">
+        <div className="flex items-center justify-center py-2.5 gap-3">
+          <div className="flex items-center gap-2 text-primary-200">
             {current.icon}
           </div>
-          <p className="text-[11px] sm:text-xs font-medium tracking-wide text-cream/90">
+          <p className="text-xs sm:text-sm font-medium tracking-wide">
             {current.text}
           </p>
           {current.highlight && (
             <a
               href="#"
-              className="text-[11px] sm:text-xs font-semibold uppercase tracking-[0.14em] text-champagne underline underline-offset-4 hover:text-cream transition-colors duration-200"
+              className="text-xs font-semibold underline underline-offset-2 hover:text-primary-200 transition-colors duration-200"
             >
               {current.highlight}
             </a>
@@ -54,9 +54,8 @@ const AnnouncementBar = () => {
               <button
                 key={i}
                 onClick={() => setCurrentIndex(i)}
-                aria-label={`Show announcement ${i + 1}`}
-                className={`h-1.5 rounded-full transition-all duration-300 ${
-                  i === currentIndex ? 'bg-champagne w-4' : 'bg-white/30 hover:bg-white/50'
+                className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${
+                  i === currentIndex ? 'bg-white w-4' : 'bg-white/40 hover:bg-white/60'
                 }`}
               />
             ))}
@@ -65,7 +64,7 @@ const AnnouncementBar = () => {
           {/* Dismiss */}
           <button
             onClick={() => setIsDismissed(true)}
-            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-cream/50 hover:text-cream transition-colors duration-200"
+            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-white/50 hover:text-white transition-colors duration-200"
             aria-label="Dismiss"
           >
             <X className="w-3.5 h-3.5" />

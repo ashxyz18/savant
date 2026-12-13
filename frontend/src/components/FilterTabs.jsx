@@ -28,21 +28,24 @@ const FilterTabs = ({ activeFilter, setActiveFilter }) => {
   };
 
   return (
-    <section className="sticky top-16 z-30 bg-ivory/95 backdrop-blur-md border-b border-neutral-200">
+    <section className="sticky top-16 z-30 bg-white/95  backdrop-blur-md border-b border-neutral-100  shadow-sm">
       <div className="container">
-        <div className="flex items-center gap-1.5 py-3 overflow-x-auto scrollbar-hide">
+        <div className="flex items-center gap-1 py-3 overflow-x-auto scrollbar-hide">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => handleTabClick(tab.id)}
-              aria-pressed={activeFilter === tab.id}
-              className={`flex-shrink-0 px-4 py-2 rounded-full text-sm font-medium transition-all duration-300 ${
+              className={`relative flex-shrink-0 px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 ${
                 activeFilter === tab.id
-                  ? 'bg-primary-900 text-cream shadow-warm-sm'
-                  : 'text-neutral-600 hover:text-primary-900 hover:bg-sand-100'
+                  ? 'text-primary-900'
+                  : 'text-neutral-500 hover:text-neutral-900  hover:bg-neutral-50 '
               }`}
             >
               {tab.label}
+              {/* Active indicator */}
+              {activeFilter === tab.id && (
+                <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-6 h-0.5 bg-primary-900 rounded-full animate-scale-in" />
+              )}
             </button>
           ))}
         </div>

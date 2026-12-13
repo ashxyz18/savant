@@ -35,13 +35,16 @@ export default function FeaturedRow({ products = [], onQuickView }) {
   };
 
   return (
-    <section ref={ref} className="py-14 sm:py-20 bg-ivory overflow-hidden">
+    <section ref={ref} className="py-12 sm:py-16 bg-white overflow-hidden">
       <div className="container">
-        <div className={`flex items-end justify-between gap-4 mb-8 sm:mb-10 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+        <div className={`flex items-end justify-between gap-4 mb-6 sm:mb-8 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
           <div>
-            <span className="eyebrow mb-3">Customer favourites</span>
-            <h2 className="font-display text-4xl sm:text-5xl font-medium tracking-tight text-ink">
-              Bestsellers
+            <div className="flex items-center gap-3 mb-2">
+              <span className="block h-px w-8 bg-[#b98a44]" />
+              <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#b98a44]">Customer favourites</span>
+            </div>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+              Bestseller Products
             </h2>
           </div>
           <button
