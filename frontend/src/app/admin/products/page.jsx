@@ -82,7 +82,7 @@ export default function AdminProductsPage() {
   const [imagePreviews, setImagePreviews] = useState([]);
   // Set true the moment the admin touches the edit form, so the fresh-fetch
   // refresh in openEdit never overwrites in-progress input (see openEdit).
-  const editStartedRefLocal = useRef(false);
+  const editStartedRef = useRef(false);
 
   useEffect(() => {
     loadProducts();
@@ -165,7 +165,6 @@ export default function AdminProductsPage() {
     // replaces the form if the admin hasn't started editing yet — re-applying
     // over in-progress input (typed colours, picked files) is exactly how a
     // newly added colour row + its photo used to get silently wiped.
-    const editStartedRef = editStartedRefLocal.current;
     const applyProduct = (p) => {
       setEditing(p);
       setForm({
@@ -230,7 +229,7 @@ export default function AdminProductsPage() {
     setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
-  const touchEdit = () => { editStartedRefLocal.current = true; };
+  const touchEdit = () => { editStartedRef.current = true; };
 
   const addColorRow = () => {
     touchEdit();
