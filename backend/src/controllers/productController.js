@@ -125,20 +125,29 @@ const resolveColors = async (colors, colorFiles) => {
       const own = Number(c.stock);
       if (Number.isFinite(own) && own >= 0) entry.stock = Math.floor(own);
     }
-    // Per-colour size variants: [{ name, stock?, sku?, barcode? }] (legacy
-    // string sizes are upgraded to objects without a quantity). The colour's
-    // own `stock` is recomputed as the sum of its sizes when sized.
+    // Per-colour size/inch variants: [{ name: "XL · 15\"", size?, inch?,
+// type: 'size'|'inch', stock?, sku?, barcode? }] (legacy string sizes are
+    // upgraded to objects without a quantity). A variant may be chosen by
+    // size (XL), by inch (15), or by both. The colour's own `stock` is
+    // recomputed as the sum of its variants when sized.
     if (Array.isArray(c.sizes) && c.sizes.length) {
       const sizes = [];
       for (const s of c.sizes) {
         if (typeof s === 'string') {
-          if (s.trim()) sizes.push({ name: s.trim() });
+          if (s.trim()) sizes.push({ name: s.trim(), type: 'size' });
           continue;
         }
         if (!s || typeof s !== 'object') continue;
-        const sizeName = String(s.name || '').trim();
-        if (!sizeName) continue;
-        const sizeEntry = { name: sizeName };
+        const sizeName = String(s.size ?? '').trim();
+        const inchVal = normalizeInchValue(s.inch);
+        const label = variantLabelOf(sizeName || s.name || '', inchVal) || String(s.name || '').trim();
+        if (!label) continue;
+        const sizeEntry = {
+          name: label,
+          type: s.type === 'inch' ? 'inch' : 'size',
+        };
+        if (sizeName) sizeEntry.size = sizeName;
+        if (inchVal) sizeEntry.inch = inchVal;
         const sizeStock = ownStockValue(s.stock);
         if (sizeStock !== null) sizeEntry.stock = sizeStock;
         if (String(s.sku || '').trim()) sizeEntry.sku = String(s.sku).trim();
@@ -196,19 +205,62 @@ const ownStockValue = (v) => {
 };
 
 // Normalised size variants of one colour ([] = colour has no size variants).
+// A variant is identified EITHER by size name (XL), by inch (15), or both
+// (XL + 15") — `type` is the admin's chosen basis ('size' | 'inch'), kept
+// for display; `name` always carries the combined label ("XL · 15\"").
+export const normalizeInchValue = (v) => {
+  if (v === undefined || v === null || v === '') return '';
+  const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && String(v).trim() !== '' ? String(n) : '';
+};
+
+// Split a stored/combined label back into its size + inch parts. Handles
+// "XL · 15\"", "XL · 15", "15\"", "15IN", plain "XL"/"M" labels.
+export const splitVariantLabel = (raw) => {
+  const text = String(raw || '').trim();
+  if (!text) return { size: '', inch: '' };
+  const inchMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:"|in\b|inch)?\s*$/i);
+  const inchVal = inchMatch && /(?:\"|in\b|inch)/i.test(text.slice(inchMatch.index))
+    ? normalizeInchValue(inchMatch[1])
+    : '';
+  if (!inchVal) return { size: text.replace(/\s*·\s*$/, '').trim(), inch: '' };
+  const sizePart = text
+    .slice(0, inchMatch.index)
+    .replace(/[·\s-]+$/, '')
+    .trim();
+  return { size: sizePart, inch: inchVal };
+};
+
+export const variantLabelOf = (sizeOrInch, inch) => {
+  const parsed = splitVariantLabel(sizeOrInch);
+  const size = parsed.size;
+  const inchVal = normalizeInchValue(inch) || parsed.inch;
+  if (size && inchVal) return `${size} · ${inchVal}"`;
+  if (size) return size;
+  if (inchVal) return `${inchVal}"`;
+  return '';
+};
+
 export const colorSizeVariants = (color) => {
   if (!color || typeof color !== 'object' || !Array.isArray(color.sizes)) return [];
   const out = [];
   for (const s of color.sizes) {
     if (typeof s === 'string') {
-      if (s.trim()) out.push({ name: s.trim(), stock: null, sku: '', barcode: '' });
+      if (s.trim()) out.push({ name: s.trim(), size: '', inch: '', type: 'size', stock: null, sku: '', barcode: '' });
       continue;
     }
     if (!s || typeof s !== 'object') continue;
-    const name = String(s.name || '').trim();
-    if (!name) continue;
+    // Stored shape is { name: "XL · 15\"", size?, inch?, type? }; tolerate
+    // rows saved with only `size`/`inch` and no combined name yet.
+    const sizeName = String(s.size ?? '').trim();
+    const inchVal = normalizeInchValue(s.inch);
+    const label = variantLabelOf(sizeName || s.name || '', inchVal) || String(s.name || '').trim();
+    if (!label) continue;
     out.push({
-      name,
+      name: label,
+      size: sizeName,
+      inch: inchVal,
+      type: s.type === 'inch' ? 'inch' : 'size',
       stock: ownStockValue(s.stock),
       sku: String(s.sku || '').trim(),
       barcode: String(s.barcode || '').trim(),
@@ -240,12 +292,15 @@ export const colorEffectiveStock = (color) => {
   return colorOwnStock(color);
 };
 
-// Unique code for one colour x size variant.
-export const variantCodeFor = (productSku, colorName, sizeName) => [
-  slugCodePart(productSku),
-  slugCodePart(colorName),
-  slugCodePart(sizeName),
-].filter(Boolean).join('-');
+// Unique code for one colour x variant. An inch measurement is written
+// "15IN" (never a bare trailing number), e.g. MN-0001-36-BLACK-XL-15IN.
+export const variantCodeFor = (productSku, colorName, sizeName) => {
+  const parsed = splitVariantLabel(sizeName);
+  const parts = [slugCodePart(productSku), slugCodePart(colorName)];
+  if (parsed.size) parts.push(slugCodePart(parsed.size));
+  if (parsed.inch) parts.push(`${parsed.inch.replace('.', '')}IN`);
+  return parts.filter(Boolean).join('-');
+};
 
 export const findColorVariant = (product, colorName) => {
   if (!product || !Array.isArray(product.colors) || !colorName) return null;

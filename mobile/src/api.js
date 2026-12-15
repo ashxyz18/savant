@@ -142,13 +142,53 @@ const codePart = (v) =>
 
 export const colorNameOf = (c) => (typeof c === 'string' ? c : c?.name || '');
 
+export const normalizeInchValue = (v) => {
+  if (v === undefined || v === null || v === '') return '';
+  const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && String(v).trim() !== '' ? String(n) : '';
+};
+
+export const splitVariantLabel = (raw) => {
+  const text = String(raw || '').trim();
+  if (!text) return { size: '', inch: '' };
+  const inchMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:"|in\b|inch)?\s*$/i);
+  const inchVal = inchMatch && /(?:\"|in\b|inch)/i.test(text.slice(inchMatch.index))
+    ? normalizeInchValue(inchMatch[1])
+    : '';
+  if (!inchVal) return { size: text.replace(/\s*·\s*$/, '').trim(), inch: '' };
+  const sizePart = text.slice(0, inchMatch.index).replace(/[·\s-]+$/, '').trim();
+  return { size: sizePart, inch: inchVal };
+};
+
+export const variantLabelOf = (sizeOrInch, inch) => {
+  const parsed = splitVariantLabel(sizeOrInch);
+  const size = parsed.size;
+  const inchVal = normalizeInchValue(inch) || parsed.inch;
+  if (size && inchVal) return `${size} · ${inchVal}"`;
+  if (size) return size;
+  if (inchVal) return `${inchVal}"`;
+  return '';
+};
+
 export const colorSizeVariants = (c) =>
   (Array.isArray(c?.sizes) ? c.sizes : [])
-    .map((s) =>
-      typeof s === 'string'
-        ? { name: s, stock: null, sku: '', barcode: '' }
-        : { name: s?.name || '', stock: s?.stock ?? null, sku: s?.sku || '', barcode: s?.barcode || '' }
-    )
+    .map((s) => {
+      if (typeof s === 'string') {
+        return { name: s, size: '', inch: '', type: 'size', stock: null, sku: '', barcode: '' };
+      }
+      const sizeName = String(s?.size ?? '').trim();
+      const inchVal = normalizeInchValue(s?.inch);
+      const label = variantLabelOf(sizeName || s?.name || '', inchVal) || String(s?.name || '').trim();
+      return {
+        name: label,
+        size: sizeName,
+        inch: inchVal,
+        type: s?.type === 'inch' ? 'inch' : 'size',
+        stock: s?.stock ?? null,
+        sku: s?.sku || '',
+        barcode: s?.barcode || '',
+      };
+    })
     .filter((s) => s.name);
 
 const ownStock = (v) => {
@@ -157,8 +197,13 @@ const ownStock = (v) => {
   return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
 };
 
-export const variantCodeFor = (productSku, colorName, sizeName) =>
-  [codePart(productSku), codePart(colorName), codePart(sizeName)].filter(Boolean).join('-');
+export const variantCodeFor = (productSku, colorName, sizeName) => {
+  const parsed = splitVariantLabel(sizeName);
+  const parts = [codePart(productSku), codePart(colorName)];
+  if (parsed.size) parts.push(codePart(parsed.size));
+  if (parsed.inch) parts.push(`${parsed.inch.replace('.', '')}IN`);
+  return parts.filter(Boolean).join('-');
+};
 
 export const findColorVariant = (product, colorName) => {
   if (!product || !Array.isArray(product.colors) || !colorName) return null;

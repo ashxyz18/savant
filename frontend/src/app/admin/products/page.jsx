@@ -38,7 +38,7 @@ const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-k
 // when any size has a quantity, that colour x size is an independent
 // inventory item with its own barcode code.
 const blankColorRow = () => ({ name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: '', sizes: [] });
-const blankSizeRow = () => ({ name: '', stock: '', sku: '' });
+const blankSizeRow = () => ({ name: '', size: '', inch: '', type: 'size', stock: '', sku: '' });
 
 // New product starts with as many visible colour rows as the Color Count
 // field says (default 3), so the counter and the rows always agree. Blank
@@ -211,8 +211,15 @@ export default function AdminProductsPage() {
               stock: c.stock ?? '',
               sizes: (Array.isArray(c.sizes) ? c.sizes : []).map((s) =>
                 typeof s === 'string'
-                  ? { name: s, stock: '', sku: '' }
-                  : { name: s?.name || '', stock: s?.stock ?? '', sku: s?.sku || '' }
+                  ? { name: s, size: '', inch: '', type: 'size', stock: '', sku: '' }
+                  : {
+                      name: s?.name || '',
+                      size: s?.size ?? '',
+                      inch: s?.inch ?? '',
+                      type: s?.type === 'inch' ? 'inch' : 'size',
+                      stock: s?.stock ?? '',
+                      sku: s?.sku || '',
+                    }
               ),
             })),
         warranty: p.warranty || '6 Months',
@@ -391,19 +398,33 @@ export default function AdminProductsPage() {
           const own = Number(c.stock);
           if (Number.isFinite(own) && own >= 0) entry.stock = Math.floor(own);
         }
-        // Per-colour sizes: each named size becomes its own inventory item
-        // (own qty + own barcode code) for THIS colour only.
+        // Per-colour size/inch variants: choose by Size (XL), by Inch (15"),
+        // or both (XL · 15"). Each becomes its own inventory item with its
+        // own qty + barcode code for THIS colour only.
+        const normInch = (v) => {
+          if (v === undefined || v === null || v === '') return '';
+          const n = Number(String(v).replace(/[^0-9.]/g, ''));
+          return Number.isFinite(n) && String(v).trim() !== '' ? String(n) : '';
+        };
         const sizesPayload = (c.sizes || [])
-          .filter((s) => String(s.name || '').trim())
           .map((s) => {
-            const sizeEntry = { name: String(s.name).trim() };
+            const sizeName = String(s.size ?? '').trim();
+            const inchVal = normInch(s.inch);
+            const label = sizeName && inchVal
+              ? `${sizeName} · ${inchVal}"`
+              : sizeName || (inchVal ? `${inchVal}"` : '') || String(s.name || '').trim();
+            if (!label) return null;
+            const sizeEntry = { name: label, type: s.type === 'inch' ? 'inch' : 'size' };
+            if (sizeName) sizeEntry.size = sizeName;
+            if (inchVal) sizeEntry.inch = inchVal;
             if (s.stock !== undefined && s.stock !== null && s.stock !== '') {
               const own = Number(s.stock);
               if (Number.isFinite(own) && own >= 0) sizeEntry.stock = Math.floor(own);
             }
             if (String(s.sku || '').trim()) sizeEntry.sku = String(s.sku).trim();
             return sizeEntry;
-          });
+          })
+          .filter(Boolean);
         if (sizesPayload.length) entry.sizes = sizesPayload;
         return entry;
       });
@@ -1156,7 +1177,16 @@ export default function AdminProductsPage() {
                         const preview = col.imagePreview
                           ? col.imagePreview
                           : col.imageUrl ? (col.imageUrl.startsWith('http') ? col.imageUrl : `${UPLOAD_URL}${col.imageUrl}`) : null;
-                        const sizedRows = (col.sizes || []).filter((s) => String(s.name || '').trim());
+                        const sizeLabel = (s) => {
+                          const sz = String(s?.size ?? '').trim();
+                          const inchRaw = String(s?.inch ?? '').replace(/[^0-9.]/g, '');
+                          const inchVal = inchRaw !== '' && Number.isFinite(Number(inchRaw)) ? String(Number(inchRaw)) : '';
+                          if (sz && inchVal) return `${sz} · ${inchVal}"`;
+                          if (sz) return sz;
+                          if (inchVal) return `${inchVal}"`;
+                          return String(s?.name || '').trim();
+                        };
+                        const sizedRows = (col.sizes || []).filter((s) => sizeLabel(s));
                         const sizeQtySum = sizedRows.reduce((acc, s) => {
                           const n = Number(s.stock);
                           return acc + (s.stock !== '' && s.stock != null && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
@@ -1216,15 +1246,39 @@ export default function AdminProductsPage() {
                             {/* Per-colour sizes: each is its own inventory item */}
                             <div className="mt-2.5 pl-1">
                               {(col.sizes || []).map((sz, sIdx) => (
-                                <div key={sIdx} className="flex items-center gap-2 mb-1.5">
+                                <div key={sIdx} className="flex items-center gap-2 mb-1.5 flex-wrap">
+                                  <div className="flex rounded-lg border border-neutral-700 overflow-hidden flex-shrink-0" title="Choose by Size or by Inch for this variant">
+                                    {['size', 'inch'].map((t) => (
+                                      <button
+                                        key={t}
+                                        type="button"
+                                        onClick={() => updateSizeRow(idx, sIdx, { type: t })}
+                                        className={`px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide transition-colors ${(sz.type === 'inch' ? 'inch' : 'size') === t ? 'bg-primary-600 text-white' : 'bg-neutral-900 text-neutral-400 hover:text-white'}`}
+                                      >
+                                        {t}
+                                      </button>
+                                    ))}
+                                  </div>
                                   <input
                                     type="text"
-                                    value={sz.name}
-                                    onChange={(e) => updateSizeRow(idx, sIdx, { name: e.target.value })}
-                                    placeholder='Size (e.g. M, 32")'
-                                    title="Size name for this colour"
-                                    className="w-28 px-2.5 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                    value={sz.size ?? ''}
+                                    onChange={(e) => updateSizeRow(idx, sIdx, { size: e.target.value })}
+                                    placeholder='Size (e.g. XL)'
+                                    title="Size name for this colour (used when Type = Size; also pairs with Inch)"
+                                    className="w-24 px-2.5 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                   />
+                                  <div className="relative flex-shrink-0">
+                                    <input
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={sz.inch ?? ''}
+                                      onChange={(e) => updateSizeRow(idx, sIdx, { inch: e.target.value })}
+                                      placeholder='Inch (15)'
+                                      title='Inch for this colour (e.g. 15 = 15")'
+                                      className="w-24 px-2.5 py-2 pr-6 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                    />
+                                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-500 text-xs pointer-events-none">&quot;</span>
+                                  </div>
                                   <input
                                     type="number"
                                     min="0"
@@ -1232,16 +1286,16 @@ export default function AdminProductsPage() {
                                     value={sz.stock ?? ''}
                                     onChange={(e) => updateSizeRow(idx, sIdx, { stock: e.target.value })}
                                     placeholder="Qty"
-                                    title="Quantity for this colour + size"
+                                    title="Quantity (pieces) for this colour + size/inch"
                                     className="w-16 px-2 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm text-center placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                   />
                                   <input
                                     type="text"
                                     value={sz.sku || ''}
                                     onChange={(e) => updateSizeRow(idx, sIdx, { sku: e.target.value })}
-                                    placeholder={form.sku && col.name && sz.name ? [codePart(form.sku), codePart(col.name), codePart(sz.name)].filter(Boolean).join('-') : 'Barcode / SKU (auto)'}
-                                    title="Unique barcode for this colour + size (leave blank = auto-generated)"
-                                    className="flex-1 min-w-0 px-2.5 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-xs font-mono placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                    placeholder={form.sku && col.name && sizeLabel(sz) ? [codePart(form.sku), codePart(col.name), codePart(sizeLabel(sz))].filter(Boolean).join('-') : 'Barcode / SKU (auto)'}
+                                    title="Unique barcode for this colour + variant (leave blank = auto-generated)"
+                                    className="flex-1 min-w-[140px] px-2.5 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-xs font-mono placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                   />
                                   <button type="button" onClick={() => removeSizeRow(idx, sIdx)} className="p-1.5 text-neutral-500 hover:text-red-400 flex-shrink-0" title="Remove size">
                                     <X className="w-3.5 h-3.5" />
@@ -1258,7 +1312,7 @@ export default function AdminProductsPage() {
                                 </button>
                                 {sizedRows.length > 0 && (
                                   <span className="text-[11px] text-neutral-500">
-                                    Colour total = <span className="text-neutral-300 font-semibold">{sizeQtySum}</span> (sum of sizes)
+                                    Colour total = <span className="text-neutral-300 font-semibold">{sizeQtySum} pcs</span> (sum of sizes) · e.g. Black: XL·15&quot; ×10, L·14&quot; ×10, M·12&quot; ×12
                                   </span>
                                 )}
                               </div>
@@ -1277,7 +1331,7 @@ export default function AdminProductsPage() {
                     {(form.colors || []).length === 0 && (
                       <p className="text-xs text-neutral-500 mt-2">No colours yet — type a colour name above/add one here (optional).</p>
                     )}
-                    <p className="text-xs text-neutral-500 mt-1.5">Each colour can have its OWN sizes — add a size under a colour and give it a quantity: that colour × size becomes its own inventory item with its own barcode. Or type a number in the colour qty box to track the whole colour. Leave both empty to share the product Stock above. On the storefront, picking a colour shows that colour's sizes and switches the picture to that colour's photo.</p>
+                    <p className="text-xs text-neutral-500 mt-1.5">Each colour can have its OWN variants — pick Size or Inch for each row (or fill both to pair them, e.g. XL · 15&quot;) and give it a quantity: that colour × size/inch becomes its own inventory item with its own barcode. Example — Black, total 32 pcs: XL · 15&quot; ×10 + L · 14&quot; ×10 + M · 12&quot; ×12. Or type a number in the colour qty box to track the whole colour. Leave both empty to share the product Stock above.</p>
                   </div>
 
                   {/* Dimensions */}

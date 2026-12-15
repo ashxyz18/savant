@@ -52,15 +52,53 @@ export const normalizeColor = (color) =>
 // a unique code (its barcode): <productSKU>-<colour>-<size>. Mirrors the
 // backend helpers in productController.js (variantCodeFor etc.).
 
-export const normalizeSizeVariant = (size) =>
-  typeof size === 'string'
-    ? { name: size, stock: null, sku: '', barcode: '' }
-    : {
-        name: size?.name || '',
-        stock: size?.stock ?? null,
-        sku: size?.sku || '',
-        barcode: size?.barcode || '',
-      };
+export const normalizeInchValue = (v) => {
+  if (v === undefined || v === null || v === '') return '';
+  const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  return Number.isFinite(n) && String(v).trim() !== '' ? String(n) : '';
+};
+
+// Split a stored/combined label back into size + inch parts.
+export const splitVariantLabel = (raw) => {
+  const text = String(raw || '').trim();
+  if (!text) return { size: '', inch: '' };
+  const inchMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:"|in\b|inch)?\s*$/i);
+  const inchVal = inchMatch && /(?:\"|in\b|inch)/i.test(text.slice(inchMatch.index))
+    ? normalizeInchValue(inchMatch[1])
+    : '';
+  if (!inchVal) return { size: text.replace(/\s*·\s*$/, '').trim(), inch: '' };
+  const sizePart = text.slice(0, inchMatch.index).replace(/[·\s-]+$/, '').trim();
+  return { size: sizePart, inch: inchVal };
+};
+
+// Combined display label for a variant: "XL · 15\"", "XL", or "15\"".
+export const variantLabelOf = (sizeOrInch, inch) => {
+  const parsed = splitVariantLabel(sizeOrInch);
+  const size = parsed.size;
+  const inchVal = normalizeInchValue(inch) || parsed.inch;
+  if (size && inchVal) return `${size} · ${inchVal}"`;
+  if (size) return size;
+  if (inchVal) return `${inchVal}"`;
+  return '';
+};
+
+export const normalizeSizeVariant = (size) => {
+  if (typeof size === 'string') {
+    return { name: size, size: '', inch: '', type: 'size', stock: null, sku: '', barcode: '' };
+  }
+  const sizeName = String(size?.size ?? '').trim();
+  const inchVal = normalizeInchValue(size?.inch);
+  const label = variantLabelOf(sizeName || size?.name || '', inchVal) || String(size?.name || '').trim();
+  return {
+    name: label,
+    size: sizeName,
+    inch: inchVal,
+    type: size?.type === 'inch' ? 'inch' : 'size',
+    stock: size?.stock ?? null,
+    sku: size?.sku || '',
+    barcode: size?.barcode || '',
+  };
+};
 
 export const colorSizeVariants = (color) => normalizeColor(color).sizes.filter((s) => s.name);
 
@@ -100,11 +138,15 @@ const slugCodePart = (value) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 16);
 
-// Unique code printed on a variant's barcode label.
-export const variantCodeFor = (productSku, colorName, sizeName) =>
-  [slugCodePart(productSku), slugCodePart(colorName), slugCodePart(sizeName)]
-    .filter(Boolean)
-    .join('-');
+// Unique code printed on a variant's barcode label. Inch is written
+// "15IN", e.g. MN-0001-36-BLACK-XL-15IN.
+export const variantCodeFor = (productSku, colorName, sizeName) => {
+  const parsed = splitVariantLabel(sizeName);
+  const parts = [slugCodePart(productSku), slugCodePart(colorName)];
+  if (parsed.size) parts.push(slugCodePart(parsed.size));
+  if (parsed.inch) parts.push(`${parsed.inch.replace('.', '')}IN`);
+  return parts.filter(Boolean).join('-');
+};
 
 // Exact variant object for (colour name/index, size name), or null.
 export const findSizeVariant = (product, colorNameOrIndex, sizeName) => {

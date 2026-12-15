@@ -39,8 +39,15 @@ export default function ProductFormScreen({ navigation, route }) {
             stock: c?.stock ?? '',
             sizes: (Array.isArray(c?.sizes) ? c.sizes : []).map((s) =>
               typeof s === 'string'
-                ? { name: s, stock: '', sku: '' }
-                : { name: s?.name || '', stock: s?.stock ?? '', sku: s?.sku || '' }
+                ? { name: s, size: '', inch: '', type: 'size', stock: '', sku: '' }
+                : {
+                    name: s?.name || '',
+                    size: s?.size ?? '',
+                    inch: s?.inch ?? '',
+                    type: s?.type === 'inch' ? 'inch' : 'size',
+                    stock: s?.stock ?? '',
+                    sku: s?.sku || '',
+                  }
             ),
           }
     )
@@ -51,7 +58,7 @@ export default function ProductFormScreen({ navigation, route }) {
   const removeColorRow = (idx) => setColorRows((prev) => prev.filter((_, i) => i !== idx));
   const addSizeRow = (colorIdx) =>
     setColorRows((prev) =>
-      prev.map((c, i) => (i === colorIdx ? { ...c, sizes: [...(c.sizes || []), { name: '', stock: '', sku: '' }] } : c))
+      prev.map((c, i) => (i === colorIdx ? { ...c, sizes: [...(c.sizes || []), { name: '', size: '', inch: '', type: 'size', stock: '', sku: '' }] } : c))
     );
   const updateSizeRow = (colorIdx, sizeIdx, patch) =>
     setColorRows((prev) =>
@@ -104,19 +111,32 @@ export default function ProductFormScreen({ navigation, route }) {
     // Colours + per-colour sizes (each colour x size = own inventory item
     // with its own barcode). Only sent when the admin touched this section;
     // otherwise the product's existing colours stay untouched on update.
+    const normInch = (v) => {
+      if (v === undefined || v === null || v === '') return '';
+      const n = Number(String(v).replace(/[^0-9.]/g, ''));
+      return Number.isFinite(n) && String(v).trim() !== '' ? String(n) : '';
+    };
     const colorsPayload = colorRows
       .filter((c) => String(c.name || '').trim())
       .map((c) => {
         const entry = { name: String(c.name).trim() };
         if (c.stock !== '' && c.stock != null) entry.stock = String(c.stock);
         const sizes = (c.sizes || [])
-          .filter((s) => String(s.name || '').trim())
           .map((s) => {
-            const sizeEntry = { name: String(s.name).trim() };
+            const sizeName = String(s.size ?? '').trim();
+            const inchVal = normInch(s.inch);
+            const label = sizeName && inchVal
+              ? `${sizeName} · ${inchVal}"`
+              : sizeName || (inchVal ? `${inchVal}"` : '') || String(s.name || '').trim();
+            if (!label) return null;
+            const sizeEntry = { name: label, type: s.type === 'inch' ? 'inch' : 'size' };
+            if (sizeName) sizeEntry.size = sizeName;
+            if (inchVal) sizeEntry.inch = inchVal;
             if (s.stock !== '' && s.stock != null) sizeEntry.stock = String(s.stock);
             if (String(s.sku || '').trim()) sizeEntry.sku = String(s.sku).trim();
             return sizeEntry;
-          });
+          })
+          .filter(Boolean);
         if (sizes.length) entry.sizes = sizes;
         return entry;
       });
@@ -213,12 +233,36 @@ export default function ProductFormScreen({ navigation, route }) {
           </View>
           {(c.sizes || []).map((s, sIdx) => (
             <View key={sIdx} style={styles.sizeRow}>
+              <View style={styles.typeToggle}>
+                <TouchableOpacity
+                  style={[styles.typeBtn, (s.type === 'inch' ? 'inch' : 'size') === 'size' ? styles.typeBtnActive : null]}
+                  onPress={() => updateSizeRow(idx, sIdx, { type: 'size' })}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.typeBtnText}>Size</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.typeBtn, (s.type === 'inch' ? 'inch' : 'size') === 'inch' ? styles.typeBtnActive : null]}
+                  onPress={() => updateSizeRow(idx, sIdx, { type: 'inch' })}
+                  activeOpacity={0.8}
+                >
+                  <Text style={styles.typeBtnText}>Inch</Text>
+                </TouchableOpacity>
+              </View>
               <TextInput
                 style={[inputStyle, styles.sizeNameInput]}
-                value={s.name}
-                onChangeText={(v) => updateSizeRow(idx, sIdx, { name: v })}
-                placeholder='Size (M, 32")'
+                value={s.size ?? ''}
+                onChangeText={(v) => updateSizeRow(idx, sIdx, { size: v })}
+                placeholder="Size (XL)"
                 placeholderTextColor="#7a5f6e"
+              />
+              <TextInput
+                style={[inputStyle, styles.sizeInchInput]}
+                value={String(s.inch ?? '')}
+                onChangeText={(v) => updateSizeRow(idx, sIdx, { inch: v })}
+                placeholder='Inch (15")'
+                placeholderTextColor="#7a5f6e"
+                keyboardType="numeric"
               />
               <TextInput
                 style={[inputStyle, styles.sizeQtyInput]}
@@ -228,18 +272,21 @@ export default function ProductFormScreen({ navigation, route }) {
                 placeholderTextColor="#7a5f6e"
                 keyboardType="numeric"
               />
-              <TextInput
-                style={[inputStyle, styles.sizeSkuInput]}
-                value={s.sku || ''}
-                onChangeText={(v) => updateSizeRow(idx, sIdx, { sku: v })}
-                placeholder="Barcode/SKU (auto)"
-                placeholderTextColor="#7a5f6e"
-                autoCapitalize="characters"
-              />
               <TouchableOpacity style={styles.removeBtn} onPress={() => removeSizeRow(idx, sIdx)} activeOpacity={0.8}>
                 <Text style={styles.removeBtnText}>✕</Text>
               </TouchableOpacity>
             </View>
+          ))}
+          {(c.sizes || []).map((s, sIdx) => (
+            <TextInput
+              key={`sku-${sIdx}`}
+              style={[inputStyle, styles.sizeSkuInput, { marginTop: 6, marginBottom: 6 }]}
+              value={s.sku || ''}
+              onChangeText={(v) => updateSizeRow(idx, sIdx, { sku: v })}
+              placeholder="Barcode/SKU (auto)"
+              placeholderTextColor="#7a5f6e"
+              autoCapitalize="characters"
+            />
           ))}
           <TouchableOpacity style={styles.addSizeBtn} onPress={() => addSizeRow(idx)} activeOpacity={0.8}>
             <Text style={styles.addSizeBtnText}>＋ Size for this colour</Text>
@@ -321,8 +368,13 @@ const styles = StyleSheet.create({
   colorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   colorNameInput: { flex: 1 },
   colorQtyInput: { width: 70 },
-  sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  sizeNameInput: { width: 100 },
+  sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' },
+  typeToggle: { flexDirection: 'row', borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: '#4a2b3d' },
+  typeBtn: { paddingHorizontal: 10, paddingVertical: 10, backgroundColor: '#2e1622' },
+  typeBtnActive: { backgroundColor: '#7B1E3B' },
+  typeBtnText: { color: '#f4ece0', fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
+  sizeNameInput: { width: 84 },
+  sizeInchInput: { width: 84 },
   sizeQtyInput: { width: 64 },
   sizeSkuInput: { flex: 1 },
   removeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#2e1622', borderWidth: 1, borderColor: '#4a2b3d', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
