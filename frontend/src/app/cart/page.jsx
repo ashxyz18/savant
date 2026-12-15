@@ -4,7 +4,7 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useCart } from '../../context/CartContext';
-import { getImageUrl, productImageForItem } from '../../lib/image';
+import { getImageUrl, productImageForItem, availableStockForVariant } from '../../lib/image';
 import { productUrl } from '../../lib/routes';
 import { formatBDT } from '../../lib/format';
 import {
@@ -68,9 +68,12 @@ export default function CartPage() {
           <div className="lg:col-span-2 space-y-4">
             {items.map((item) => {
               const { product, quantity } = item;
+              const lineKey = `${product._id}|${item.selectedColor || ''}|${item.selectedSize || ''}`;
+              const variantAvail = availableStockForVariant(product, item.selectedColor || '', item.selectedSize || '');
+              const overStock = quantity > variantAvail;
               return (
                 <div
-                  key={`${product._id}-${item.selectedSize || ''}-${item.selectedColor || ''}`}
+                  key={lineKey}
                   className="bg-white  rounded-xl border border-neutral-200  p-4 sm:p-6 flex gap-4 sm:gap-6"
                 >
                 <button
@@ -105,22 +108,30 @@ export default function CartPage() {
                     <p className="text-sm text-neutral-500 mt-0.5">{product.material}</p>
                   )}
                   <div className="flex items-center gap-2 flex-wrap mt-1">
+                    {item.selectedColor && (
+                      <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100  text-neutral-700 border border-neutral-200 ">
+                        Colour: {item.selectedColor}
+                      </span>
+                    )}
                     {item.selectedSize && (
                       <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100  text-neutral-700 border border-neutral-200 ">
                         Size: {item.selectedSize}
                       </span>
                     )}
-                    {item.selectedColor && (
-                      <span className="inline-block text-xs font-semibold px-2 py-0.5 rounded bg-neutral-100  text-neutral-700 border border-neutral-200 ">
-                        Color: {item.selectedColor}
-                      </span>
-                    )}
+                    <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded border ${overStock ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                      {variantAvail} in stock
+                    </span>
                   </div>
+                  {overStock && (
+                    <p className="text-xs font-semibold text-red-600 mt-1.5">
+                      Only {variantAvail} left for this colour/size — please reduce the quantity.
+                    </p>
+                  )}
 
                   <div className="flex items-end justify-between mt-4">
                     <div className="flex items-center border border-neutral-200  rounded-lg">
                       <button
-                        onClick={() => updateQuantity(product._id, quantity - 1)}
+                        onClick={() => updateQuantity(lineKey, quantity - 1)}
                         className="p-2 hover:bg-neutral-50  transition-colors rounded-l-lg"
                       >
                         <Minus size={14} />
@@ -129,8 +140,9 @@ export default function CartPage() {
                         {quantity}
                       </span>
                       <button
-                        onClick={() => updateQuantity(product._id, quantity + 1)}
-                        className="p-2 hover:bg-neutral-50  transition-colors rounded-r-lg"
+                        onClick={() => updateQuantity(lineKey, Math.min(variantAvail || quantity, quantity + 1))}
+                        disabled={quantity >= variantAvail}
+                        className="p-2 hover:bg-neutral-50  transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         <Plus size={14} />
                       </button>
@@ -147,7 +159,7 @@ export default function CartPage() {
                       </div>
                       <button
                         onClick={() => {
-                          removeItem(product._id);
+                          removeItem(lineKey);
                           toast.success('Item removed from cart');
                         }}
                         className="p-2 text-neutral-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"

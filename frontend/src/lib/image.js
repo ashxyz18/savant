@@ -279,6 +279,94 @@ export const availableStockForColor = (product, colorNameOrIndex) => {
   return Number(product.stock) || 0;
 };
 
+// --- Customer variant selection ------------------------------------------------
+// Customers must be able to pick a colour (and a size/inch when the product
+// has them) before buying. These helpers power every storefront entry point
+// (product page, quick view, cards, wishlist, cart) so the DEFAULT selection
+// is always the first IN-STOCK variant — never an out-of-stock one.
+
+// True when the product has any colour/size choice a customer must make.
+export const productHasVariants = (product) => {
+  if (!product) return false;
+  if (Array.isArray(product.colors) && product.colors.length > 0) return true;
+  return Array.isArray(product.sizes) && product.sizes.length > 0;
+};
+
+// Display swatch for a colour with no hex/picture (name-based palette).
+const NAMED_SWATCHES = {
+  black: '#111111', white: '#f5f5f5', brown: '#8b5a2b', tan: '#c19a5b',
+  beige: '#d8c3a5', camel: '#b07d4f', navy: '#1e2a4a', blue: '#2563eb',
+  red: '#b91c1c', maroon: '#7b1e3b', gold: '#c9a227', silver: '#c0c0c0',
+  grey: '#9ca3af', gray: '#9ca3af', green: '#166534', olive: '#606c38',
+  pink: '#f9a8d4', purple: '#7c3aed', orange: '#ea580c', cream: '#f5efe0',
+  antique: '#a9713f',
+};
+export const colorSwatchOf = (color) => {
+  const c = normalizeColor(color);
+  if (c.hex) return c.hex;
+  const key = String(c.name || '').trim().toLowerCase();
+  for (const [name, hex] of Object.entries(NAMED_SWATCHES)) {
+    if (key.includes(name)) return hex;
+  }
+  return '#d1d5db';
+};
+
+// Stock available for one colour across all its sizes (0 = colour sold out).
+export const colorStockOf = (product, colorNameOrIndex) =>
+  availableStockForColor(product, colorNameOrIndex);
+
+// Sensible default pick: first colour (in listed order) that still has stock,
+// and within it the first size/inch with stock. Falls back to index 0s so
+// legacy single-variant products behave exactly as before.
+export const defaultVariantSelection = (product) => {
+  const fallback = { colorIndex: 0, sizeIndex: 0, color: '', size: '' };
+  if (!product) return fallback;
+  const colors = Array.isArray(product.colors) ? product.colors : [];
+  const sharedSizes = Array.isArray(product.sizes) ? product.sizes : [];
+  if (!colors.length && !sharedSizes.length) return fallback;
+
+  for (let ci = 0; ci < Math.max(colors.length, 1); ci += 1) {
+    const variant = ci < colors.length ? colors[ci] : null;
+    const colorName = variant ? colorNameOf(variant) : '';
+    const sizedNames = colorSizeVariants(variant).map((s) => s.name);
+    const options = sizedNames.length ? sizedNames : sharedSizes;
+    if (options.length) {
+      const si = options.findIndex((s) => availableStockForVariant(product, ci, s) > 0);
+      if (si >= 0) return { colorIndex: ci, sizeIndex: si, color: colorName, size: options[si] };
+      // Colour has sizes but all sold out — keep looking at the next colour.
+      if (sizedNames.length) continue;
+      // Shared sizes with no per-variant stock info: colour may still sell.
+      return { colorIndex: ci, sizeIndex: 0, color: colorName, size: options[0] };
+    }
+    if (availableStockForColor(product, ci) > 0) {
+      return { colorIndex: ci, sizeIndex: 0, color: colorName, size: '' };
+    }
+  }
+  return fallback;
+};
+
+// Exact variant stock for the chosen (colour name, size label) pair.
+export const variantStockOf = (product, colorName, sizeName) =>
+  availableStockForVariant(product, colorName, sizeName);
+
+// Human-readable reason a selection cannot be bought yet, or '' when fine.
+// `requireColor`/`requireSize` only fire when the product actually offers
+// that choice, so simple products are never blocked.
+export const variantSelectionError = (product, colorName, sizeName) => {
+  if (!product) return 'This product is unavailable';
+  const hasColors = Array.isArray(product.colors) && product.colors.length > 0;
+  const colorVariant = hasColors ? findColorVariant(product, colorName) : null;
+  const sizedNames = colorSizeVariants(colorVariant).map((s) => s.name);
+  const requiresSize = sizedNames.length > 0 || (Array.isArray(product.sizes) && product.sizes.length > 0);
+  if (hasColors && !colorName) return 'Please select a colour';
+  if (requiresSize && !sizeName) return 'Please select a size';
+  if (availableStockForVariant(product, colorName, sizeName) <= 0) {
+    const label = [colorName, sizeName].filter(Boolean).join(' · ');
+    return label ? `${label} is out of stock` : 'Out of stock';
+  }
+  return '';
+};
+
 // Picture a cart/order line should display: the picture stored at add-to-cart
 // time, else the picture of the matching colour variant, else gallery[0].
 export const productImageForItem = (item) => {

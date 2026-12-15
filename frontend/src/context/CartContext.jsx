@@ -70,8 +70,20 @@ export const CartProvider = ({ children }) => {
     });
   }, []);
 
+  // Lines are identified by product + colour + size (each variant is its own
+  // line). Callers may pass a productId (legacy: affects every variant of it)
+  // or a lineKey "productId|color|size" to target one exact variant.
+  const lineMatches = (item, target) => {
+    if (!target) return false;
+    if (typeof target === 'string' && target.includes('|')) {
+      const [pid, color, size] = target.split('|');
+      return item.product._id === pid && (item.selectedColor || '') === (color || '') && (item.selectedSize || '') === (size || '');
+    }
+    return item.product._id === target;
+  };
+
   const removeItem = useCallback((productId) => {
-    setItems((prev) => prev.filter((item) => item.product._id !== productId));
+    setItems((prev) => prev.filter((item) => !lineMatches(item, productId)));
   }, []);
 
   const updateQuantity = useCallback((productId, quantity) => {
@@ -81,7 +93,7 @@ export const CartProvider = ({ children }) => {
     }
     setItems((prev) =>
       prev.map((item) =>
-        item.product._id === productId ? { ...item, quantity } : item
+        lineMatches(item, productId) ? { ...item, quantity } : item
       )
     );
   }, [removeItem]);

@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { X, Heart, Trash2, ShoppingCart } from 'lucide-react';
 import api from '../lib/api';
-import { getImageUrl } from '../lib/image';
+import { getImageUrl, productHasVariants } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
 import { useWishlist } from '../context/WishlistContext';
@@ -88,8 +88,14 @@ export default function WishlistDrawer({ open, onClose }) {
                   </div>
                 </button>
                 <button
-                  onClick={() => { addItem(p, 1); toast.success('Added to cart'); }}
-                  aria-label="Add to cart"
+                  onClick={() => {
+                    // Variant products go to the product page to pick colour/size.
+                    if (productHasVariants(p)) { goToProduct(p._id); return; }
+                    addItem(p, 1);
+                    toast.success('Added to cart');
+                  }}
+                  aria-label={productHasVariants(p) ? 'Select colour and size' : 'Add to cart'}
+                  title={productHasVariants(p) ? 'Select colour & size' : 'Add to cart'}
                   className="p-2 rounded-lg bg-primary-900 text-white hover:bg-primary-800 transition-colors"
                 >
                   <ShoppingCart className="w-4 h-4" />

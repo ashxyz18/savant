@@ -7,7 +7,7 @@ import api from '../../../lib/api';
 import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
-import { getImageUrl, colorImageOf, usableImages, primaryImageOf, availableStockForColor, availableStockForVariant, colorSizeVariants, colorOwnStock } from '../../../lib/image';
+import { getImageUrl, colorImageOf, colorSwatchOf, usableImages, primaryImageOf, availableStockForColor, availableStockForVariant, colorSizeVariants, colorOwnStock, defaultVariantSelection, variantSelectionError } from '../../../lib/image';
 import { trackViewContent, trackAddToWishlist, trackCustomizeProduct } from '../../../lib/metaPixelEvents';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
@@ -102,6 +102,8 @@ function ProductDetailPage() {
     : (Number(product?.stock) || 0);
   const selectedOwnStock = colorOwnStock(selectedColorObj);
   const outOfStock = selectedStock === 0;
+  // Block buying until a valid in-stock colour (+ size, when offered) is picked.
+  const selectionError = product ? variantSelectionError(product, selectedColorName, selectedSizeName) : '';
   const mainImage = colorImageActive && selectedColorImage
     ? selectedColorImage
     : galleryImages[activeImage] || galleryImages[0];
@@ -157,6 +159,12 @@ function ProductDetailPage() {
       setLoading(true);
       const data = await api.getProduct(id);
       setProduct(data);
+      // Pre-select the first IN-STOCK colour x size (never start on a sold-out
+      // variant), so the customer can buy immediately and change as needed.
+      const pick = defaultVariantSelection(data);
+      setSelectedColor(pick.colorIndex);
+      setSelectedSize(pick.sizeIndex);
+      setQuantity(1);
       // Meta Pixel: ViewContent once per product load.
       trackViewContent(data);
       if (usableImages(data.images).length > 0) {
@@ -202,8 +210,8 @@ function ProductDetailPage() {
   };
 
   const handleAddToCart = () => {
-    if (outOfStock) {
-      toast.error(selectedColorName ? `${selectedColorName} is out of stock` : 'This colour is out of stock');
+    if (selectionError) {
+      toast.error(selectionError);
       return;
     }
     const chosenColor = product?.colors && product.colors.length > 0
@@ -215,8 +223,8 @@ function ProductDetailPage() {
   };
 
   const handleBuyNow = () => {
-    if (outOfStock) {
-      toast.error(selectedColorName ? `${selectedColorName} is out of stock` : 'This colour is out of stock');
+    if (selectionError) {
+      toast.error(selectionError);
       return;
     }
     const chosenColor = product?.colors && product.colors.length > 0
@@ -469,27 +477,32 @@ function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Color Selector */}
+              {/* Color Selector — sold-out colours are disabled */}
               {product.colors && product.colors.length > 0 && (
                 <div>
                   <span className="block text-sm font-bold text-neutral-800 mb-2.5">
-                    Color: <span className="text-neutral-900  font-semibold">{typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor]}</span>
+                    Select Colour: <span className="text-[#7B1E3B] font-extrabold">{selectedColorName}</span>
                   </span>
                   <div className="flex flex-wrap gap-2.5">
                     {product.colors.map((color, idx) => {
                       const colorName = typeof color === 'object' ? color.name : color;
-                      const colorHex = typeof color === 'object' ? color.hex : null;
+                      const colorHex = colorSwatchOf(color);
                       const colorPic = colorImageOf(color);
+                      const colorStock = availableStockForColor(product, idx);
+                      const soldOut = colorStock === 0;
                       return (
                         <button
                           key={idx}
                           type="button"
-                          title={colorPic ? `${colorName} — photo shown on select` : colorName}
+                          disabled={soldOut}
+                          title={soldOut ? `${colorName} — out of stock` : colorPic ? `${colorName} — photo shown on select` : colorName}
                           onClick={() => selectColor(idx)}
                           className={`flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full text-sm font-semibold border transition-all ${
-                            selectedColor === idx
-                              ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20'
-                              : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
+                            soldOut
+                              ? 'border-neutral-200 text-neutral-300 bg-neutral-50 cursor-not-allowed'
+                              : selectedColor === idx
+                                ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20'
+                                : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
                           }`}
                         >
                           {colorPic ? (
@@ -502,16 +515,16 @@ function ProductDetailPage() {
                                 className="object-cover"
                               />
                             </span>
-                          ) : colorHex ? (
+                          ) : (
                             <span
                               className={`w-3.5 h-3.5 rounded-full border ${selectedColor === idx ? 'border-white/50' : 'border-neutral-300'}`}
                               style={{ backgroundColor: colorHex }}
                             />
-                          ) : null}
-                          {colorName}
-                          {colorOwnStock(color) !== null && (
-                            <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${colorOwnStock(color) === 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
-                              {colorOwnStock(color) === 0 ? 'out' : `×${colorOwnStock(color)}`}
+                          )}
+                          <span className={soldOut ? 'line-through' : ''}>{colorName}</span>
+                          {(colorOwnStock(color) !== null || soldOut) && (
+                            <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full ${soldOut ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-700'}`}>
+                              {soldOut ? 'out' : `×${colorStock}`}
                             </span>
                           )}
                         </button>
@@ -521,15 +534,14 @@ function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Per-colour stock status (selected colour's own quantity) */}
+              {/* Exact variant stock status */}
               <div className="flex items-center gap-2 pt-1">
                 {selectedStock > 0 ? (
                   <>
                     <Check size={16} className="text-emerald-600 font-bold" />
                     <span className="text-sm text-emerald-700 font-semibold">
-                      {selectedOwnStock !== null && selectedColorName
-                        ? `${selectedColorName} — In Stock & Ready to Ship`
-                        : 'In Stock & Ready to Ship'}
+                      {[selectedColorName, selectedSizeName].filter(Boolean).join(' · ') || 'In Stock'}
+                      {' — In Stock & Ready to Ship'}
                     </span>
                     {selectedStock <= 5 && (
                       <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-bold">
@@ -541,29 +553,62 @@ function ProductDetailPage() {
                   <>
                     <X size={16} className="text-red-600 font-bold" />
                     <span className="text-sm text-red-600 font-semibold">
-                      {selectedOwnStock !== null && selectedColorName ? `${selectedColorName} — Out of Stock` : 'Out of Stock'}
+                      {[selectedColorName, selectedSizeName].filter(Boolean).join(' · ') || 'Out of Stock'}
+                      {(selectedColorName || selectedSizeName) ? ' — Out of Stock' : 'Out of Stock'}
                     </span>
                   </>
                 )}
               </div>
 
+              {/* Quantity (capped by the selected variant's stock) */}
+              <div className="flex items-center gap-3 pt-1">
+                <span className="text-sm font-bold text-neutral-800">Quantity:</span>
+                <div className="flex items-center border border-neutral-300 rounded-xl overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    disabled={quantity <= 1}
+                    className="px-3 py-2 text-neutral-700 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <span className="px-3 text-sm font-bold min-w-[40px] text-center">{quantity}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.min(selectedStock || 1, q + 1))}
+                    disabled={quantity >= (selectedStock || 1)}
+                    className="px-3 py-2 text-neutral-700 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus size={16} />
+                  </button>
+                </div>
+                {selectedStock > 0 && (
+                  <span className="text-xs text-neutral-500">{selectedStock} available</span>
+                )}
+              </div>
+              {selectionError && !outOfStock && (
+                <p className="text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-2 rounded-lg">{selectionError} to continue.</p>
+              )}
+
               {/* Buy Buttons */}
               <div className="space-y-3 pt-2">
                 <button
                   onClick={handleAddToCart}
-                  disabled={outOfStock}
+                  disabled={!!selectionError}
                   className="w-full flex items-center justify-center gap-2 py-3.5 px-6 bg-neutral-900 hover:bg-neutral-800 text-white font-bold rounded-xl transition-all shadow-md active:scale-[0.98] text-sm disabled:bg-neutral-300 disabled:cursor-not-allowed"
                 >
                   <ShoppingCart size={18} />
-                  {outOfStock ? 'Out of Stock' : 'Add to Cart'}
+                  {selectionError ? selectionError : 'Add to Cart'}
                 </button>
 
                 <button
                   onClick={handleBuyNow}
-                  disabled={outOfStock}
+                  disabled={!!selectionError}
                   className="w-full py-3.5 bg-[#7B1E3B] hover:bg-[#651828] text-white font-bold rounded-xl transition-all shadow-lg shadow-[#7B1E3B]/25 active:scale-[0.98] text-sm disabled:bg-neutral-300 disabled:cursor-not-allowed"
                 >
-                  {outOfStock ? 'Out of Stock' : 'Buy Now — Fast Checkout'}
+                  {selectionError ? selectionError : 'Buy Now — Fast Checkout'}
                 </button>
               </div>
 
@@ -578,18 +623,18 @@ function ProductDetailPage() {
                   </div>
                   <button
                     onClick={handleAddToCart}
-                    disabled={outOfStock}
+                    disabled={!!selectionError}
                     className="flex items-center justify-center gap-1.5 px-4 py-3 bg-neutral-900  text-white  font-bold rounded-xl active:scale-[0.98] text-sm disabled:bg-neutral-300"
                   >
                     <ShoppingCart size={16} />
-                    {outOfStock ? 'Out' : 'Add'}
+                    {selectionError ? 'Select variant' : 'Add'}
                   </button>
                   <button
                     onClick={handleBuyNow}
-                    disabled={outOfStock}
+                    disabled={!!selectionError}
                     className="flex-1 py-3 bg-[#7B1E3B] text-white font-bold rounded-xl active:scale-[0.98] text-sm disabled:bg-neutral-300"
                   >
-                    {outOfStock ? 'Out of Stock' : 'Buy Now'}
+                    {selectionError ? selectionError : 'Buy Now'}
                   </button>
                 </div>
               </div>

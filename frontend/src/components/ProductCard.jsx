@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { Heart, ShoppingCart, Eye, Check, ArrowRight } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
-import { getImageUrl, usableImages } from '../lib/image';
+import { getImageUrl, usableImages, productHasVariants } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import { formatBDT } from '../lib/format';
 import { trackAddToWishlist } from '../lib/metaPixelEvents';
@@ -86,19 +86,33 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
     }
   }, [isWishlisted, wishlistToggle, product]);
 
+  // Variant products must go through colour/size selection (product page or
+  // quick view) — never add them variant-less from a card. Simple products
+  // keep the one-tap add.
+  const needsVariantChoice = productHasVariants(product);
+
   const handleAddToCart = useCallback((e) => {
     e.stopPropagation();
+    if (needsVariantChoice) {
+      // Open quick view so the customer picks colour + size first.
+      onQuickView?.(product._id);
+      return;
+    }
     addItem(product, 1);
     setAddedToCart(true);
     toast.success(`${product.name} added to cart`);
     setTimeout(() => setAddedToCart(false), 1500);
-  }, [addItem, product]);
+  }, [addItem, product, needsVariantChoice, onQuickView]);
 
   const handleBuyNow = useCallback((e) => {
     e.stopPropagation();
+    if (needsVariantChoice) {
+      router.push(productUrl(product._id));
+      return;
+    }
     addItem(product, 1);
     router.push('/cart');
-  }, [addItem, product, router]);
+  }, [addItem, product, router, needsVariantChoice]);
 
   const handleCardClick = useCallback(() => {
     router.push(productUrl(product._id));
@@ -237,6 +251,12 @@ const ProductCard = React.memo(({ product, onQuickView }) => {
               <>
                 <Check className="w-3.5 h-3.5 animate-bounce-in" />
                 <span className="hidden sm:inline">Added!</span>
+              </>
+            ) : needsVariantChoice ? (
+              <>
+                <ShoppingCart className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Select Colour &amp; Size</span>
+                <span className="sm:hidden">Select</span>
               </>
             ) : isInCart ? (
               <>

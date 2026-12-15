@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
-import { getImageUrl, productImageForItem } from '../../lib/image';
+import { getImageUrl, productImageForItem, variantSelectionError, availableStockForVariant } from '../../lib/image';
 import api from '../../lib/api';
 import { formatBDT } from '../../lib/format';
 import { trackInitiateCheckout, trackPurchase, trackAddPaymentInfo } from '../../lib/metaPixelEvents';
@@ -126,6 +126,33 @@ export default function CheckoutPage() {
 
   const handlePlaceOrder = async () => {
     if (!validateShipping()) return;
+
+    // Re-check every line against FRESH stock (cart snapshots can go stale):
+    // each colour/size choice must still exist and have enough pieces.
+    try {
+      setPlacing(true);
+      for (const item of items) {
+        const fresh = await api.getProduct(item.product._id);
+        const err = variantSelectionError(fresh, item.selectedColor || '', item.selectedSize || '');
+        if (err) {
+          toast.error(`${item.product.name}: ${err} — please review your cart`);
+          router.push('/cart');
+          return;
+        }
+        // availableStockForVariant already accounts for the choice; also
+        // guard the requested quantity against it via the same helper path.
+        const avail = availableStockForVariant(fresh, item.selectedColor || '', item.selectedSize || '');
+        if (item.quantity > avail) {
+          toast.error(`${item.product.name}: only ${avail} left for this colour/size — please review your cart`);
+          router.push('/cart');
+          return;
+        }
+      }
+    } catch {
+      // Stock re-check is best-effort here; the server re-validates on order.
+    } finally {
+      setPlacing(false);
+    }
 
     // Meta Pixel: AddPaymentInfo — payment info (COD) entered at placement.
     trackAddPaymentInfo(items, total);
