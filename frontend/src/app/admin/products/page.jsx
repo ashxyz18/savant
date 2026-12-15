@@ -1281,7 +1281,7 @@ export default function AdminProductsPage() {
                                       inputMode="decimal"
                                       value={sz.inch ?? ''}
                                       onChange={(e) => updateSizeRow(idx, sIdx, { inch: e.target.value })}
-                                      placeholder='Inch (15)'
+                                      placeholder='Inch (15.6)'
                                       title='Inch for this colour (e.g. 15 = 15")'
                                       className="w-24 px-2.5 py-2 pr-6 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
                                     />

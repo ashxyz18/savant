@@ -294,11 +294,15 @@ export const colorEffectiveStock = (color) => {
 
 // Unique code for one colour x variant. An inch measurement is written
 // "15IN" (never a bare trailing number), e.g. MN-0001-36-BLACK-XL-15IN.
+// A decimal inch keeps its dot — 15.6" -> "15.6IN" — so the printed barcode
+// reads exactly like the size label. (Code 128 encodes '.' fine, and
+// separator-insensitive scan matching still resolves legacy 156IN labels
+// printed before this change.)
 export const variantCodeFor = (productSku, colorName, sizeName) => {
   const parsed = splitVariantLabel(sizeName);
   const parts = [slugCodePart(productSku), slugCodePart(colorName)];
   if (parsed.size) parts.push(slugCodePart(parsed.size));
-  if (parsed.inch) parts.push(`${parsed.inch.replace('.', '')}IN`);
+  if (parsed.inch) parts.push(`${parsed.inch}IN`);
   return parts.filter(Boolean).join('-');
 };
 

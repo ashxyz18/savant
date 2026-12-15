@@ -260,9 +260,9 @@ export default function ProductFormScreen({ navigation, route }) {
                 style={[inputStyle, styles.sizeInchInput]}
                 value={String(s.inch ?? '')}
                 onChangeText={(v) => updateSizeRow(idx, sIdx, { inch: v })}
-                placeholder='Inch (15")'
+                placeholder='Inch (15.6")'
                 placeholderTextColor="#7a5f6e"
-                keyboardType="numeric"
+                keyboardType="decimal-pad"
               />
               <TextInput
                 style={[inputStyle, styles.sizeQtyInput]}

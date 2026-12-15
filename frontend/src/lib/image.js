@@ -139,12 +139,14 @@ const slugCodePart = (value) =>
     .slice(0, 16);
 
 // Unique code printed on a variant's barcode label. Inch is written
-// "15IN", e.g. MN-0001-36-BLACK-XL-15IN.
+// "15IN", e.g. MN-0001-36-BLACK-XL-15IN. A decimal inch keeps its dot
+// (15.6" -> "15.6IN") so the barcode reads like the size label; legacy
+// dot-less labels (156IN) still resolve via separator-insensitive matching.
 export const variantCodeFor = (productSku, colorName, sizeName) => {
   const parsed = splitVariantLabel(sizeName);
   const parts = [slugCodePart(productSku), slugCodePart(colorName)];
   if (parsed.size) parts.push(slugCodePart(parsed.size));
-  if (parsed.inch) parts.push(`${parsed.inch.replace('.', '')}IN`);
+  if (parsed.inch) parts.push(`${parsed.inch}IN`);
   return parts.filter(Boolean).join('-');
 };
 

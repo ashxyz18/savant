@@ -201,7 +201,8 @@ export const variantCodeFor = (productSku, colorName, sizeName) => {
   const parsed = splitVariantLabel(sizeName);
   const parts = [codePart(productSku), codePart(colorName)];
   if (parsed.size) parts.push(codePart(parsed.size));
-  if (parsed.inch) parts.push(`${parsed.inch.replace('.', '')}IN`);
+  // Decimal inch keeps its dot (15.6" -> "15.6IN"), matching the web/backend.
+  if (parsed.inch) parts.push(`${parsed.inch}IN`);
   return parts.filter(Boolean).join('-');
 };
 
