@@ -351,18 +351,73 @@ const syncColorStockFromSizes = (color) => {
   return color;
 };
 
+// --- Separator-insensitive code matching -----------------------------------------
+// Staff type/scan codes without the hyphens (bp000732 for BP-0007-32) or with
+// different zero padding (BP-0732). Normalising both sides — strip every
+// non-alphanumeric, uppercase, and drop leading zeros from each numeric run —
+// makes the forms agree: BP000732 -> BP732, BP-0007-32 -> BP732.
+export const compactCode = (v) =>
+  String(v ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '')
+    .replace(/\d+/g, (run) => {
+      const stripped = run.replace(/^0+(?=\d)/, '');
+      return stripped === '' ? '0' : stripped;
+    });
+
+export const matchesCompact = (stored, code) => {
+  const wanted = compactCode(code);
+  if (!wanted) return false;
+  return compactCode(stored) === wanted;
+};
+
+// Does a search term look like a product code (contains a digit, short-ish)?
+// Name searches keep the $text path; only code-like terms get compact matching.
+const looksLikeCode = (term) => {
+  const t = String(term || '').trim();
+  return t.length >= 2 && t.length <= 40 && /\d/.test(t) && /^[A-Za-z0-9\s\-_./]+$/.test(t);
+};
+
+// Products whose stored SKU/barcode compact-matches the term (code-lookup
+// pre-pass for list search + CSV export). Bounded — a code is specific.
+const compactProductIds = async (term) => {
+  const wanted = compactCode(term);
+  if (!wanted || wanted.length < 2) return [];
+  const letters = (wanted.match(/[A-Z]/g) || []).join('');
+  const query = letters
+    ? { sku: { $regex: `^${letters.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, $options: 'i' } }
+    : {};
+  const products = await Product.find(query).select('sku barcode').limit(500).lean();
+  return products
+    .filter((p) => matchesCompact(p.sku, term) || matchesCompact(p.barcode, term))
+    .map((p) => p._id);
+};
+
 // Resolve a scanned/typed code to a variant. Matches variant
-// barcodes/SKUs/generated codes first; null when no variant matches.
+// barcodes/SKUs/generated codes first (separator/zero-insensitive, so
+// bp000732blackxl15in finds BP-0007-32-BLACK-XL-15IN); null when none matches.
 export const findVariantByCode = async (code) => {
   const trimmed = String(code || '').trim();
   if (!trimmed) return null;
-  const upper = trimmed.toUpperCase();
+  const wanted = compactCode(trimmed);
+  if (!wanted) return null;
   const prefix = trimmed.split('-')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const candidates = await Product.find({
     sku: { $regex: `^${prefix}`, $options: 'i' },
   }).limit(50);
 
-  for (const product of candidates) {
+  // Also consider products whose SKU compact-matches a prefix of the code
+  // (e.g. typing BP000732BLACK... where the SKU is BP-0007-32).
+  const extra = [];
+  if (wanted.length > 2) {
+    const ids = await compactProductIds(trimmed.slice(0, Math.max(4, trimmed.length)));
+    if (ids.length) {
+      const more = await Product.find({ _id: { $in: ids } }).limit(50);
+      more.forEach((p) => { if (!candidates.some((c) => String(c._id) === String(p._id))) extra.push(p); });
+    }
+  }
+
+  for (const product of [...candidates, ...extra]) {
     for (const color of product.colors || []) {
       const colorName = typeof color === 'string' ? color : color?.name || '';
       for (const size of colorSizeVariants(color)) {
@@ -371,8 +426,8 @@ export const findVariantByCode = async (code) => {
           size.sku,
           variantCodeFor(product.sku, colorName, size.name),
         ].filter(Boolean).map((v) => String(v).toUpperCase());
-        if (codes.includes(upper)) {
-          return { product, colorName, sizeName: size.name, barcode: codes[0] || upper };
+        if (codes.some((c) => compactCode(c) === wanted)) {
+          return { product, colorName, sizeName: size.name, barcode: codes[0] || trimmed };
         }
       }
     }
@@ -435,7 +490,18 @@ export const getProducts = async (req, res) => {
     }
 
     if (search) {
-      filter.$text = { $search: search };
+      // Code-like terms (bp000732, NW-0003-46-BLACK...) match separator-
+      // insensitively against stored SKUs/barcodes as well as by name: the
+      // $text index has no SKU, so typed codes found nothing before.
+      const codeIds = looksLikeCode(search) ? await compactProductIds(search) : [];
+      const rx = new RegExp(String(search).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const or = [{ name: rx }, { sku: rx }, { description: rx }, { tags: rx }, { category: rx }];
+      if (codeIds.length) or.push({ _id: { $in: codeIds } });
+      if (looksLikeCode(search)) {
+        filter.$or = or;
+      } else {
+        filter.$text = { $search: search };
+      }
     }
 
     // Map frontend sort values to MongoDB sort objects
@@ -478,9 +544,14 @@ export const getProducts = async (req, res) => {
       if (search && /text index/i.test(error.message || '')) {
         const { $text, ...rest } = filter;
         const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        const or = [{ name: rx }, { sku: rx }, { description: rx }, { tags: rx }, { category: rx }];
+        if (looksLikeCode(search)) {
+          const codeIds = await compactProductIds(search);
+          if (codeIds.length) or.push({ _id: { $in: codeIds } });
+        }
         const fallbackFilter = {
           ...rest,
-          $or: [{ name: rx }, { sku: rx }, { description: rx }, { tags: rx }, { category: rx }],
+          $or: or,
         };
         return res.json(await runQuery(fallbackFilter));
       }
@@ -542,7 +613,18 @@ export const getProductByBarcode = async (req, res) => {
     const or = [{ sku: exact }, { barcode: exact }];
     if (/^[a-f\d]{24}$/i.test(code)) or.push({ _id: code });
 
-    const product = await Product.findOne({ $or: or });
+    let product = await Product.findOne({ $or: or });
+
+    // Separator-insensitive fallback: bp000732 / BP-0732 must find BP-0007-32.
+    // Only a UNIQUE compact hit resolves — ambiguous codes stay a 404 rather
+    // than guessing the wrong product at the counter.
+    if (!product) {
+      const ids = await compactProductIds(code);
+      if (ids.length === 1) {
+        product = await Product.findById(ids[0]);
+      }
+    }
+
     if (!product) {
       return res.status(404).json({ message: `No product found for barcode ${code}` });
     }
@@ -1067,7 +1149,12 @@ export const exportProductsCsv = async (req, res) => {
     }
     if (search) {
       const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ name: rx }, { sku: rx }, { category: rx }];
+      const or = [{ name: rx }, { sku: rx }, { category: rx }];
+      if (looksLikeCode(search)) {
+        const codeIds = await compactProductIds(search);
+        if (codeIds.length) or.push({ _id: { $in: codeIds } });
+      }
+      filter.$or = or;
     }
 
     const products = await Product.find(filter).sort({ name: 1 }).limit(5000);
