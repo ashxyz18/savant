@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import { usableImages, primaryImageOf } from '../../../lib/image';
+import { usableImages, primaryImageOf, productVariants } from '../../../lib/image';
 import { printBarcodeLabel } from '../../../lib/barcode';
 import { Plus, Edit3, Trash2, Search, X, Upload, ChevronLeft, ChevronRight, ToggleLeft, ToggleRight, Package, AlertTriangle, Barcode, Printer, CheckSquare, FileText, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -34,7 +34,11 @@ const UPLOAD_URL = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-k
 // A new product always starts with ONE visible colour row (name + swatch +
 // qty + picture), so colours are never hidden behind the "+ Add colour"
 // button. qty is blank by default = "shares the product Stock above".
-const blankColorRow = () => ({ name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: '' });
+// Each colour may also carry its OWN sizes (sizes: [{name, stock, sku}]);
+// when any size has a quantity, that colour x size is an independent
+// inventory item with its own barcode code.
+const blankColorRow = () => ({ name: '', hex: '#000000', imageUrl: '', imageFile: null, imagePreview: '', stock: '', sizes: [] });
+const blankSizeRow = () => ({ name: '', stock: '', sku: '' });
 
 // New product starts with as many visible colour rows as the Color Count
 // field says (default 3), so the counter and the rows always agree. Blank
@@ -197,8 +201,20 @@ export default function AdminProductsPage() {
         tags: p.tags?.join(', ') || '',
         sizes: (p.sizes || []).join(', '),
         colors: (p.colors || []).map((c) => (typeof c === 'string'
-          ? { name: c, hex: '', imageUrl: '', imageFile: null, imagePreview: '', stock: '' }
-          : { name: c.name || '', hex: c.hex || '', imageUrl: c.image || '', imageFile: null, imagePreview: c.image ? (c.image.startsWith('http') ? c.image : `${UPLOAD_URL}${c.image}`) : '', stock: c.stock ?? '' })),
+          ? { name: c, hex: '', imageUrl: '', imageFile: null, imagePreview: '', stock: '', sizes: [] }
+          : {
+              name: c.name || '',
+              hex: c.hex || '',
+              imageUrl: c.image || '',
+              imageFile: null,
+              imagePreview: c.image ? (c.image.startsWith('http') ? c.image : `${UPLOAD_URL}${c.image}`) : '',
+              stock: c.stock ?? '',
+              sizes: (Array.isArray(c.sizes) ? c.sizes : []).map((s) =>
+                typeof s === 'string'
+                  ? { name: s, stock: '', sku: '' }
+                  : { name: s?.name || '', stock: s?.stock ?? '', sku: s?.sku || '' }
+              ),
+            })),
         warranty: p.warranty || '6 Months',
         dimensionHeight: p.dimensions?.height || '',
         dimensionWidth: p.dimensions?.width || '',
@@ -278,6 +294,39 @@ export default function AdminProductsPage() {
     setForm((f) => ({ ...f, colors: (f.colors || []).filter((_, i) => i !== idx) }));
   };
 
+  // Per-colour size rows: [{ name, stock, sku }] under colors[idx].sizes.
+  const addSizeRow = (colorIdx) => {
+    touchEdit();
+    setForm((f) => ({
+      ...f,
+      colors: (f.colors || []).map((c, i) =>
+        i === colorIdx ? { ...c, sizes: [...(c.sizes || []), blankSizeRow()] } : c
+      ),
+    }));
+  };
+
+  const updateSizeRow = (colorIdx, sizeIdx, patch) => {
+    touchEdit();
+    setForm((f) => ({
+      ...f,
+      colors: (f.colors || []).map((c, i) =>
+        i === colorIdx
+          ? { ...c, sizes: (c.sizes || []).map((s, j) => (j === sizeIdx ? { ...s, ...patch } : s)) }
+          : c
+      ),
+    }));
+  };
+
+  const removeSizeRow = (colorIdx, sizeIdx) => {
+    touchEdit();
+    setForm((f) => ({
+      ...f,
+      colors: (f.colors || []).map((c, i) =>
+        i === colorIdx ? { ...c, sizes: (c.sizes || []).filter((_, j) => j !== sizeIdx) } : c
+      ),
+    }));
+  };
+
   const toggleDressSize = (size) => {
     setForm((current) => {
       const selected = current.sizes.split(',').map((item) => item.trim()).filter(Boolean);
@@ -342,6 +391,20 @@ export default function AdminProductsPage() {
           const own = Number(c.stock);
           if (Number.isFinite(own) && own >= 0) entry.stock = Math.floor(own);
         }
+        // Per-colour sizes: each named size becomes its own inventory item
+        // (own qty + own barcode code) for THIS colour only.
+        const sizesPayload = (c.sizes || [])
+          .filter((s) => String(s.name || '').trim())
+          .map((s) => {
+            const sizeEntry = { name: String(s.name).trim() };
+            if (s.stock !== undefined && s.stock !== null && s.stock !== '') {
+              const own = Number(s.stock);
+              if (Number.isFinite(own) && own >= 0) sizeEntry.stock = Math.floor(own);
+            }
+            if (String(s.sku || '').trim()) sizeEntry.sku = String(s.sku).trim();
+            return sizeEntry;
+          });
+        if (sizesPayload.length) entry.sizes = sizesPayload;
         return entry;
       });
       formData.append('colors', JSON.stringify(colorsPayload));
@@ -568,9 +631,19 @@ export default function AdminProductsPage() {
   };
 
   const handleBulkPrint = async () => {
-    const items = Object.entries(selectedProducts).map(([id, quantity]) => {
+    // One label set per selected variant: a product with colour x size
+    // variants prints one unique barcode per variant; a product without
+    // variants prints its single product barcode (legacy behaviour).
+    const items = [];
+    Object.entries(selectedProducts).forEach(([id, quantity]) => {
       const product = products.find(p => p._id === id);
-      return { id, sku: product?.sku, name: product?.name, price: product?.price, quantity };
+      if (!product) return;
+      const variants = productVariants(product).filter((v) => v.color && v.size);
+      if (variants.length > 0) {
+        variants.forEach((v) => items.push({ id, sku: product.sku, name: product.name, price: product.price, quantity, color: v.color, size: v.size }));
+      } else {
+        items.push({ id, sku: product.sku, name: product.name, price: product.price, quantity });
+      }
     });
 
     if (items.length === 0) {
@@ -580,37 +653,8 @@ export default function AdminProductsPage() {
 
     setBulkPrintLoading(true);
     try {
-      const response = await fetch(`${api.baseUrl}/products/barcodes/bulk`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(api.getHeaders ? api.getHeaders() : {}),
-        },
-        body: JSON.stringify({ products: items }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.message || 'Failed to generate barcodes');
-      }
-
-      const html = await response.text();
-
-      // Backend returns a self-contained print sheet with inline SVG barcodes.
-      if (!html.includes('<svg') || !html.includes('class="sheet"')) {
-        console.error('Backend returned unexpected format:', html.substring(0, 500));
-        throw new Error('Backend returned invalid barcode sheet - please redeploy the backend');
-      }
-
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        throw new Error('Allow pop-ups for this site to print barcodes');
-      }
-      printWindow.document.write(html);
-      printWindow.document.close();
-      printWindow.focus();
+      await api.printBulkBarcodes(items);
       // The sheet auto-opens the print dialog once loaded (see its inline script).
-
       setShowBulkPrint(false);
       setSelectedProducts({});
       toast.success('Bulk barcodes generated');
@@ -1112,8 +1156,15 @@ export default function AdminProductsPage() {
                         const preview = col.imagePreview
                           ? col.imagePreview
                           : col.imageUrl ? (col.imageUrl.startsWith('http') ? col.imageUrl : `${UPLOAD_URL}${col.imageUrl}`) : null;
+                        const sizedRows = (col.sizes || []).filter((s) => String(s.name || '').trim());
+                        const sizeQtySum = sizedRows.reduce((acc, s) => {
+                          const n = Number(s.stock);
+                          return acc + (s.stock !== '' && s.stock != null && Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0);
+                        }, 0);
+                        const codePart = (v) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 16);
                         return (
-                          <div key={idx} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-neutral-800/60 border border-neutral-700/60">
+                          <div key={idx} className="p-2.5 rounded-xl bg-neutral-800/60 border border-neutral-700/60">
+                            <div className="flex items-center gap-2.5">
                             <input
                               type="color"
                               value={col.hex || '#000000'}
@@ -1136,8 +1187,9 @@ export default function AdminProductsPage() {
                                 value={col.stock ?? ''}
                                 onChange={(e) => updateColorRow(idx, { stock: e.target.value })}
                                 placeholder="Qty"
-                                title="Quantity for this colour only (leave empty to share the product stock above)"
-                                className="w-16 px-2 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm text-center placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                                title="Quantity for this colour only (leave empty to share the product stock above, or use per-size quantities below)"
+                                disabled={sizedRows.length > 0}
+                                className="w-16 px-2 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm text-center placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent disabled:opacity-40"
                               />
                               <span className="text-[9px] uppercase tracking-wide text-neutral-500">qty</span>
                             </div>
@@ -1160,6 +1212,57 @@ export default function AdminProductsPage() {
                             <button type="button" onClick={() => removeColorRow(idx)} className="p-2 text-neutral-400 hover:text-red-400 flex-shrink-0" title="Remove colour">
                               <X className="w-4 h-4" />
                             </button>
+                            </div>
+                            {/* Per-colour sizes: each is its own inventory item */}
+                            <div className="mt-2.5 pl-1">
+                              {(col.sizes || []).map((sz, sIdx) => (
+                                <div key={sIdx} className="flex items-center gap-2 mb-1.5">
+                                  <input
+                                    type="text"
+                                    value={sz.name}
+                                    onChange={(e) => updateSizeRow(idx, sIdx, { name: e.target.value })}
+                                    placeholder='Size (e.g. M, 32")'
+                                    title="Size name for this colour"
+                                    className="w-28 px-2.5 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                  />
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={sz.stock ?? ''}
+                                    onChange={(e) => updateSizeRow(idx, sIdx, { stock: e.target.value })}
+                                    placeholder="Qty"
+                                    title="Quantity for this colour + size"
+                                    className="w-16 px-2 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-sm text-center placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={sz.sku || ''}
+                                    onChange={(e) => updateSizeRow(idx, sIdx, { sku: e.target.value })}
+                                    placeholder={form.sku && col.name && sz.name ? [codePart(form.sku), codePart(col.name), codePart(sz.name)].filter(Boolean).join('-') : 'Barcode / SKU (auto)'}
+                                    title="Unique barcode for this colour + size (leave blank = auto-generated)"
+                                    className="flex-1 min-w-0 px-2.5 py-2 bg-neutral-900 border border-neutral-700 rounded-lg text-white text-xs font-mono placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                                  />
+                                  <button type="button" onClick={() => removeSizeRow(idx, sIdx)} className="p-1.5 text-neutral-500 hover:text-red-400 flex-shrink-0" title="Remove size">
+                                    <X className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                              <div className="flex items-center gap-3 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => addSizeRow(idx)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-dashed border-neutral-600 text-neutral-400 text-[11px] font-medium hover:border-primary-500 hover:text-white transition-colors"
+                                >
+                                  <Plus className="w-3 h-3" /> Add size for this colour
+                                </button>
+                                {sizedRows.length > 0 && (
+                                  <span className="text-[11px] text-neutral-500">
+                                    Colour total = <span className="text-neutral-300 font-semibold">{sizeQtySum}</span> (sum of sizes)
+                                  </span>
+                                )}
+                              </div>
+                            </div>
                           </div>
                         );
                       })}
@@ -1174,7 +1277,7 @@ export default function AdminProductsPage() {
                     {(form.colors || []).length === 0 && (
                       <p className="text-xs text-neutral-500 mt-2">No colours yet — type a colour name above/add one here (optional).</p>
                     )}
-                    <p className="text-xs text-neutral-500 mt-1.5">Each colour has its OWN quantity: type a number in the qty box and that colour tracks its own stock (buying it deducts only that colour). Leave qty empty to share the product Stock above. On the storefront, picking a colour switches the picture to that colour's photo.</p>
+                    <p className="text-xs text-neutral-500 mt-1.5">Each colour can have its OWN sizes — add a size under a colour and give it a quantity: that colour × size becomes its own inventory item with its own barcode. Or type a number in the colour qty box to track the whole colour. Leave both empty to share the product Stock above. On the storefront, picking a colour shows that colour's sizes and switches the picture to that colour's photo.</p>
                   </div>
 
                   {/* Dimensions */}

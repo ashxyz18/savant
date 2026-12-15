@@ -6,12 +6,21 @@ import { createNotification, notifyLowStock, getLowStockThreshold } from '../uti
 import { findValidCoupon, incrementCouponUsage } from './couponController.js';
 import { logAudit } from '../utils/audit.js';
 import { sendOrderStatusEmail } from '../utils/email.js';
-import { availableStockFor, colorOwnStock, productStockFromColors } from './productController.js';
+import {
+  availableStockFor,
+  availableStockForVariant,
+  colorOwnStock,
+  colorSizeVariants,
+  findSizeVariant,
+  productStockFromColors,
+  variantBarcodeOf,
+} from './productController.js';
 
-// Apply a stock delta (+/-) to one order line's colour: its own quantity when
-// the colour carries one (with the product total re-summed), otherwise the
-// shared product-level stock. Restocks (refunds/rollbacks) use +qty, orders -qty.
-const applyLineStockDelta = async (product, colorName, qty) => {
+// Apply a stock delta (+/-) to one order line's exact colour x size variant
+// when the colour carries per-size quantities (colour + product totals are
+// re-summed), otherwise to the colour's own quantity, otherwise the shared
+// product-level stock. Restocks (refunds/rollbacks) use +qty, orders -qty.
+const applyLineStockDelta = async (product, colorName, qty, sizeName = '') => {
   const delta = Number(qty) || 0;
   if (!delta) return product;
   let variantName = colorName || '';
@@ -24,6 +33,25 @@ const applyLineStockDelta = async (product, colorName, qty) => {
     const idx = colors.findIndex((c) => (typeof c === 'string' ? c : c?.name || '') === variantName);
     if (idx >= 0) {
       const variant = typeof colors[idx] === 'string' ? { name: colors[idx] } : colors[idx];
+      // Exact variant first: this colour's own size quantity.
+      const sized = colorSizeVariants(variant);
+      if (sizeName && sized.length) {
+        const sIdx = sized.findIndex((s) => s.name === String(sizeName));
+        if (sIdx >= 0 && sized[sIdx].stock !== null) {
+          const sizes = (Array.isArray(variant.sizes) ? variant.sizes : []).map((s) =>
+            s && typeof s === 'object' ? { ...s } : s
+          );
+          const sizeEntry = typeof sizes[sIdx] === 'string' ? { name: sizes[sIdx] } : sizes[sIdx];
+          sizeEntry.stock = Math.max(0, sized[sIdx].stock + delta);
+          sizes[sIdx] = sizeEntry;
+          variant.sizes = sizes;
+          const sum = sizes.reduce((acc, s) => acc + (typeof s === 'object' ? Number(s.stock) || 0 : 0), 0);
+          variant.stock = sum;
+          colors[idx] = variant;
+          const total = productStockFromColors({ colors });
+          return Product.findByIdAndUpdate(product._id, { colors, stock: total !== null ? total : product.stock }, { new: true });
+        }
+      }
       const own = colorOwnStock(variant);
       if (own !== null) {
         variant.stock = Math.max(0, own + delta);
@@ -262,13 +290,23 @@ export const createOrder = async (req, res) => {
         return res.status(404).json({ message: `Product ${item.product} not found` });
       }
       item.selectedColor = item.selectedColor || item.color || '';
-      // Per-colour quantity: a colour with its own stock limits the order to
-      // THAT quantity; colours without one share the product-level stock.
-      const available = availableStockFor(product, item.selectedColor);
+      item.selectedSize = item.selectedSize || item.size || '';
+      // Per-variant quantity: an exact colour x size variant's own stock
+      // limits the order when present; otherwise fall back to the colour's
+      // own quantity, then the shared product-level stock (legacy products).
+      const available = availableStockForVariant(product, item.selectedColor, item.selectedSize);
       if (available < item.quantity) {
+        const variantLabel = [item.selectedColor, item.selectedSize].filter(Boolean).join(' / ');
         return res.status(400).json({
-          message: `Insufficient stock for ${product.name}${item.selectedColor ? ` (${item.selectedColor})` : ''}`,
+          message: `Insufficient stock for ${product.name}${variantLabel ? ` (${variantLabel})` : ''}`,
         });
+      }
+      // Record the exact variant on the line (unique barcode + its SKU) so
+      // invoices/receipts/scans always identify colour x size precisely.
+      const sizeVariant = findSizeVariant(product, item.selectedColor, item.selectedSize);
+      if (sizeVariant) {
+        item.variantSku = sizeVariant.sku || variantBarcodeOf(product, item.selectedColor, item.selectedSize);
+        item.barcode = variantBarcodeOf(product, item.selectedColor, item.selectedSize);
       }
       item.price = product.price;
       item.name = product.name;
@@ -282,11 +320,10 @@ export const createOrder = async (req, res) => {
           ? colorVariant.image
           : null;
       item.image = colorImage || product.images?.[0] || product.image || '';
-      item.selectedSize = item.selectedSize || item.size || '';
       subtotal += product.price * item.quantity;
 
-      // Decrease stock (the chosen colour's own quantity when it has one)
-      const updatedProduct = await applyLineStockDelta(product, item.selectedColor, -item.quantity);
+      // Decrease stock (the exact variant's quantity when it has one)
+      const updatedProduct = await applyLineStockDelta(product, item.selectedColor, -item.quantity, item.selectedSize);
       deductedProducts.push({ product: updatedProduct || product, item });
     }
 
@@ -302,7 +339,7 @@ export const createOrder = async (req, res) => {
         discount = validated.discount;
       } catch (e) {
         for (const d of deductedProducts) {
-          await applyLineStockDelta(d.product, d.item.selectedColor, Number(d.item.quantity) || 0);
+          await applyLineStockDelta(d.product, d.item.selectedColor, Number(d.item.quantity) || 0, d.item.selectedSize);
         }
         return res.status(400).json({ message: e.message });
       }
@@ -349,7 +386,7 @@ export const createOrder = async (req, res) => {
       if (!incremented) {
         await Order.findByIdAndDelete(order._id);
         for (const d of deductedProducts) {
-          await applyLineStockDelta(d.product, d.item.selectedColor, Number(d.item.quantity) || 0);
+          await applyLineStockDelta(d.product, d.item.selectedColor, Number(d.item.quantity) || 0, d.item.selectedSize);
         }
         return res.status(400).json({ message: 'This coupon has reached its usage limit' });
       }
@@ -582,14 +619,33 @@ export const refundOrder = async (req, res) => {
         if (!before) continue;
         const stockBefore = Number(before.stock) || 0;
         const colorName = item.selectedColor || item.color || '';
-        // Restock the chosen colour's own quantity when it has one,
-        // otherwise the shared product-level stock.
+        const sizeName = item.selectedSize || item.size || '';
+        // Restock the exact variant's quantity when sized, otherwise the
+        // chosen colour's own quantity, otherwise the shared product stock.
         if (colorName && Array.isArray(before.colors)) {
           const idx = before.colors.findIndex(
             (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
           );
           if (idx >= 0) {
             const variant = typeof before.colors[idx] === 'string' ? { name: before.colors[idx] } : { ...before.colors[idx] };
+            const sized = colorSizeVariants(variant);
+            const sIdx = sizeName ? sized.findIndex((s) => s.name === String(sizeName)) : -1;
+            if (sIdx >= 0 && sized[sIdx].stock !== null) {
+              const sizes = (Array.isArray(variant.sizes) ? variant.sizes : []).map((s) =>
+                s && typeof s === 'object' ? { ...s } : s
+              );
+              const sizeEntry = typeof sizes[sIdx] === 'string' ? { name: sizes[sIdx] } : sizes[sIdx];
+              sizeEntry.stock = sized[sIdx].stock + qty;
+              sizes[sIdx] = sizeEntry;
+              variant.sizes = sizes;
+              variant.stock = sizes.reduce((acc, s) => acc + (typeof s === 'object' ? Number(s.stock) || 0 : 0), 0);
+              const colors = before.colors.map((c, i) => (i === idx ? variant : c));
+              const total = productStockFromColors({ colors });
+              const patch = { colors, stock: total !== null ? total : stockBefore + qty };
+              if (before.isActive === false && stockBefore === 0) patch.isActive = true;
+              await Product.findByIdAndUpdate(item.product, patch, { new: true });
+              continue;
+            }
             const own = colorOwnStock(variant);
             if (own !== null) {
               variant.stock = own + qty;

@@ -2,7 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import api from '../../../lib/api';
-import { getImageUrl } from '../../../lib/image';
+import { getImageUrl, availableStockForVariant, productVariants, colorNameOf, colorSizeVariants } from '../../../lib/image';
+
+const colorSizeVariantsOf = (colorObj) => colorSizeVariants(colorObj);
 import { formatBDT } from '../../../lib/format';
 import {
   Search, Plus, Minus, X, Receipt, Printer, Undo2, CheckCircle2, Loader2, Package, ScanBarcode,
@@ -29,9 +31,12 @@ export default function AdminSellPage() {
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
 
-  // cart: { [productId]: { product, quantity, price } } — price is the unit
-  // price charged in the shop (defaults to the website price, editable here).
+  // cart: { [variantKey]: { product, color, size, quantity, price } } keyed
+  // by `${productId}|${color}|${size}` so each variant is its own bill line.
+  // price is the unit price charged in the shop (editable here).
   const [cart, setCart] = useState({});
+  // Per-product variant picks in the picker: { [productId]: {color, size} }.
+  const [picks, setPicks] = useState({});
   const [discount, setDiscount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [customerName, setCustomerName] = useState('');
@@ -95,8 +100,12 @@ export default function AdminSellPage() {
       const restored = {};
       for (const line of draft.lines) {
         if (line?.product?._id) {
-          restored[line.product._id] = {
+          const color = line.color || '';
+          const size = line.size || '';
+          restored[`${line.product._id}|${color}|${size}`] = {
             product: line.product,
+            color,
+            size,
             quantity: Math.max(1, Number(line.quantity) || 1),
             price: line.price ?? Number(line.product.price) ?? 0,
           };
@@ -123,7 +132,7 @@ export default function AdminSellPage() {
         return;
       }
       localStorage.setItem(DRAFT_KEY, JSON.stringify({
-        lines: cartLines.map((l) => ({ product: l.product, quantity: l.quantity, price: l.price })),
+        lines: cartLines.map((l) => ({ product: l.product, color: l.color || '', size: l.size || '', quantity: l.quantity, price: l.price })),
         discount,
         paymentMethod,
         customerName,
@@ -167,22 +176,48 @@ export default function AdminSellPage() {
   const discountAmount = Math.min(Math.max(Number(discount) || 0, 0), subtotal);
   const total = subtotal - discountAmount;
 
-  const addToCart = (product) => {
+  const variantKeyOf = (productId, color = '', size = '') => `${productId}|${color || ''}|${size || ''}`;
+
+  // Add ONE unit of an exact variant (defaults: product-level / first variant).
+  const addVariantToCart = useCallback((product, color = '', size = '') => {
+    const key = variantKeyOf(product._id, color, size);
+    const max = availableStockForVariant(product, color, size);
+    if (max <= 0) {
+      toast.error(`${product.name}${color || size ? ` (${[color, size].filter(Boolean).join(' / ')})` : ''} is out of stock`);
+      return false;
+    }
     setCart((prev) => {
-      const existing = prev[product._id];
-      const quantity = Math.min((existing?.quantity || 0) + 1, Number(product.stock) || 0);
+      const existing = prev[key];
+      const quantity = Math.min((existing?.quantity || 0) + 1, max);
       return {
         ...prev,
-        [product._id]: {
+        [key]: {
           product,
+          color,
+          size,
           quantity: Math.max(quantity, 1),
           price: existing?.price ?? Number(product.price) ?? 0,
         },
       };
     });
+    return true;
+  }, []);
+
+  const addToCart = (product) => {
+    const pick = picks[product._id] || {};
+    // Manual add: use the picker's colour/size when chosen, else the first
+    // in-stock variant (or the product itself when it has no variants).
+    if (pick.color || pick.size) {
+      addVariantToCart(product, pick.color || '', pick.size || '');
+    } else {
+      const first = productVariants(product).find((v) => v.stock > 0);
+      if (first) addVariantToCart(product, first.color, first.size);
+      else addVariantToCart(product);
+    }
   };
 
-  // Look a scanned/typed code up and put the product straight on the bill.
+  // Look a scanned/typed code up and put the EXACT variant straight on the
+  // bill (product-level labels fall back to the first in-stock variant).
   const handleScanCode = useCallback(async (rawCode) => {
     const code = String(rawCode || '').trim();
     if (!code) return;
@@ -191,29 +226,24 @@ export default function AdminSellPage() {
     lastScanRef.current = { code, time: now };
     try {
       const product = await api.getProductByBarcode(code);
-      if (Number(product.stock) <= 0) {
-        toast.error(`${product.name} is out of stock`);
+      const hit = product.variant;
+      const color = hit?.color || '';
+      const size = hit?.size || '';
+      const avail = hit ? Number(hit.stock) : Number(product.stock) || 0;
+      if (avail <= 0) {
+        toast.error(`${product.name}${color || size ? ` (${[color, size].filter(Boolean).join(' / ')})` : ''} is out of stock`);
         return;
       }
-      setCart((prev) => {
-        const existing = prev[product._id];
-        const quantity = Math.min((existing?.quantity || 0) + 1, Number(product.stock) || 0);
-        return {
-          ...prev,
-          [product._id]: {
-            product,
-            quantity: Math.max(quantity, 1),
-            price: existing?.price ?? Number(product.price) ?? 0,
-          },
-        };
-      });
-      toast.success(`${product.name} added to bill`);
+      if (!addVariantToCart(product, color, size)) return;
+      toast.success(
+        `${product.name}${color || size ? ` (${[color, size].filter(Boolean).join(' / ')})` : ''} added to bill`
+      );
       setScanCode('');
       scanInputRef.current?.focus();
     } catch (error) {
       toast.error(error.message || 'Product not found for that barcode');
     }
-  }, []);
+  }, [addVariantToCart]);
 
   const stopScanner = useCallback(async () => {
     if (scannerRef.current) {
@@ -317,7 +347,8 @@ export default function AdminSellPage() {
   }, [showScanner, handleScanCode]);
 
   const updateQuantity = (id, quantity) => {
-    const max = Number(cart[id]?.product.stock) || 0;
+    const line = cart[id];
+    const max = line ? availableStockForVariant(line.product, line.color, line.size) : 0;
     const qty = Math.floor(Number(quantity));
     if (!Number.isFinite(qty) || qty < 1) {
       setCart((prev) => {
@@ -352,6 +383,8 @@ export default function AdminSellPage() {
       const sale = await api.createSale({
         items: cartLines.map((l) => ({
           product: l.product._id,
+          color: l.color || '',
+          size: l.size || '',
           quantity: l.quantity,
           price: Number(l.price) || 0,
         })),
@@ -417,10 +450,11 @@ export default function AdminSellPage() {
     const escapeHtml = (v) =>
       String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const rows = (sale.items || [])
-      .map(
-        (item) =>
-          `<tr><td>${escapeHtml(item.name)}</td><td style="text-align:center">${escapeHtml(item.quantity)}</td><td style="text-align:right">${escapeHtml(formatBDT(item.price))}</td><td style="text-align:right">${escapeHtml(formatBDT(item.subtotal))}</td></tr>`
-      )
+      .map((item) => {
+        const variantLabel = [item.color, item.size].filter(Boolean).join(' / ');
+        const label = variantLabel ? `${item.name} (${variantLabel})` : item.name;
+        return `<tr><td>${escapeHtml(label)}</td><td style="text-align:center">${escapeHtml(item.quantity)}</td><td style="text-align:right">${escapeHtml(formatBDT(item.price))}</td><td style="text-align:right">${escapeHtml(formatBDT(item.subtotal))}</td></tr>`;
+      })
       .join('');
     const html = `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Receipt ${escapeHtml(sale.saleNumber)}</title>
@@ -596,7 +630,7 @@ export default function AdminSellPage() {
             </button>
           </div>
           <p className="text-[11px] text-neutral-500 mb-4">
-            Point the camera at a product barcode, or just scan with your USB/Bluetooth scanner — the product goes straight onto the bill. Works even without clicking anything.
+            Point the camera at a barcode, or just scan with your USB/Bluetooth scanner — that exact colour × size variant goes straight onto the bill. Works even without clicking anything.
           </p>
           <div className="relative mb-4">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-500" />
@@ -618,33 +652,77 @@ export default function AdminSellPage() {
               </div>
             )}
             {results.map((product) => {
-              const inCart = cart[product._id];
+              const pick = picks[product._id] || {};
+              const variants = productVariants(product);
+              const inCartQty = cartLines
+                .filter((l) => l.product._id === product._id)
+                .reduce((sum, l) => sum + l.quantity, 0);
+              const setPick = (patch) =>
+                setPicks((prev) => ({ ...prev, [product._id]: { ...(prev[product._id] || {}), ...patch } }));
+              const colorOptions = (product.colors || []).map((c) => colorNameOf(c)).filter(Boolean);
+              const pickedColorObj = (product.colors || []).find((c) => colorNameOf(c) === pick.color);
+              const sizeOptions = colorSizeVariantsOf(pickedColorObj);
               return (
                 <div
                   key={product._id}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${inCart ? 'bg-neutral-800 border-primary-500/60' : 'bg-neutral-800/50 border-neutral-700'}`}
+                  className={`p-3 rounded-xl border transition-colors ${inCartQty > 0 ? 'bg-neutral-800 border-primary-500/60' : 'bg-neutral-800/50 border-neutral-700'}`}
                 >
-                  <div className="w-12 h-12 bg-neutral-800 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
-                    {product.images?.[0] ? (
-                      <img src={getImageUrl(product.images[0])} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-lg font-bold text-neutral-500">{product.name?.charAt(0) || 'R'}</span>
-                    )}
+                  <div className="flex items-center gap-3">
+                    <div className="w-12 h-12 bg-neutral-800 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      {product.images?.[0] ? (
+                        <img src={getImageUrl(product.images[0])} alt="" className="w-full h-full object-cover" />
+                      ) : (
+                        <span className="text-lg font-bold text-neutral-500">{product.name?.charAt(0) || 'R'}</span>
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-white font-medium truncate">{product.name}</p>
+                      <p className="text-neutral-500 text-xs font-mono">
+                        {product.sku || '—'} · {formatBDT(product.price)} · {product.stock} in stock
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => addToCart(product)}
+                      className="inline-flex items-center gap-1 px-3 py-2 bg-primary-500 hover:bg-primary-600 text-white text-sm font-medium rounded-lg transition-colors flex-shrink-0"
+                    >
+                      <Plus className="w-4 h-4" /> Add
+                      {inCartQty > 0 ? <span className="text-xs opacity-80">×{inCartQty}</span> : null}
+                    </button>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-white font-medium truncate">{product.name}</p>
-                    <p className="text-neutral-500 text-xs font-mono">
-                      {product.sku || '—'} · {formatBDT(product.price)} · {product.stock} in stock
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => addToCart(product)}
-                    className="inline-flex items-center gap-1 px-3 py-2 bg-primary-500 hover:bg-primary-600 text-white text-sm font-medium rounded-lg transition-colors flex-shrink-0"
-                  >
-                    <Plus className="w-4 h-4" /> Add
-                    {inCart ? <span className="text-xs opacity-80">×{inCart.quantity}</span> : null}
-                  </button>
+                  {variants.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2 pl-[60px]">
+                      {colorOptions.length > 0 && (
+                        <select
+                          value={pick.color || ''}
+                          onChange={(e) => setPick({ color: e.target.value, size: '' })}
+                          className="px-2.5 py-1.5 bg-neutral-800 border border-neutral-700 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          title="Colour for this product"
+                        >
+                          <option value="">Colour…</option>
+                          {colorOptions.map((c) => (
+                            <option key={c} value={c}>{c}</option>
+                          ))}
+                        </select>
+                      )}
+                      {sizeOptions.length > 0 && (
+                        <select
+                          value={pick.size || ''}
+                          onChange={(e) => setPick({ size: e.target.value })}
+                          className="px-2.5 py-1.5 bg-neutral-800 border border-neutral-700 rounded-lg text-white text-xs focus:outline-none focus:ring-2 focus:ring-primary-500"
+                          title="Size for this colour"
+                        >
+                          <option value="">Size…</option>
+                          {sizeOptions.map((s) => (
+                            <option key={s.name} value={s.name}>
+                              {s.name}{s.stock !== null && s.stock !== '' ? ` (${s.stock} left)` : ''}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <span className="text-[11px] text-neutral-500">Scan a variant barcode, or pick colour/size then Add.</span>
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -671,13 +749,20 @@ export default function AdminSellPage() {
             <p className="text-neutral-500 text-sm py-6 text-center">No items yet — add products from the list.</p>
           ) : (
             <div className="space-y-3 mb-4">
-              {cartLines.map((line) => (
-                <div key={line.product._id} className="p-3 rounded-xl bg-neutral-800/60 border border-neutral-700">
+              {cartLines.map((line) => {
+                const lineKey = variantKeyOf(line.product._id, line.color, line.size);
+                const variantLabel = [line.color, line.size].filter(Boolean).join(' / ');
+                const avail = availableStockForVariant(line.product, line.color, line.size);
+                return (
+                <div key={lineKey} className="p-3 rounded-xl bg-neutral-800/60 border border-neutral-700">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-white font-medium text-sm flex-1 min-w-0 truncate">{line.product.name}</p>
+                    <p className="text-white font-medium text-sm flex-1 min-w-0 truncate">
+                      {line.product.name}
+                      {variantLabel && <span className="text-primary-400 font-semibold"> · {variantLabel}</span>}
+                    </p>
                     <button
                       type="button"
-                      onClick={() => removeLine(line.product._id)}
+                      onClick={() => removeLine(lineKey)}
                       className="text-neutral-500 hover:text-red-400 transition-colors flex-shrink-0"
                       title="Remove item"
                     >
@@ -685,13 +770,13 @@ export default function AdminSellPage() {
                     </button>
                   </div>
                   <p className="text-neutral-500 text-[11px] mt-0.5">
-                    {formatBDT(line.product.price)} on website · {line.product.stock} in stock
+                    {formatBDT(line.product.price)} on website · {avail} in stock{variantLabel ? ` (${variantLabel})` : ''}
                   </p>
                   <div className="flex items-center gap-3 mt-2">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => updateQuantity(line.product._id, line.quantity - 1)}
+                        onClick={() => updateQuantity(lineKey, line.quantity - 1)}
                         className="p-1.5 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition-colors"
                       >
                         <Minus className="w-3.5 h-3.5" />
@@ -699,14 +784,14 @@ export default function AdminSellPage() {
                       <input
                         type="number"
                         min="1"
-                        max={line.product.stock}
+                        max={avail}
                         value={line.quantity}
-                        onChange={(e) => updateQuantity(line.product._id, e.target.value)}
+                        onChange={(e) => updateQuantity(lineKey, e.target.value)}
                         className="w-14 px-2 py-1.5 bg-neutral-700 border border-neutral-600 rounded-lg text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500"
                       />
                       <button
                         type="button"
-                        onClick={() => updateQuantity(line.product._id, line.quantity + 1)}
+                        onClick={() => updateQuantity(lineKey, line.quantity + 1)}
                         className="p-1.5 bg-neutral-700 hover:bg-neutral-600 text-white rounded-lg transition-colors"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -719,7 +804,7 @@ export default function AdminSellPage() {
                         min="0"
                         step="1"
                         value={line.price}
-                        onChange={(e) => updatePrice(line.product._id, e.target.value)}
+                        onChange={(e) => updatePrice(lineKey, e.target.value)}
                         className="w-24 px-2 py-1.5 bg-neutral-700 border border-neutral-600 rounded-lg text-white text-center focus:outline-none focus:ring-2 focus:ring-primary-500"
                         title="Price charged in the shop"
                       />
@@ -729,7 +814,8 @@ export default function AdminSellPage() {
                     </span>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

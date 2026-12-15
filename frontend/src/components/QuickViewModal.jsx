@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { X, ShoppingCart, Heart, Truck, Shield, RotateCcw, Check } from 'lucide-react';
 import { useCart } from '../context/CartContext';
-import { getImageUrl, colorImageOf, usableImages, availableStockForColor } from '../lib/image';
+import { getImageUrl, colorImageOf, usableImages, availableStockForColor, availableStockForVariant, colorSizeVariants } from '../lib/image';
 import { productUrl } from '../lib/routes';
 import api from '../lib/api';
 import { formatBDT } from '../lib/format';
@@ -61,7 +61,11 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
   const galleryImages = usableImages(product?.images);
   const selectedColorObj = product?.colors?.[selectedColor];
   const selectedColorImage = selectedColorObj && typeof selectedColorObj === 'object' ? selectedColorObj.image : null;
-  const selectedStock = product ? availableStockForColor(product, selectedColor) : 0;
+  // Sizes are per-colour when the selected colour carries its own sizes.
+  const colourSizes = colorSizeVariants(selectedColorObj).map((s) => s.name);
+  const sizeOptions = colourSizes.length ? colourSizes : product?.sizes || [];
+  const selectedSizeName = sizeOptions[selectedSize] || sizeOptions[0] || '';
+  const selectedStock = product ? availableStockForVariant(product, selectedColor, selectedSizeName) : 0;
   const outOfStock = selectedStock === 0;
   const mainImage = colorImageActive && selectedColorImage
     ? selectedColorImage
@@ -69,6 +73,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
 
   const selectColor = (idx) => {
     setSelectedColor(idx);
+    setSelectedSize(0);
     const c = product?.colors?.[idx];
     setColorImageActive(!!(c && typeof c === 'object' && c.image));
   };
@@ -118,7 +123,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
     const chosenColor = product.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
-    const chosenSize = product.sizes && product.sizes.length > 0 ? product.sizes[selectedSize] : null;
+    const chosenSize = sizeOptions.length > 0 ? sizeOptions[selectedSize] : null;
     addItem(product, 1, chosenSize, chosenColor);
     setAddedToCart(true);
     toast.success(`${product.name} added to cart`);
@@ -130,7 +135,7 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
     const chosenColor = product.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
-    const chosenSize = product.sizes && product.sizes.length > 0 ? product.sizes[selectedSize] : null;
+    const chosenSize = sizeOptions.length > 0 ? sizeOptions[selectedSize] : null;
     addItem(product, 1, chosenSize, chosenColor);
     onClose();
     window.location.href = '/checkout';
@@ -259,26 +264,33 @@ const QuickViewModal = ({ productId, isOpen, onClose }) => {
                 </div>
               )}
 
-              {/* Sizes selector */}
-              {product.sizes && product.sizes.length > 0 && (
+              {/* Sizes selector — this colour's own sizes when present */}
+              {sizeOptions.length > 0 && (
                 <div className="mb-4">
                   <span className="block text-sm font-medium text-neutral-800 mb-2">
-                    Size: <span className="font-bold text-neutral-900 ">{product.sizes[selectedSize]}</span>
+                    Size{colourSizes.length > 0 && selectedColorObj ? ` (${typeof selectedColorObj === 'object' ? selectedColorObj.name : selectedColorObj})` : ''}: <span className="font-bold text-neutral-900 ">{selectedSizeName}</span>
                   </span>
                   <div className="flex flex-wrap gap-2">
-                    {product.sizes.map((size, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => setSelectedSize(idx)}
-                        className={`px-3.5 py-1.5 rounded-md text-xs font-semibold border transition-all ${
-                          selectedSize === idx
-                            ? 'border-primary-900 bg-primary-900 text-white shadow-sm'
-                            : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
-                        }`}
-                      >
-                        {size}
-                      </button>
-                    ))}
+                    {sizeOptions.map((size, idx) => {
+                      const variantStock = availableStockForVariant(product, selectedColor, size);
+                      const soldOut = colourSizes.length > 0 && variantStock === 0;
+                      return (
+                        <button
+                          key={idx}
+                          disabled={soldOut}
+                          onClick={() => setSelectedSize(idx)}
+                          className={`px-3.5 py-1.5 rounded-md text-xs font-semibold border transition-all ${
+                            soldOut
+                              ? 'border-neutral-200 text-neutral-300 bg-neutral-50 cursor-not-allowed line-through'
+                              : selectedSize === idx
+                                ? 'border-primary-900 bg-primary-900 text-white shadow-sm'
+                                : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               )}

@@ -2,7 +2,14 @@ import Sale from '../models/Sale.js';
 import Product from '../models/Product.js';
 import { notifyLowStock } from '../utils/notify.js';
 import { logAudit } from '../utils/audit.js';
-import { availableStockFor, colorOwnStock, productStockFromColors } from './productController.js';
+import {
+  availableStockForVariant,
+  colorOwnStock,
+  colorSizeVariants,
+  findSizeVariant,
+  productStockFromColors,
+  variantBarcodeOf,
+} from './productController.js';
 
 const PAYMENT_METHODS = ['cash', 'bkash', 'nagad', 'card', 'other'];
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -28,8 +35,9 @@ export const createSale = async (req, res) => {
       return res.status(400).json({ message: 'Invalid payment method' });
     }
 
-    // Merge duplicate lines for the same product + colour (each colour has
-    // its own quantity, so SILVER and PINK lines must not be merged).
+    // Merge duplicate lines for the same product + colour + size (each
+    // variant has its own quantity, so Black/M and Black/L — or SILVER and
+    // PINK — must not be merged).
     const merged = new Map();
     for (const raw of items) {
       const pid = raw?.product || raw?.id || raw?._id;
@@ -41,28 +49,31 @@ export const createSale = async (req, res) => {
         return res.status(400).json({ message: 'Quantity must be at least 1' });
       }
       const color = raw.color !== undefined && raw.color !== null && String(raw.color).trim() ? String(raw.color).trim() : '';
-      const key = `${String(pid)}|${color}`;
-      const prev = merged.get(key) || { product: String(pid), quantity: 0, price: raw.price, color };
+      const size = raw.size !== undefined && raw.size !== null && String(raw.size).trim() ? String(raw.size).trim() : '';
+      const key = `${String(pid)}|${color}|${size}`;
+      const prev = merged.get(key) || { product: String(pid), quantity: 0, price: raw.price, color, size };
       prev.quantity += qty;
       if (raw.price !== undefined) prev.price = raw.price;
       merged.set(key, prev);
     }
 
     // Load and validate every line before touching any stock. Availability is
-    // per colour when the colour carries its own quantity.
+    // per exact variant when the colour carries per-size quantities.
     const lines = [];
     for (const line of merged.values()) {
       const product = await Product.findById(line.product);
       if (!product) {
         return res.status(404).json({ message: `Product not found: ${line.product}` });
       }
-      const available = availableStockFor(product, line.color);
+      const available = availableStockForVariant(product, line.color, line.size);
+      const variantLabel = [line.color, line.size].filter(Boolean).join(' / ');
       if (available < line.quantity) {
         return res.status(400).json({
-          message: `Only ${available} left in stock for ${product.name}${line.color ? ` (${line.color})` : ''}`,
+          message: `Only ${available} left in stock for ${product.name}${variantLabel ? ` (${variantLabel})` : ''}`,
           product: product._id,
           available,
           color: line.color || '',
+          size: line.size || '',
         });
       }
       let unitPrice = Number(product.price) || 0;
@@ -72,11 +83,14 @@ export const createSale = async (req, res) => {
           return res.status(400).json({ message: `Invalid price for ${product.name}` });
         }
       }
+      const sizeVariant = findSizeVariant(product, line.color, line.size);
       lines.push({
         product: product._id,
         name: product.name,
-        sku: product.sku || '',
+        sku: sizeVariant?.sku || product.sku || '',
+        barcode: sizeVariant ? variantBarcodeOf(product, line.color, line.size) : '',
         color: line.color || '',
+        size: line.size || '',
         price: round2(unitPrice),
         quantity: line.quantity,
         subtotal: round2(unitPrice * line.quantity),
@@ -101,11 +115,11 @@ export const createSale = async (req, res) => {
       for (const done of deducted) {
         const fresh = await Product.findById(done.product);
         if (!fresh) continue;
-        await applySaleLineDelta(fresh, done.color, done.quantity);
+        await applySaleLineDelta(fresh, done.color, done.quantity, done.size);
       }
     };
 
-    const applySaleLineDelta = async (product, colorName, qty) => {
+    const applySaleLineDelta = async (product, colorName, qty, sizeName = '') => {
       const delta = Number(qty) || 0;
       if (!delta) return product;
       let colors = Array.isArray(product.colors) ? product.colors.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : product.colors;
@@ -113,6 +127,26 @@ export const createSale = async (req, res) => {
         const idx = colors.findIndex((c) => (typeof c === 'string' ? c : c?.name || '') === colorName);
         if (idx >= 0) {
           const variant = typeof colors[idx] === 'string' ? { name: colors[idx] } : colors[idx];
+          // Exact variant first: this colour's own size quantity (guarded so
+          // a counter sale can never drive it negative).
+          const sized = colorSizeVariants(variant);
+          if (sizeName && sized.length) {
+            const sIdx = sized.findIndex((s) => s.name === String(sizeName));
+            if (sIdx >= 0 && sized[sIdx].stock !== null) {
+              if (delta < 0 && sized[sIdx].stock < -delta) return null;
+              const sizes = (Array.isArray(variant.sizes) ? variant.sizes : []).map((s) =>
+                s && typeof s === 'object' ? { ...s } : s
+              );
+              const sizeEntry = typeof sizes[sIdx] === 'string' ? { name: sizes[sIdx] } : sizes[sIdx];
+              sizeEntry.stock = Math.max(0, sized[sIdx].stock + delta);
+              sizes[sIdx] = sizeEntry;
+              variant.sizes = sizes;
+              variant.stock = sizes.reduce((acc, s) => acc + (typeof s === 'object' ? Number(s.stock) || 0 : 0), 0);
+              colors[idx] = variant;
+              const total = productStockFromColors({ colors });
+              return Product.findByIdAndUpdate(product._id, { colors, stock: total !== null ? total : product.stock }, { new: true });
+            }
+          }
           const own = colorOwnStock(variant);
           if (own !== null) {
             if (delta < 0 && own < -delta) return null;
@@ -137,17 +171,19 @@ export const createSale = async (req, res) => {
 
     for (const line of lines) {
       const beforeDoc = await Product.findById(line.product);
-      const updated = beforeDoc ? await applySaleLineDelta(beforeDoc, line.color, -line.quantity) : null;
+      const updated = beforeDoc ? await applySaleLineDelta(beforeDoc, line.color, -line.quantity, line.size) : null;
 
       if (!updated) {
         await rollback();
         const fresh = await Product.findById(line.product);
-        const availableNow = availableStockFor(fresh, line.color);
+        const availableNow = availableStockForVariant(fresh, line.color, line.size);
+        const variantLabel = [line.color, line.size].filter(Boolean).join(' / ');
         return res.status(409).json({
-          message: `Stock just changed for ${line.name}${line.color ? ` (${line.color})` : ''} — only ${availableNow} left. Please retry.`,
+          message: `Stock just changed for ${line.name}${variantLabel ? ` (${variantLabel})` : ''} — only ${availableNow} left. Please retry.`,
           product: line.product,
           available: availableNow,
           color: line.color || '',
+          size: line.size || '',
         });
       }
 
@@ -292,6 +328,7 @@ export const deleteSale = async (req, res) => {
       const before = await Product.findById(item.product);
       if (!before) continue;
       const colorName = item.color || '';
+      const sizeName = item.size || '';
       let restored = false;
       if (colorName && Array.isArray(before.colors)) {
         const idx = before.colors.findIndex(
@@ -299,15 +336,35 @@ export const deleteSale = async (req, res) => {
         );
         if (idx >= 0) {
           const variant = typeof before.colors[idx] === 'string' ? { name: before.colors[idx] } : { ...before.colors[idx] };
-          const own = colorOwnStock(variant);
-          if (own !== null) {
-            variant.stock = own + qty;
+          // Exact variant first: put the quantity back into that size.
+          const sized = colorSizeVariants(variant);
+          const sIdx = sizeName ? sized.findIndex((s) => s.name === String(sizeName)) : -1;
+          if (sIdx >= 0 && sized[sIdx].stock !== null) {
+            const sizes = (Array.isArray(variant.sizes) ? variant.sizes : []).map((s) =>
+              s && typeof s === 'object' ? { ...s } : s
+            );
+            const sizeEntry = typeof sizes[sIdx] === 'string' ? { name: sizes[sIdx] } : sizes[sIdx];
+            sizeEntry.stock = sized[sIdx].stock + qty;
+            sizes[sIdx] = sizeEntry;
+            variant.sizes = sizes;
+            variant.stock = sizes.reduce((acc, s) => acc + (typeof s === 'object' ? Number(s.stock) || 0 : 0), 0);
             const colors = before.colors.map((c, i) => (i === idx ? variant : c));
             const total = productStockFromColors({ colors });
             const patch = { colors, stock: total !== null ? total : Number(before.stock) + qty };
             if (item.removedFromStore) patch.isActive = true;
             await Product.findByIdAndUpdate(item.product, patch, { new: true });
             restored = true;
+          } else {
+            const own = colorOwnStock(variant);
+            if (own !== null) {
+              variant.stock = own + qty;
+              const colors = before.colors.map((c, i) => (i === idx ? variant : c));
+              const total = productStockFromColors({ colors });
+              const patch = { colors, stock: total !== null ? total : Number(before.stock) + qty };
+              if (item.removedFromStore) patch.isActive = true;
+              await Product.findByIdAndUpdate(item.product, patch, { new: true });
+              restored = true;
+            }
           }
         }
       }

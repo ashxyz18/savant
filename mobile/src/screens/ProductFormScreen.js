@@ -28,6 +28,43 @@ export default function ProductFormScreen({ navigation, route }) {
   const [featured, setFeatured] = useState(!!product?.featured);
   const [pickedImages, setPickedImages] = useState([]);
   const [saving, setSaving] = useState(false);
+  // Colours with per-colour sizes: [{name, stock, sizes:[{name,stock,sku}]}].
+  // Seeded from the product so editing never drops existing variants.
+  const [colorRows, setColorRows] = useState(() =>
+    (product?.colors || []).map((c) =>
+      typeof c === 'string'
+        ? { name: c, stock: '', sizes: [] }
+        : {
+            name: c?.name || '',
+            stock: c?.stock ?? '',
+            sizes: (Array.isArray(c?.sizes) ? c.sizes : []).map((s) =>
+              typeof s === 'string'
+                ? { name: s, stock: '', sku: '' }
+                : { name: s?.name || '', stock: s?.stock ?? '', sku: s?.sku || '' }
+            ),
+          }
+    )
+  );
+  const updateColorRow = (idx, patch) =>
+    setColorRows((prev) => prev.map((c, i) => (i === idx ? { ...c, ...patch } : c)));
+  const addColorRow = () => setColorRows((prev) => [...prev, { name: '', stock: '', sizes: [] }]);
+  const removeColorRow = (idx) => setColorRows((prev) => prev.filter((_, i) => i !== idx));
+  const addSizeRow = (colorIdx) =>
+    setColorRows((prev) =>
+      prev.map((c, i) => (i === colorIdx ? { ...c, sizes: [...(c.sizes || []), { name: '', stock: '', sku: '' }] } : c))
+    );
+  const updateSizeRow = (colorIdx, sizeIdx, patch) =>
+    setColorRows((prev) =>
+      prev.map((c, i) =>
+        i === colorIdx
+          ? { ...c, sizes: (c.sizes || []).map((s, j) => (j === sizeIdx ? { ...s, ...patch } : s)) }
+          : c
+      )
+    );
+  const removeSizeRow = (colorIdx, sizeIdx) =>
+    setColorRows((prev) =>
+      prev.map((c, i) => (i === colorIdx ? { ...c, sizes: (c.sizes || []).filter((_, j) => j !== sizeIdx) } : c))
+    );
 
   const pickImages = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -64,6 +101,28 @@ export default function ProductFormScreen({ navigation, route }) {
       isActive: isActive ? 'true' : 'false',
       featured: featured ? 'true' : 'false',
     };
+    // Colours + per-colour sizes (each colour x size = own inventory item
+    // with its own barcode). Only sent when the admin touched this section;
+    // otherwise the product's existing colours stay untouched on update.
+    const colorsPayload = colorRows
+      .filter((c) => String(c.name || '').trim())
+      .map((c) => {
+        const entry = { name: String(c.name).trim() };
+        if (c.stock !== '' && c.stock != null) entry.stock = String(c.stock);
+        const sizes = (c.sizes || [])
+          .filter((s) => String(s.name || '').trim())
+          .map((s) => {
+            const sizeEntry = { name: String(s.name).trim() };
+            if (s.stock !== '' && s.stock != null) sizeEntry.stock = String(s.stock);
+            if (String(s.sku || '').trim()) sizeEntry.sku = String(s.sku).trim();
+            return sizeEntry;
+          });
+        if (sizes.length) entry.sizes = sizes;
+        return entry;
+      });
+    if (colorsPayload.length > 0 || colorRows.length > 0) {
+      values.colors = JSON.stringify(colorsPayload);
+    }
     setSaving(true);
     try {
       if (editing) {
@@ -128,6 +187,69 @@ export default function ProductFormScreen({ navigation, route }) {
           </TouchableOpacity>
         ))}
       </ScrollView>
+
+      <Text style={styles.label}>Colours &amp; sizes (each colour × size = own inventory + barcode)</Text>
+      {colorRows.map((c, idx) => (
+        <View key={idx} style={styles.colorCard}>
+          <View style={styles.colorRow}>
+            <TextInput
+              style={[inputStyle, styles.colorNameInput]}
+              value={c.name}
+              onChangeText={(v) => updateColorRow(idx, { name: v })}
+              placeholder="Colour (e.g. Black)"
+              placeholderTextColor="#7a5f6e"
+            />
+            <TextInput
+              style={[inputStyle, styles.colorQtyInput]}
+              value={String(c.stock ?? '')}
+              onChangeText={(v) => updateColorRow(idx, { stock: v })}
+              placeholder="Qty"
+              placeholderTextColor="#7a5f6e"
+              keyboardType="numeric"
+            />
+            <TouchableOpacity style={styles.removeBtn} onPress={() => removeColorRow(idx)} activeOpacity={0.8}>
+              <Text style={styles.removeBtnText}>✕</Text>
+            </TouchableOpacity>
+          </View>
+          {(c.sizes || []).map((s, sIdx) => (
+            <View key={sIdx} style={styles.sizeRow}>
+              <TextInput
+                style={[inputStyle, styles.sizeNameInput]}
+                value={s.name}
+                onChangeText={(v) => updateSizeRow(idx, sIdx, { name: v })}
+                placeholder='Size (M, 32")'
+                placeholderTextColor="#7a5f6e"
+              />
+              <TextInput
+                style={[inputStyle, styles.sizeQtyInput]}
+                value={String(s.stock ?? '')}
+                onChangeText={(v) => updateSizeRow(idx, sIdx, { stock: v })}
+                placeholder="Qty"
+                placeholderTextColor="#7a5f6e"
+                keyboardType="numeric"
+              />
+              <TextInput
+                style={[inputStyle, styles.sizeSkuInput]}
+                value={s.sku || ''}
+                onChangeText={(v) => updateSizeRow(idx, sIdx, { sku: v })}
+                placeholder="Barcode/SKU (auto)"
+                placeholderTextColor="#7a5f6e"
+                autoCapitalize="characters"
+              />
+              <TouchableOpacity style={styles.removeBtn} onPress={() => removeSizeRow(idx, sIdx)} activeOpacity={0.8}>
+                <Text style={styles.removeBtnText}>✕</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+          <TouchableOpacity style={styles.addSizeBtn} onPress={() => addSizeRow(idx)} activeOpacity={0.8}>
+            <Text style={styles.addSizeBtnText}>＋ Size for this colour</Text>
+          </TouchableOpacity>
+        </View>
+      ))}
+      <TouchableOpacity style={styles.addColorBtn} onPress={addColorRow} activeOpacity={0.8}>
+        <Text style={styles.addColorBtnText}>＋ Add colour</Text>
+      </TouchableOpacity>
+      <Text style={styles.hint}>Leave colour qty empty to share the product Stock above, or give each size its own qty — the colour total becomes the size sum.</Text>
 
       <Field label="Material" value={material} onChangeText={setMaterial} placeholder="Premium leather" />
       <Field label="Warranty" value={warranty} onChangeText={setWarranty} placeholder="6 Months" />
@@ -195,6 +317,20 @@ const styles = StyleSheet.create({
   pickBtn: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#7B1E3B', borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
   pickBtnText: { color: '#f4ece0', fontWeight: '700' },
   hint: { color: '#a8899b', fontSize: 12, marginTop: 8 },
+  colorCard: { backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230', borderRadius: 12, padding: 12, marginTop: 10 },
+  colorRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  colorNameInput: { flex: 1 },
+  colorQtyInput: { width: 70 },
+  sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
+  sizeNameInput: { width: 100 },
+  sizeQtyInput: { width: 64 },
+  sizeSkuInput: { flex: 1 },
+  removeBtn: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#2e1622', borderWidth: 1, borderColor: '#4a2b3d', justifyContent: 'center', alignItems: 'center', flexShrink: 0 },
+  removeBtnText: { color: '#ff9a9a', fontSize: 14, fontWeight: '800' },
+  addSizeBtn: { marginTop: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: '#7B1E3B', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  addSizeBtnText: { color: '#d9c3a0', fontWeight: '700', fontSize: 13 },
+  addColorBtn: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#7B1E3B', borderRadius: 12, paddingVertical: 12, alignItems: 'center' },
+  addColorBtnText: { color: '#d9c3a0', fontWeight: '800', fontSize: 14 },
   switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230', borderRadius: 12, padding: 14, marginTop: 12 },
   switchLabel: { color: '#f4ece0', fontWeight: '700' },
   saveBtn: { backgroundColor: '#7B1E3B', borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 24 },

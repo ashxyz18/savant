@@ -7,7 +7,7 @@ import api from '../../../lib/api';
 import ProductCard from '../../../components/ProductCard';
 import { useCart } from '../../../context/CartContext';
 import { useWishlist } from '../../../context/WishlistContext';
-import { getImageUrl, colorImageOf, usableImages, primaryImageOf, availableStockForColor, colorOwnStock } from '../../../lib/image';
+import { getImageUrl, colorImageOf, usableImages, primaryImageOf, availableStockForColor, availableStockForVariant, colorSizeVariants, colorOwnStock } from '../../../lib/image';
 import { trackViewContent, trackAddToWishlist, trackCustomizeProduct } from '../../../lib/metaPixelEvents';
 import { productUrl } from '../../../lib/routes';
 import { formatBDT } from '../../../lib/format';
@@ -92,7 +92,14 @@ function ProductDetailPage() {
   // Per-colour quantity: the selected colour's own stock when it has one,
   // otherwise the shared product-level stock (legacy products).
   const selectedColorName = selectedColorObj ? (typeof selectedColorObj === 'object' ? selectedColorObj.name : selectedColorObj) : '';
-  const selectedStock = product ? availableStockForColor(product, selectedColor) : (Number(product?.stock) || 0);
+  // Sizes are per-colour when the selected colour carries its own sizes;
+  // otherwise the shared product-level size list (legacy behaviour).
+  const colourSizes = colorSizeVariants(selectedColorObj).map((s) => s.name);
+  const sizeOptions = colourSizes.length ? colourSizes : product?.sizes || [];
+  const selectedSizeName = sizeOptions[selectedSize] || sizeOptions[0] || '';
+  const selectedStock = product
+    ? availableStockForVariant(product, selectedColor, selectedSizeName)
+    : (Number(product?.stock) || 0);
   const selectedOwnStock = colorOwnStock(selectedColorObj);
   const outOfStock = selectedStock === 0;
   const mainImage = colorImageActive && selectedColorImage
@@ -107,11 +114,15 @@ function ProductDetailPage() {
     if (product && c) {
       trackCustomizeProduct(product, {
         color: typeof c === 'object' ? c.name : c,
-        size: product.sizes?.[selectedSize] || undefined,
+        size: sizeOptions[selectedSize] || undefined,
       });
     }
-    // Never carry over a quantity the newly selected colour doesn't have.
-    const avail = product ? availableStockForColor(product, idx) : 0;
+    // Switching colour switches its sizes too — reset to the first size and
+    // never carry over a quantity the new variant doesn't have.
+    setSelectedSize(0);
+    const newSizes = colorSizeVariants(c).map((s) => s.name);
+    const fallbackSizes = newSizes.length ? newSizes : product?.sizes || [];
+    const avail = product ? availableStockForVariant(product, idx, fallbackSizes[0] || '') : 0;
     setQuantity((q) => Math.max(1, Math.min(q, avail || 1)));
   };
   const [relatedProducts, setRelatedProducts] = useState([]);
@@ -198,7 +209,7 @@ function ProductDetailPage() {
     const chosenColor = product?.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
-    const chosenSize = product?.sizes && product.sizes.length > 0 ? product.sizes[selectedSize] : null;
+    const chosenSize = sizeOptions.length > 0 ? sizeOptions[selectedSize] : null;
     addItem(product, quantity, chosenSize, chosenColor);
     toast.success(`${product.name} added to cart`);
   };
@@ -211,7 +222,7 @@ function ProductDetailPage() {
     const chosenColor = product?.colors && product.colors.length > 0
       ? (typeof product.colors[selectedColor] === 'object' ? product.colors[selectedColor].name : product.colors[selectedColor])
       : null;
-    const chosenSize = product?.sizes && product.sizes.length > 0 ? product.sizes[selectedSize] : null;
+    const chosenSize = sizeOptions.length > 0 ? sizeOptions[selectedSize] : null;
     addItem(product, quantity, chosenSize, chosenColor);
     router.push('/cart');
   };
@@ -402,12 +413,12 @@ function ProductDetailPage() {
                 </div>
               )}
 
-              {/* Size Selector */}
-              {product.sizes && product.sizes.length > 0 && (
+              {/* Size Selector — this colour's own sizes when it has them */}
+              {sizeOptions.length > 0 && (
                 <div>
                   <div className="flex items-center justify-between mb-2.5">
                     <span className="text-sm font-bold text-neutral-800">
-                      Select Size: <span className="text-[#7B1E3B] font-extrabold">{product.sizes[selectedSize]}</span>
+                      Select Size{colourSizes.length > 0 && selectedColorName ? ` (${selectedColorName})` : ''}: <span className="text-[#7B1E3B] font-extrabold">{selectedSizeName}</span>
                     </span>
                     <button
                       type="button"
@@ -418,29 +429,43 @@ function ProductDetailPage() {
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-2.5">
-                    {product.sizes.map((size, idx) => (
-                      <button
-                        key={idx}
-                        onClick={() => {
-                          setSelectedSize(idx);
-                          // Meta Pixel: CustomizeProduct when a size is chosen.
-                          if (product) {
-                            trackCustomizeProduct(product, {
-                              color: selectedColorName || undefined,
-                              size,
-                            });
-                          }
-                        }}
-                        className={`px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${
-                          selectedSize === idx
-                            ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20 scale-105'
-                            : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
-                        }`}
-                      >
-                        {size}
-                      </button>
-                    ))}
+                    {sizeOptions.map((size, idx) => {
+                      const variantStock = availableStockForVariant(product, selectedColor, size);
+                      const soldOut = colourSizes.length > 0 && variantStock === 0;
+                      return (
+                        <button
+                          key={idx}
+                          disabled={soldOut}
+                          onClick={() => {
+                            setSelectedSize(idx);
+                            // Meta Pixel: CustomizeProduct when a size is chosen.
+                            if (product) {
+                              trackCustomizeProduct(product, {
+                                color: selectedColorName || undefined,
+                                size,
+                              });
+                            }
+                            setQuantity((q) => Math.max(1, Math.min(q, variantStock || 1)));
+                          }}
+                          className={`px-4 py-2.5 rounded-xl text-sm font-bold border transition-all ${
+                            soldOut
+                              ? 'border-neutral-200 text-neutral-300 bg-neutral-50 cursor-not-allowed line-through'
+                              : selectedSize === idx
+                                ? 'border-[#7B1E3B] bg-[#7B1E3B] text-white shadow-md shadow-[#7B1E3B]/20 scale-105'
+                                : 'border-neutral-200  text-neutral-700 hover:border-neutral-400 bg-white '
+                          }`}
+                        >
+                          {size}
+                          {colourSizes.length > 0 && variantStock > 0 && variantStock <= 5 && (
+                            <span className={`text-[10px] font-bold ml-1.5 ${selectedSize === idx ? 'text-white/80' : 'text-amber-600'}`}>×{variantStock}</span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
+                  {colourSizes.length > 0 && (
+                    <p className="text-[11px] text-neutral-500 mt-1.5">Sizes for {selectedColorName || 'this colour'} — stock is tracked per colour + size.</p>
+                  )}
                 </div>
               )}
 

@@ -197,8 +197,36 @@ class ApiClient {
     return this.get(`/products/barcode/${encodeURIComponent(code)}`);
   }
 
-  getBarcodeUrl(id) {
-    return `${this.baseUrl}/products/${encodeURIComponent(id)}/barcode`;
+  getBarcodeUrl(id, variant = null) {
+    const base = `${this.baseUrl}/products/${encodeURIComponent(id)}/barcode`;
+    if (variant?.color && variant?.size) {
+      return `${base}?color=${encodeURIComponent(variant.color)}&size=${encodeURIComponent(variant.size)}`;
+    }
+    return base;
+  }
+
+  // Bulk barcode sheet (48/A4 page). Items may carry color+size to print
+  // each variant's unique label. Returns the print HTML.
+  async printBulkBarcodes(items) {
+    const response = await fetch(`${this.baseUrl}/products/barcodes/bulk`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...this.getHeaders() },
+      body: JSON.stringify({ products: items }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.message || 'Failed to generate barcodes');
+    }
+    const html = await response.text();
+    if (!html.includes('<svg') || !html.includes('class="sheet"')) {
+      throw new Error('Backend returned invalid barcode sheet - please redeploy the backend');
+    }
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) throw new Error('Allow pop-ups to print barcodes');
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    return html;
   }
 
   // Orders

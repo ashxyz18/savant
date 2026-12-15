@@ -1,4 +1,5 @@
 import api from './api';
+import { variantBarcodeOf } from './image';
 
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;',
@@ -12,16 +13,25 @@ const formatPrice = (value) => {
 
 // Opens a 70 × 50 mm retail sticker. The browser print dialog lets the
 // merchant choose a different paper size if their label roll uses another one.
-export const printBarcodeLabel = (product) => {
+// Pass { color, size } to print that exact variant's label (unique barcode).
+export const printBarcodeLabel = (product, variant = null) => {
   const printWindow = window.open('', '_blank');
   if (!printWindow) return false;
 
-  const name = escapeHtml(product.name || 'Product');
-  const sku = escapeHtml(product.sku || product._id);
+  const hasVariant = !!(variant?.color && variant?.size);
+  const variantSku = hasVariant ? variantBarcodeOf(product, variant.color, variant.size) : '';
+  const name = escapeHtml(
+    hasVariant
+      ? `${product.name || 'Product'} — ${variant.color} / ${variant.size}`
+      : product.name || 'Product'
+  );
+  const sku = escapeHtml(variantSku || product.sku || product._id);
   const price = escapeHtml(formatPrice(product.price));
   // A short barcode image with a higher scale fills the label horizontally
   // and gives the bars enough thickness for reliable shop-counter scanning.
-  const barcodeUrl = `${api.getBarcodeUrl(product._id)}?width=4&height=20&displayValue=false`;
+  const barcodeUrl = hasVariant
+    ? `${api.getBarcodeUrl(product._id, variant)}?width=4&height=20&displayValue=false`
+    : `${api.getBarcodeUrl(product._id)}?width=4&height=20&displayValue=false`;
 
   printWindow.document.write(`<!doctype html>
     <html><head><title>Label — ${sku}</title>

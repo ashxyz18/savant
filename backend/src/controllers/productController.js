@@ -87,14 +87,15 @@ export const availableStockFor = (product, colorName) => {
   return Number(product.stock) || 0;
 };
 
-// Recompute the product-level stock as the sum of per-colour quantities.
-// Returns null (leave as-is) when no colour carries its own quantity.
+// Recompute the product-level stock as the sum of per-colour quantities
+// (a sized colour contributes its size sum). Returns null (leave as-is)
+// when no colour carries its own quantity.
 export const productStockFromColors = (product) => {
   if (!product || !Array.isArray(product.colors)) return null;
   let total = 0;
   let any = false;
   for (const c of product.colors) {
-    const own = colorOwnStock(c);
+    const own = colorEffectiveStock(c);
     if (own !== null) { total += own; any = true; }
   }
   return any ? total : null;
@@ -124,6 +125,31 @@ const resolveColors = async (colors, colorFiles) => {
       const own = Number(c.stock);
       if (Number.isFinite(own) && own >= 0) entry.stock = Math.floor(own);
     }
+    // Per-colour size variants: [{ name, stock?, sku?, barcode? }] (legacy
+    // string sizes are upgraded to objects without a quantity). The colour's
+    // own `stock` is recomputed as the sum of its sizes when sized.
+    if (Array.isArray(c.sizes) && c.sizes.length) {
+      const sizes = [];
+      for (const s of c.sizes) {
+        if (typeof s === 'string') {
+          if (s.trim()) sizes.push({ name: s.trim() });
+          continue;
+        }
+        if (!s || typeof s !== 'object') continue;
+        const sizeName = String(s.name || '').trim();
+        if (!sizeName) continue;
+        const sizeEntry = { name: sizeName };
+        const sizeStock = ownStockValue(s.stock);
+        if (sizeStock !== null) sizeEntry.stock = sizeStock;
+        if (String(s.sku || '').trim()) sizeEntry.sku = String(s.sku).trim();
+        if (String(s.barcode || '').trim()) sizeEntry.barcode = String(s.barcode).trim();
+        sizes.push(sizeEntry);
+      }
+      if (sizes.length) {
+        entry.sizes = sizes;
+        syncColorStockFromSizes(entry);
+      }
+    }
     out.push(entry);
   }
   return out;
@@ -143,6 +169,160 @@ const sumColorStocks = (colors) => {
     }
   }
   return any ? total : null;
+};
+
+// --- Per-colour size variants + unique variant SKUs/barcodes -----------------
+// A colour may carry its OWN sizes: colors[i].sizes = [{ name, stock, sku,
+// barcode? }]. When present, each colour x size is an independent inventory
+// item with a UNIQUE code (the barcode printed on its label):
+//   <productSKU>-<colourCode>-<sizeCode>   e.g. MN-0001-36-BLK-M
+// Colour stock is then the SUM of its sizes (so every existing per-colour
+// reader keeps working), and product stock is the sum of the colours.
+// Colours WITHOUT sizes keep the legacy behaviour exactly (own `stock`, or
+// the shared product-level pool). Helpers below are shared with the
+// order/sale controllers so the variant rule lives in exactly one place.
+
+const slugCodePart = (value) =>
+  String(value ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 16);
+
+const ownStockValue = (v) => {
+  if (v === undefined || v === null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+};
+
+// Normalised size variants of one colour ([] = colour has no size variants).
+export const colorSizeVariants = (color) => {
+  if (!color || typeof color !== 'object' || !Array.isArray(color.sizes)) return [];
+  const out = [];
+  for (const s of color.sizes) {
+    if (typeof s === 'string') {
+      if (s.trim()) out.push({ name: s.trim(), stock: null, sku: '', barcode: '' });
+      continue;
+    }
+    if (!s || typeof s !== 'object') continue;
+    const name = String(s.name || '').trim();
+    if (!name) continue;
+    out.push({
+      name,
+      stock: ownStockValue(s.stock),
+      sku: String(s.sku || '').trim(),
+      barcode: String(s.barcode || '').trim(),
+    });
+  }
+  return out;
+};
+
+export const hasSizeVariants = (color) => colorSizeVariants(color).length > 0;
+
+// Sum of a colour's size quantities (null when it has no size variants, or
+// none of them carries a quantity — caller then falls back to colour stock).
+export const colorSizesStockSum = (color) => {
+  const sizes = colorSizeVariants(color);
+  if (!sizes.length) return null;
+  let total = 0;
+  let any = false;
+  for (const s of sizes) {
+    if (s.stock !== null) { total += s.stock; any = true; }
+  }
+  return any ? total : null;
+};
+
+// Effective own quantity of a colour: its size sum when it has sized
+// variants, else its own `stock`, else null (shared pool).
+export const colorEffectiveStock = (color) => {
+  const fromSizes = colorSizesStockSum(color);
+  if (fromSizes !== null) return fromSizes;
+  return colorOwnStock(color);
+};
+
+// Unique code for one colour x size variant.
+export const variantCodeFor = (productSku, colorName, sizeName) => [
+  slugCodePart(productSku),
+  slugCodePart(colorName),
+  slugCodePart(sizeName),
+].filter(Boolean).join('-');
+
+export const findColorVariant = (product, colorName) => {
+  if (!product || !Array.isArray(product.colors) || !colorName) return null;
+  return (
+    product.colors.find(
+      (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
+    ) || null
+  );
+};
+
+export const findSizeVariant = (product, colorName, sizeName) => {
+  if (!sizeName) return null;
+  const color = findColorVariant(product, colorName);
+  return colorSizeVariants(color).find((s) => s.name === String(sizeName)) || null;
+};
+
+// The barcode payload for a variant: explicit barcode wins, then its SKU,
+// then the generated variant code, then the product SKU.
+export const variantBarcodeOf = (product, colorName, sizeName) => {
+  const size = findSizeVariant(product, colorName, sizeName);
+  if (size?.barcode) return size.barcode;
+  if (size?.sku) return size.sku;
+  const generated = variantCodeFor(product?.sku, colorName, sizeName);
+  return generated || product?.sku || product?._id || '';
+};
+
+// Available quantity for an exact colour x size variant. Falls back up the
+// chain (size-less colour stock -> shared product stock) so legacy products
+// and size-less orders keep working unchanged.
+export const availableStockForVariant = (product, colorName, sizeName) => {
+  if (!product) return 0;
+  const size = findSizeVariant(product, colorName, sizeName);
+  if (size && size.stock !== null) return size.stock;
+  const color = findColorVariant(product, colorName);
+  if (color) {
+    const eff = colorEffectiveStock(color);
+    if (eff !== null) return eff;
+  }
+  if (colorName) return availableStockFor(product, colorName);
+  return Number(product.stock) || 0;
+};
+
+// Recompute one colour's `stock` from its size variants (when sized).
+const syncColorStockFromSizes = (color) => {
+  if (!color || typeof color !== 'object') return color;
+  const sum = colorSizesStockSum(color);
+  if (sum !== null) color.stock = sum;
+  return color;
+};
+
+// Resolve a scanned/typed code to a variant. Matches variant
+// barcodes/SKUs/generated codes first; null when no variant matches.
+export const findVariantByCode = async (code) => {
+  const trimmed = String(code || '').trim();
+  if (!trimmed) return null;
+  const upper = trimmed.toUpperCase();
+  const prefix = trimmed.split('-')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const candidates = await Product.find({
+    sku: { $regex: `^${prefix}`, $options: 'i' },
+  }).limit(50);
+
+  for (const product of candidates) {
+    for (const color of product.colors || []) {
+      const colorName = typeof color === 'string' ? color : color?.name || '';
+      for (const size of colorSizeVariants(color)) {
+        const codes = [
+          size.barcode,
+          size.sku,
+          variantCodeFor(product.sku, colorName, size.name),
+        ].filter(Boolean).map((v) => String(v).toUpperCase());
+        if (codes.includes(upper)) {
+          return { product, colorName, sizeName: size.name, barcode: codes[0] || upper };
+        }
+      }
+    }
+  }
+  return null;
 };
 
 export const getProducts = async (req, res) => {
@@ -272,14 +452,34 @@ export const getProduct = async (req, res) => {
   }
 };
 
-// Scan-to-product lookup: printed barcodes encode the SKU (Code 128), so a
-// scanned code matches sku first, then an optional barcode field, then the
-// product id (labels printed before SKUs existed encode the id).
+// Scan-to-product lookup: variant barcodes encode the exact colour x size
+// (resolved first, so scanning a variant label adds THAT variant at the
+// counter); product-level labels fall back to sku, then an optional barcode
+// field, then the product id (labels printed before SKUs existed encode the
+// id). The related variant rides along as `variant: { color, size, barcode,
+// stock }` / `variantStock` so callers can show + deduct the exact variant.
 export const getProductByBarcode = async (req, res) => {
   try {
     const code = String(req.params.code || '').trim();
     if (!code) {
       return res.status(400).json({ message: 'Barcode code is required' });
+    }
+
+    const variantHit = await findVariantByCode(code);
+    if (variantHit) {
+      const { product, colorName, sizeName, barcode } = variantHit;
+      const size = findSizeVariant(product, colorName, sizeName);
+      return res.json({
+        ...product,
+        variant: {
+          color: colorName,
+          size: sizeName,
+          barcode,
+          sku: size?.sku || barcode,
+          stock: availableStockForVariant(product, colorName, sizeName),
+        },
+        variantStock: availableStockForVariant(product, colorName, sizeName),
+      });
     }
 
     const escaped = code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -692,12 +892,13 @@ export const bulkDeleteProducts = async (req, res) => {
 };
 
 // Audited stock-only adjustment used by the Inventory page quick +/- buttons.
-// With `color` set, the adjustment applies to THAT colour's own quantity
-// (and the product-level stock is re-summed); without it, the shared
-// product-level stock is adjusted as before (legacy single quantity).
+// With `color`+`size` set, the adjustment applies to THAT exact variant
+// (and colour/product totals are re-summed); with only `color`, to that
+// colour's own quantity; without either, the shared product-level stock is
+// adjusted as before (legacy single quantity).
 export const adjustProductStock = async (req, res) => {
   try {
-    const { delta, stock, color, reason = '' } = req.body || {};
+    const { delta, stock, color, size, reason = '' } = req.body || {};
     const product = await Product.findById(req.params.id);
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
@@ -705,10 +906,42 @@ export const adjustProductStock = async (req, res) => {
 
     const before = Number(product.stock) || 0;
     const colorName = color !== undefined && color !== null && String(color).trim() ? String(color).trim() : null;
+    const sizeName = size !== undefined && size !== null && String(size).trim() ? String(size).trim() : null;
     let colors = Array.isArray(product.colors) ? product.colors.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : product.colors;
     let auditColor = null;
 
-    if (colorName) {
+    if (colorName && sizeName) {
+      const idx = (colors || []).findIndex(
+        (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
+      );
+      if (idx < 0) {
+        return res.status(400).json({ message: `Colour not found for this product: ${colorName}` });
+      }
+      const variant = typeof colors[idx] === 'string' ? { name: colors[idx] } : colors[idx];
+      const sizes = Array.isArray(variant.sizes) ? variant.sizes.map((s) => (s && typeof s === 'object' ? { ...s } : s)) : [];
+      const sIdx = sizes.findIndex((s) => (typeof s === 'string' ? s : s?.name || '') === sizeName);
+      if (sIdx < 0) {
+        return res.status(400).json({ message: `Size not found for colour ${colorName}: ${sizeName}` });
+      }
+      const sizeEntry = typeof sizes[sIdx] === 'string' ? { name: sizes[sIdx] } : sizes[sIdx];
+      const ownBefore = ownStockValue(sizeEntry.stock);
+      const base = ownBefore !== null ? ownBefore : 0;
+      let nextOwn;
+      if (stock !== undefined && stock !== null && stock !== '') {
+        nextOwn = Number(stock);
+      } else {
+        nextOwn = base + (Number(delta) || 0);
+      }
+      if (!Number.isFinite(nextOwn) || Math.floor(nextOwn) !== nextOwn || nextOwn < 0) {
+        return res.status(400).json({ message: 'Stock must be a whole number of 0 or more' });
+      }
+      sizeEntry.stock = nextOwn;
+      sizes[sIdx] = sizeEntry;
+      variant.sizes = sizes;
+      syncColorStockFromSizes(variant);
+      colors[idx] = variant;
+      auditColor = { color: variant.name, size: sizeEntry.name, from: ownBefore, to: nextOwn };
+    } else if (colorName) {
       const idx = (colors || []).findIndex(
         (c) => (typeof c === 'string' ? c : c?.name || '') === colorName
       );
@@ -822,7 +1055,13 @@ export const generateBarcode = async (req, res) => {
       return res.status(404).json({ message: 'Product not found' });
     }
 
-    const sku = product.sku || product._id.toString();
+    // Optional variant label: ?color=Black&size=M encodes that exact
+    // colour x size variant (unique barcode per variant).
+    const variantColor = req.query.color ? String(req.query.color).trim() : '';
+    const variantSize = req.query.size ? String(req.query.size).trim() : '';
+    const sku = variantColor && variantSize
+      ? variantBarcodeOf(product, variantColor, variantSize)
+      : product.sku || product._id.toString();
     // Code 128 works with the generated alphanumeric SKUs. Keep its payload
     // predictable so every printed label scans the same way.
     const format = 'code128';
@@ -876,19 +1115,26 @@ export const generateBulkBarcodes = async (req, res) => {
       dbProducts = await Product.find({ _id: { $in: ids } }).lean();
     }
 
-    // Build barcode data
-    const barcodeData = productList.map(item => {
+    // Build barcode data (variant-aware: an item with color+size prints that
+    // variant's unique code + name, e.g. "Bag — Black / M").
+    const barcodeData = productList.flatMap(item => {
+      const color = item.color ? String(item.color).trim() : '';
+      const size = item.size ? String(item.size).trim() : '';
       let sku = item.sku;
       let name = item.name || '';
       let price = item.price;
 
       if (item.id) {
-        const dbProduct = dbProducts.find(p => p._id.toString() === item.id);
+        const dbProduct = dbProducts.find(p => p._id.toString() === String(item.id));
         if (dbProduct) {
-          sku = dbProduct.sku || dbProduct._id.toString();
           name = dbProduct.name || name;
           price = dbProduct.price ?? price;
+          sku = color && size
+            ? variantBarcodeOf(dbProduct, color, size)
+            : dbProduct.sku || dbProduct._id.toString();
         }
+      } else if (color && size && sku) {
+        sku = variantCodeFor(sku, color, size);
       }
 
       sku = String(sku || item.id || '').trim();
@@ -897,8 +1143,11 @@ export const generateBulkBarcodes = async (req, res) => {
       }
 
       const quantity = Math.max(1, Math.min(parseInt(item.quantity) || 1, 100));
+      const variantLabel = color || size
+        ? [name, [color, size].filter(Boolean).join(' / ')].filter(Boolean).join(' — ')
+        : name;
 
-      return { sku, name, price, quantity };
+      return [{ sku, name: variantLabel, price, quantity, color, size }];
     });
 
     // Generate each distinct barcode once as an inline SVG (vector-crisp at print size).

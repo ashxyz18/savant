@@ -37,8 +37,148 @@ export const getLogoUrl = (logo) => {
 
 export const normalizeColor = (color) =>
   typeof color === 'string'
-    ? { name: color, hex: '', image: null, stock: null }
-    : { name: color?.name || '', hex: color?.hex || '', image: color?.image || null, stock: color?.stock ?? null };
+    ? { name: color, hex: '', image: null, stock: null, sizes: [] }
+    : {
+        name: color?.name || '',
+        hex: color?.hex || '',
+        image: color?.image || null,
+        stock: color?.stock ?? null,
+        sizes: Array.isArray(color?.sizes) ? color.sizes.map(normalizeSizeVariant) : [],
+      };
+
+// --- Per-colour size variants --------------------------------------------------
+// A colour may carry its OWN sizes: colors[i].sizes = [{ name, stock, sku,
+// barcode? }]. Each colour x size is then an independent inventory item with
+// a unique code (its barcode): <productSKU>-<colour>-<size>. Mirrors the
+// backend helpers in productController.js (variantCodeFor etc.).
+
+export const normalizeSizeVariant = (size) =>
+  typeof size === 'string'
+    ? { name: size, stock: null, sku: '', barcode: '' }
+    : {
+        name: size?.name || '',
+        stock: size?.stock ?? null,
+        sku: size?.sku || '',
+        barcode: size?.barcode || '',
+      };
+
+export const colorSizeVariants = (color) => normalizeColor(color).sizes.filter((s) => s.name);
+
+export const hasSizeVariants = (color) => colorSizeVariants(color).length > 0;
+
+export const sizeOwnStock = (size) => {
+  const s = normalizeSizeVariant(size);
+  if (s.stock === undefined || s.stock === null || s.stock === '') return null;
+  const n = Number(s.stock);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+};
+
+// Sum of a colour's per-size quantities (null = no sized quantities).
+export const colorSizesStockSum = (color) => {
+  const sizes = colorSizeVariants(color);
+  if (!sizes.length) return null;
+  let total = 0;
+  let any = false;
+  for (const s of sizes) {
+    const own = sizeOwnStock(s);
+    if (own !== null) { total += own; any = true; }
+  }
+  return any ? total : null;
+};
+
+// Effective own quantity of a colour: size sum when sized, else its `stock`.
+export const colorEffectiveStock = (color) => {
+  const fromSizes = colorSizesStockSum(color);
+  if (fromSizes !== null) return fromSizes;
+  return colorOwnStock(color);
+};
+
+const slugCodePart = (value) =>
+  String(value ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 16);
+
+// Unique code printed on a variant's barcode label.
+export const variantCodeFor = (productSku, colorName, sizeName) =>
+  [slugCodePart(productSku), slugCodePart(colorName), slugCodePart(sizeName)]
+    .filter(Boolean)
+    .join('-');
+
+// Exact variant object for (colour name/index, size name), or null.
+export const findSizeVariant = (product, colorNameOrIndex, sizeName) => {
+  if (!product || !sizeName) return null;
+  const variant =
+    typeof colorNameOrIndex === 'number'
+      ? product.colors?.[colorNameOrIndex]
+      : findColorVariant(product, colorNameOrIndex);
+  return colorSizeVariants(variant).find((s) => s.name === String(sizeName)) || null;
+};
+
+// Barcode payload for a variant: explicit barcode > variant SKU > generated
+// code > product SKU.
+export const variantBarcodeOf = (product, colorName, sizeName) => {
+  const size = findSizeVariant(product, colorName, sizeName);
+  if (size?.barcode) return size.barcode;
+  if (size?.sku) return size.sku;
+  const generated = variantCodeFor(product?.sku, colorName, sizeName);
+  return generated || product?.sku || product?._id || '';
+};
+
+// Available quantity for an exact colour x size variant (falls back to the
+// colour total, then the shared product stock, for legacy products).
+export const availableStockForVariant = (product, colorNameOrIndex, sizeName) => {
+  if (!product) return 0;
+  const size = findSizeVariant(product, colorNameOrIndex, sizeName);
+  const sizeStock = sizeOwnStock(size);
+  if (sizeStock !== null) return sizeStock;
+  const variant =
+    typeof colorNameOrIndex === 'number'
+      ? product.colors?.[colorNameOrIndex]
+      : findColorVariant(product, colorNameOrIndex);
+  const eff = colorEffectiveStock(variant);
+  if (variant && eff !== null) return eff;
+  return availableStockForColor(product, colorNameOrIndex);
+};
+
+// Every inventory variant of a product: [{ color, size, barcode, sku, stock,
+// hasOwnStock }] — one entry per colour x size (or per colour when a colour
+// has no sizes, or one product-level entry when there are no colours).
+export const productVariants = (product) => {
+  if (!product) return [];
+  const out = [];
+  const colors = Array.isArray(product.colors) ? product.colors : [];
+  if (!colors.length) {
+    return [{ color: '', size: '', barcode: product.sku || product._id || '', sku: product.sku || '', stock: Number(product.stock) || 0, hasOwnStock: true }];
+  }
+  for (const c of colors) {
+    const colorName = colorNameOf(c);
+    const sizes = colorSizeVariants(c);
+    if (sizes.length) {
+      for (const s of sizes) {
+        out.push({
+          color: colorName,
+          size: s.name,
+          barcode: variantBarcodeOf(product, colorName, s.name),
+          sku: s.sku || variantBarcodeOf(product, colorName, s.name),
+          stock: availableStockForVariant(product, colorName, s.name),
+          hasOwnStock: sizeOwnStock(s) !== null,
+        });
+      }
+    } else {
+      out.push({
+        color: colorName,
+        size: '',
+        barcode: product.sku || product._id || '',
+        sku: product.sku || '',
+        stock: availableStockForColor(product, colorName),
+        hasOwnStock: colorOwnStock(c) !== null,
+      });
+    }
+  }
+  return out;
+};
 
 export const colorNameOf = (color) => normalizeColor(color).name;
 
@@ -80,17 +220,18 @@ export const colorOwnStock = (color) => {
 export const hasPerColorStock = (product) =>
   Array.isArray(product?.colors) && product.colors.some((c) => colorOwnStock(c) !== null);
 
-// Available quantity for a colour name (or index): its own quantity when it
-// has one, otherwise the shared product-level stock.
+// Available quantity for a colour name (or index): its effective quantity
+// when it has one (size sum for sized colours, else its own `stock`),
+// otherwise the shared product-level stock.
 export const availableStockForColor = (product, colorNameOrIndex) => {
   if (!product) return 0;
   if (typeof colorNameOrIndex === 'number') {
-    return colorOwnStock(product.colors?.[colorNameOrIndex]) ?? (Number(product.stock) || 0);
+    return colorEffectiveStock(product.colors?.[colorNameOrIndex]) ?? (Number(product.stock) || 0);
   }
   if (colorNameOrIndex && Array.isArray(product.colors)) {
     const wanted = String(colorNameOrIndex).trim().toLowerCase();
     const variant = product.colors.find((c) => colorNameOf(c).trim().toLowerCase() === wanted);
-    const own = colorOwnStock(variant);
+    const own = colorEffectiveStock(variant);
     if (own !== null) return own;
   }
   return Number(product.stock) || 0;

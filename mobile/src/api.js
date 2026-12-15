@@ -87,6 +87,10 @@ export const api = {
   adjustStock: (id, stock) =>
     request(`/products/${id}/stock`, { method: 'PATCH', body: { stock: Math.max(0, Math.floor(Number(stock) || 0)), reason: 'Mobile inventory adjust' } }),
 
+  // Variant-aware adjust: { delta, color?, size? } — hits that exact
+  // colour x size inventory item (or the colour / product total).
+  adjustVariantStock: (id, body) => request(`/products/${id}/stock`, { method: 'PATCH', body }),
+
   // Orders (admin)
   getOrders: (params = {}) => request(`/orders${qs(params)}`),
   getOrder: (id) => request(`/orders/${id}`),
@@ -101,7 +105,13 @@ export const api = {
   getNotificationSummary: () => request('/notifications/summary'),
   getAuditLogs: (params = {}) => request(`/audit-logs${qs(params)}`),
 
-  barcodeUrl: (id) => `${BASE_URL}/products/${id}/barcode`,
+  barcodeUrl: (id, variant = null) => {
+    const base = `${BASE_URL}/products/${id}/barcode`;
+    if (variant?.color && variant?.size) {
+      return `${base}?color=${encodeURIComponent(variant.color)}&size=${encodeURIComponent(variant.size)}`;
+    }
+    return base;
+  },
   getProductByBarcode: (code) => request(`/products/barcode/${encodeURIComponent(code)}`),
 
   // Offline shop sales (Sell Generator) — creating deducts website stock,
@@ -118,3 +128,103 @@ export const formatBDT = (v) => {
 };
 
 export const CATEGORIES = ['men', 'women', 'dresses', 'fragrances', 'backpacks', 'new', 'popular', 'sale', 'featured'];
+
+// --- Per-colour size variants (mirror of the web/backend helpers) ------------
+// Each colour may carry its own sizes [{name, stock, sku, barcode?}]; every
+// colour x size is an independent inventory item with a unique barcode code
+// <productSKU>-<colour>-<size>.
+const codePart = (v) =>
+  String(v ?? '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 16);
+
+export const colorNameOf = (c) => (typeof c === 'string' ? c : c?.name || '');
+
+export const colorSizeVariants = (c) =>
+  (Array.isArray(c?.sizes) ? c.sizes : [])
+    .map((s) =>
+      typeof s === 'string'
+        ? { name: s, stock: null, sku: '', barcode: '' }
+        : { name: s?.name || '', stock: s?.stock ?? null, sku: s?.sku || '', barcode: s?.barcode || '' }
+    )
+    .filter((s) => s.name);
+
+const ownStock = (v) => {
+  if (v === undefined || v === null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.max(0, Math.floor(n)) : null;
+};
+
+export const variantCodeFor = (productSku, colorName, sizeName) =>
+  [codePart(productSku), codePart(colorName), codePart(sizeName)].filter(Boolean).join('-');
+
+export const findColorVariant = (product, colorName) => {
+  if (!product || !Array.isArray(product.colors) || !colorName) return null;
+  return product.colors.find((c) => colorNameOf(c) === colorName) || null;
+};
+
+export const findSizeVariant = (product, colorName, sizeName) => {
+  if (!sizeName) return null;
+  const color = findColorVariant(product, colorName);
+  return colorSizeVariants(color).find((s) => s.name === String(sizeName)) || null;
+};
+
+export const variantBarcodeOf = (product, colorName, sizeName) => {
+  const size = findSizeVariant(product, colorName, sizeName);
+  if (size?.barcode) return size.barcode;
+  if (size?.sku) return size.sku;
+  return variantCodeFor(product?.sku, colorName, sizeName) || product?.sku || product?._id || '';
+};
+
+export const availableStockForVariant = (product, colorName, sizeName) => {
+  if (!product) return 0;
+  const size = ownStock(findSizeVariant(product, colorName, sizeName)?.stock);
+  if (size !== null) return size;
+  const color = findColorVariant(product, colorName);
+  if (color) {
+    const sized = colorSizeVariants(color);
+    const sum = sized.length
+      ? sized.reduce((acc, s) => acc + (ownStock(s.stock) ?? 0), 0)
+      : null;
+    const hasSizedQty = sized.some((s) => ownStock(s.stock) !== null);
+    if (hasSizedQty && sum !== null) return sum;
+    const own = ownStock(color?.stock);
+    if (own !== null) return own;
+  }
+  return Number(product.stock) || 0;
+};
+
+export const productVariants = (product) => {
+  if (!product) return [];
+  const colors = Array.isArray(product.colors) ? product.colors : [];
+  if (!colors.length) {
+    return [{ color: '', size: '', barcode: product.sku || product._id || '', sku: product.sku || '', stock: Number(product.stock) || 0 }];
+  }
+  const out = [];
+  for (const c of colors) {
+    const colorName = colorNameOf(c);
+    const sizes = colorSizeVariants(c);
+    if (sizes.length) {
+      for (const s of sizes) {
+        out.push({
+          color: colorName,
+          size: s.name,
+          barcode: variantBarcodeOf(product, colorName, s.name),
+          sku: s.sku || variantBarcodeOf(product, colorName, s.name),
+          stock: availableStockForVariant(product, colorName, s.name),
+        });
+      }
+    } else {
+      out.push({
+        color: colorName,
+        size: '',
+        barcode: product.sku || product._id || '',
+        sku: product.sku || '',
+        stock: availableStockForVariant(product, colorName, ''),
+      });
+    }
+  }
+  return out;
+};

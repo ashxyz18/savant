@@ -4,7 +4,7 @@ import {
   TouchableOpacity, RefreshControl, Alert, ActivityIndicator,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { api, formatBDT } from '../api';
+import { api, formatBDT, productVariants, availableStockForVariant } from '../api';
 import BottomBar from '../components/BottomBar';
 
 function stockBadge(stock) {
@@ -46,34 +46,84 @@ export default function InventoryScreen({ navigation }) {
     }
   };
 
+  // Exact-variant adjust: colour (+ size) routes to that inventory item.
+  const adjustVariant = async (product, variant, delta) => {
+    const before = availableStockForVariant(product, variant.color, variant.size);
+    const body = { delta, reason: 'Mobile inventory adjust' };
+    if (variant.color) body.color = variant.color;
+    if (variant.size) body.size = variant.size;
+    try {
+      const updated = await api.adjustVariantStock(product._id, body);
+      setItems((prev) => prev.map((p) => (p._id === product._id ? { ...p, ...updated } : p)));
+    } catch (e) {
+      Alert.alert('Stock update failed', e.message);
+    }
+    void before;
+  };
+
   const renderItem = ({ item }) => {
     const badge = stockBadge(item.stock || 0);
+    const variants = productVariants(item);
+    const hasVariants = variants.length > 1 || (variants[0] && (variants[0].color || variants[0].size));
     return (
       <View style={styles.card}>
-        <TouchableOpacity
-          style={styles.info}
-          onPress={() => navigation.navigate('ProductForm', { product: item })}
-          activeOpacity={0.8}
-        >
-          <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.meta} numberOfLines={1}>
-            {item.sku || '—'} · {formatBDT(item.price)} · {item.isActive ? 'LIVE' : 'OFF'}
-          </Text>
-          <Text style={[styles.badge, badge.style]}>{badge.text}</Text>
-        </TouchableOpacity>
+        <View style={styles.cardRow}>
+          <TouchableOpacity
+            style={styles.info}
+            onPress={() => navigation.navigate('ProductForm', { product: item })}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+            <Text style={styles.meta} numberOfLines={1}>
+              {item.sku || '—'} · {formatBDT(item.price)} · {item.isActive ? 'LIVE' : 'OFF'}
+            </Text>
+            <Text style={[styles.badge, badge.style]}>{badge.text}</Text>
+          </TouchableOpacity>
 
-        <View style={styles.controls}>
-          <TouchableOpacity style={styles.stepBtn} onPress={() => adjust(item, -1)} activeOpacity={0.8}>
-            <Text style={styles.stepText}>−</Text>
-          </TouchableOpacity>
-          <Text style={styles.stockNum}>{item.stock ?? 0}</Text>
-          <TouchableOpacity style={styles.stepBtn} onPress={() => adjust(item, 1)} activeOpacity={0.8}>
-            <Text style={styles.stepText}>＋</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.barcodeBtn} onPress={() => navigation.navigate('Barcode', { product: item })}>
-            <Text style={styles.barcodeBtnText}>▥</Text>
-          </TouchableOpacity>
+          <View style={styles.controls}>
+            <TouchableOpacity style={styles.stepBtn} onPress={() => adjust(item, -1)} activeOpacity={0.8}>
+              <Text style={styles.stepText}>−</Text>
+            </TouchableOpacity>
+            <Text style={styles.stockNum}>{item.stock ?? 0}</Text>
+            <TouchableOpacity style={styles.stepBtn} onPress={() => adjust(item, 1)} activeOpacity={0.8}>
+              <Text style={styles.stepText}>＋</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.barcodeBtn} onPress={() => navigation.navigate('Barcode', { product: item })}>
+              <Text style={styles.barcodeBtnText}>▥</Text>
+            </TouchableOpacity>
+          </View>
         </View>
+
+        {hasVariants && (
+          <View style={styles.variantList}>
+            {variants.map((v, i) => {
+              const vLabel = [v.color, v.size].filter(Boolean).join(' / ') || 'Default';
+              const vBadge = stockBadge(v.stock || 0);
+              return (
+                <View key={`${vLabel}-${i}`} style={styles.variantRow}>
+                  <View style={styles.variantInfo}>
+                    <Text style={styles.variantName} numberOfLines={1}>{vLabel}</Text>
+                    <Text style={styles.variantSku} numberOfLines={1}>{v.barcode}</Text>
+                  </View>
+                  <Text style={[styles.badge, vBadge.style]}>{vBadge.text}</Text>
+                  <TouchableOpacity style={styles.vStepBtn} onPress={() => adjustVariant(item, v, -1)} disabled={v.stock <= 0} activeOpacity={0.8}>
+                    <Text style={styles.stepText}>−</Text>
+                  </TouchableOpacity>
+                  <Text style={styles.vStockNum}>{v.stock ?? 0}</Text>
+                  <TouchableOpacity style={styles.vStepBtn} onPress={() => adjustVariant(item, v, 1)} activeOpacity={0.8}>
+                    <Text style={styles.stepText}>＋</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.vBarcodeBtn}
+                    onPress={() => navigation.navigate('Barcode', { product: item, variant: { color: v.color, size: v.size } })}
+                  >
+                    <Text style={styles.barcodeBtnText}>▥</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        )}
       </View>
     );
   };
@@ -129,9 +179,21 @@ const styles = StyleSheet.create({
   list: { padding: 14, paddingBottom: 30, gap: 10 },
   empty: { color: '#a8899b', textAlign: 'center', marginTop: 40 },
   card: {
-    flexDirection: 'row', backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230',
-    borderRadius: 16, padding: 12, alignItems: 'center',
+    backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230',
+    borderRadius: 16, padding: 12,
   },
+  cardRow: { flexDirection: 'row', alignItems: 'center' },
+  variantList: { marginTop: 10, borderTopWidth: 1, borderTopColor: '#3a2230', paddingTop: 10, gap: 8 },
+  variantRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  variantInfo: { flex: 1, minWidth: 0 },
+  variantName: { color: '#f4ece0', fontWeight: '700', fontSize: 13 },
+  variantSku: { color: '#a8899b', fontSize: 10, fontFamily: 'monospace', marginTop: 1 },
+  vStepBtn: {
+    width: 30, height: 30, borderRadius: 15, backgroundColor: '#2e1622',
+    borderWidth: 1, borderColor: '#4a2b3d', justifyContent: 'center', alignItems: 'center',
+  },
+  vStockNum: { color: '#f4ece0', fontSize: 15, fontWeight: '800', minWidth: 28, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  vBarcodeBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#7B1E3B', justifyContent: 'center', alignItems: 'center' },
   info: { flex: 1, minWidth: 0 },
   name: { color: '#f4ece0', fontWeight: '700', fontSize: 15 },
   meta: { color: '#a8899b', fontSize: 12, marginTop: 2 },

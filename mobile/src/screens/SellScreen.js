@@ -4,7 +4,7 @@ import {
   TouchableOpacity, RefreshControl, Alert, ActivityIndicator, Image, Modal,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { api, formatBDT } from '../api';
+import { api, formatBDT, availableStockForVariant, productVariants } from '../api';
 import BottomBar from '../components/BottomBar';
 
 // Loads expo-camera lazily, only when the scanner opens, so a camera-module
@@ -76,7 +76,8 @@ export default function SellScreen({ navigation }) {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
 
-  // cart: { [productId]: { product, quantity } }
+  // cart: { [variantKey]: { product, color, size, quantity } } keyed by
+  // `${productId}|${color}|${size}` so each variant is its own bill line.
   const [cart, setCart] = useState({});
   const [discount, setDiscount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
@@ -145,14 +146,28 @@ export default function SellScreen({ navigation }) {
   const discountAmount = Math.min(Math.max(Number(discount) || 0, 0), subtotal);
   const total = subtotal - discountAmount;
 
-  const addToCart = (product) => {
+  const addVariantToCart = (product, color = '', size = '') => {
+    const key = `${product._id}|${color || ''}|${size || ''}`;
+    const max = availableStockForVariant(product, color, size);
+    if (max <= 0) {
+      setScanFeedback(`${product.name}${color || size ? ` (${[color, size].filter(Boolean).join(' / ')})` : ''} is out of stock`);
+      return false;
+    }
     setCart((prev) => {
-      const quantity = Math.min((prev[product._id]?.quantity || 0) + 1, Number(product.stock) || 0);
-      return { ...prev, [product._id]: { product, quantity: Math.max(quantity, 1) } };
+      const quantity = Math.min((prev[key]?.quantity || 0) + 1, max);
+      return { ...prev, [key]: { product, color, size, quantity: Math.max(quantity, 1) } };
     });
+    return true;
   };
 
-  // Look a scanned code (camera or HID scanner) up and add it to the bill.
+  const addToCart = (product) => {
+    const first = productVariants(product).find((v) => v.stock > 0);
+    if (first) addVariantToCart(product, first.color, first.size);
+    else addVariantToCart(product);
+  };
+
+  // Look a scanned code (camera or HID scanner) up and add that EXACT
+  // variant to the bill (variant barcodes resolve colour x size).
   const handleScanCode = async (rawCode) => {
     const code = String(rawCode || '').trim();
     if (!code || scanBusyRef.current) return;
@@ -162,12 +177,16 @@ export default function SellScreen({ navigation }) {
     scanBusyRef.current = true;
     try {
       const product = await api.getProductByBarcode(code);
-      if (Number(product.stock) <= 0) {
-        setScanFeedback(`${product.name} is out of stock`);
+      const hit = product.variant;
+      const color = hit?.color || '';
+      const size = hit?.size || '';
+      const avail = hit ? Number(hit.stock) : Number(product.stock) || 0;
+      if (avail <= 0) {
+        setScanFeedback(`${product.name}${color || size ? ` (${[color, size].filter(Boolean).join(' / ')})` : ''} is out of stock`);
         return;
       }
-      addToCart(product);
-      setScanFeedback(`${product.name} added to bill`);
+      if (!addVariantToCart(product, color, size)) return;
+      setScanFeedback(`${product.name}${color || size ? ` (${[color, size].filter(Boolean).join(' / ')})` : ''} added to bill`);
     } catch (e) {
       setScanFeedback(e.message || 'No product found for that barcode');
     } finally {
@@ -193,7 +212,8 @@ export default function SellScreen({ navigation }) {
   };
 
   const updateQuantity = (id, quantity) => {
-    const max = Number(cart[id]?.product.stock) || 0;
+    const line = cart[id];
+    const max = line ? availableStockForVariant(line.product, line.color, line.size) : 0;
     const qty = Math.floor(Number(quantity));
     if (!Number.isFinite(qty) || qty < 1) {
       setCart((prev) => {
@@ -214,7 +234,7 @@ export default function SellScreen({ navigation }) {
     try {
       setSubmitting(true);
       const sale = await api.createSale({
-        items: cartLines.map((l) => ({ product: l.product._id, quantity: l.quantity })),
+        items: cartLines.map((l) => ({ product: l.product._id, color: l.color || '', size: l.size || '', quantity: l.quantity })),
         discount: discountAmount,
         paymentMethod,
         customer: { name: customerName.trim(), phone: customerPhone.trim() },
@@ -285,8 +305,8 @@ export default function SellScreen({ navigation }) {
               </TouchableOpacity>
             </View>
             {(lastSale.items || []).map((item) => (
-              <Text key={item.product} style={styles.successItem}>
-                {item.name} ×{item.quantity} · {item.remainingStock} left
+              <Text key={`${item.product}-${item.color || ''}-${item.size || ''}`} style={styles.successItem}>
+                {item.name}{[item.color, item.size].filter(Boolean).length ? ` (${[item.color, item.size].filter(Boolean).join(' / ')})` : ''} ×{item.quantity} · {item.remainingStock} left
                 {item.removedFromStore ? ' · Removed from website' : ''}
               </Text>
             ))}
@@ -328,26 +348,51 @@ export default function SellScreen({ navigation }) {
           <Text style={styles.muted}>No in-stock products found.</Text>
         ) : (
           results.map((product) => {
-            const inCart = cart[product._id];
+            const inCartQty = cartLines
+              .filter((l) => l.product._id === product._id)
+              .reduce((sum, l) => sum + l.quantity, 0);
+            const variants = productVariants(product);
             return (
-              <View key={product._id} style={[styles.productRow, inCart ? styles.productRowActive : null]}>
-                <View style={styles.thumb}>
-                  {product.images?.[0] ? (
-                    <Image source={{ uri: product.images[0] }} style={styles.thumbImg} resizeMode="cover" />
-                  ) : (
-                    <Text style={styles.thumbLetter}>{(product.name || 'S').charAt(0)}</Text>
-                  )}
+              <View key={product._id} style={[styles.productRow, inCartQty > 0 ? styles.productRowActive : null]}>
+                <View style={styles.productRowMain}>
+                  <View style={styles.thumb}>
+                    {product.images?.[0] ? (
+                      <Image source={{ uri: product.images[0] }} style={styles.thumbImg} resizeMode="cover" />
+                    ) : (
+                      <Text style={styles.thumbLetter}>{(product.name || 'S').charAt(0)}</Text>
+                    )}
+                  </View>
+                  <View style={styles.productInfo}>
+                    <Text style={styles.productName} numberOfLines={1}>{product.name}</Text>
+                    <Text style={styles.productMeta} numberOfLines={1}>
+                      {product.sku || '—'} · stock {product.stock ?? 0}
+                    </Text>
+                    <Text style={styles.productPrice}>{formatBDT(product.price)}</Text>
+                  </View>
+                  <TouchableOpacity style={styles.addBtn} onPress={() => addToCart(product)} activeOpacity={0.8}>
+                    <Text style={styles.addBtnText}>Add{inCartQty > 0 ? ` ×${inCartQty}` : ''}</Text>
+                  </TouchableOpacity>
                 </View>
-                <View style={styles.productInfo}>
-                  <Text style={styles.productName} numberOfLines={1}>{product.name}</Text>
-                  <Text style={styles.productMeta} numberOfLines={1}>
-                    {product.sku || '—'} · stock {product.stock ?? 0}
-                  </Text>
-                  <Text style={styles.productPrice}>{formatBDT(product.price)}</Text>
-                </View>
-                <TouchableOpacity style={styles.addBtn} onPress={() => addToCart(product)} activeOpacity={0.8}>
-                  <Text style={styles.addBtnText}>Add{inCart ? ` ×${inCart.quantity}` : ''}</Text>
-                </TouchableOpacity>
+                {variants.length > 1 && (
+                  <View style={styles.variantChips}>
+                    <Text style={styles.variantChipsHint}>Variants (tap to add exact one):</Text>
+                    <View style={styles.variantChipsRow}>
+                      {variants.map((v) => (
+                        <TouchableOpacity
+                          key={`${v.color}-${v.size}`}
+                          style={[styles.variantChip, v.stock <= 0 ? styles.variantChipOut : null]}
+                          disabled={v.stock <= 0}
+                          onPress={() => addVariantToCart(product, v.color, v.size)}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={styles.variantChipText}>
+                            {[v.color, v.size].filter(Boolean).join(' / ')} · {v.stock}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </View>
+                )}
               </View>
             );
           })
@@ -357,24 +402,29 @@ export default function SellScreen({ navigation }) {
         {cartLines.length === 0 ? (
           <Text style={styles.muted}>No items yet — tap Add on a product above.</Text>
         ) : (
-          cartLines.map((line) => (
-            <View key={line.product._id} style={styles.billLine}>
+          cartLines.map((line) => {
+            const lineKey = `${line.product._id}|${line.color || ''}|${line.size || ''}`;
+            const variantLabel = [line.color, line.size].filter(Boolean).join(' / ');
+            const avail = availableStockForVariant(line.product, line.color, line.size);
+            return (
+            <View key={lineKey} style={styles.billLine}>
               <View style={styles.billInfo}>
-                <Text style={styles.billName} numberOfLines={1}>{line.product.name}</Text>
-                <Text style={styles.billMeta}>{formatBDT(line.product.price)} each</Text>
+                <Text style={styles.billName} numberOfLines={1}>{line.product.name}{variantLabel ? ` · ${variantLabel}` : ''}</Text>
+                <Text style={styles.billMeta}>{formatBDT(line.product.price)} each · {avail} in stock</Text>
               </View>
               <View style={styles.stepper}>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => updateQuantity(line.product._id, line.quantity - 1)}>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => updateQuantity(lineKey, line.quantity - 1)}>
                   <Text style={styles.stepText}>−</Text>
                 </TouchableOpacity>
                 <Text style={styles.qtyText}>{line.quantity}</Text>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => updateQuantity(line.product._id, line.quantity + 1)}>
+                <TouchableOpacity style={styles.stepBtn} onPress={() => updateQuantity(lineKey, line.quantity + 1)}>
                   <Text style={styles.stepText}>＋</Text>
                 </TouchableOpacity>
               </View>
               <Text style={styles.lineTotal}>{formatBDT((Number(line.product.price) || 0) * line.quantity)}</Text>
             </View>
-          ))
+            );
+          })
         )}
 
         <Text style={styles.label}>Payment method</Text>
@@ -540,9 +590,16 @@ const styles = StyleSheet.create({
   doneBtn: { backgroundColor: '#2e1622', borderWidth: 1, borderColor: '#4a2b3d', borderRadius: 12, marginHorizontal: 18, marginBottom: 26, paddingVertical: 13, alignItems: 'center' },
   doneBtnText: { color: '#f4ece0', fontWeight: '800' },
   productRow: {
-    flexDirection: 'row', backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230',
-    borderRadius: 16, padding: 10, alignItems: 'center', marginTop: 10,
+    backgroundColor: '#241019', borderWidth: 1, borderColor: '#3a2230',
+    borderRadius: 16, padding: 10, marginTop: 10,
   },
+  productRowMain: { flexDirection: 'row', alignItems: 'center' },
+  variantChips: { marginTop: 8, paddingLeft: 58 },
+  variantChipsHint: { color: '#7a5f6e', fontSize: 11, marginBottom: 6 },
+  variantChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  variantChip: { backgroundColor: '#2e1622', borderWidth: 1, borderColor: '#4a2b3d', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  variantChipOut: { opacity: 0.45 },
+  variantChipText: { color: '#f4ece0', fontSize: 11, fontWeight: '700' },
   productRowActive: { borderColor: '#7B1E3B' },
   thumb: { width: 48, height: 48, borderRadius: 10, backgroundColor: '#2e1622', justifyContent: 'center', alignItems: 'center', overflow: 'hidden', marginRight: 12 },
   thumbImg: { width: '100%', height: '100%' },

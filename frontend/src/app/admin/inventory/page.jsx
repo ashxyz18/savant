@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import { primaryImageOf, colorOwnStock, availableStockForColor } from '../../../lib/image';
+import { primaryImageOf, availableStockForColor, availableStockForVariant, colorSizeVariants, productVariants } from '../../../lib/image';
 import { printBarcodeLabel } from '../../../lib/barcode';
 import { SkeletonRows } from '../../../components/admin/Skeleton';
 import { 
@@ -123,12 +123,19 @@ export default function AdminInventoryPage() {
     return styles[cat] || 'bg-neutral-500/20 text-neutral-400';
   };
 
-  const adjustStock = async (product, change, color = null) => {
+  // Variant-aware stock adjust: pass color (+ size) to hit that exact
+  // colour / colour x size inventory item; omit both for the product total.
+  const adjustStock = async (product, change, color = null, size = null) => {
     try {
       const payload = { delta: change, reason: 'Inventory quick adjust' };
       if (color) payload.color = color;
+      if (size) payload.size = size;
       const updated = await api.adjustProductStock(product._id, payload);
-      const label = color ? `${color}: ${availableStockForColor(updated, color)}` : `${updated.stock}`;
+      const label = size
+        ? `${color} / ${size}: ${availableStockForVariant(updated, color, size)}`
+        : color
+          ? `${color}: ${availableStockForColor(updated, color)}`
+          : `${updated.stock}`;
       toast.success(`Stock updated to ${label}`);
       loadInventory();
     } catch (error) {
@@ -191,9 +198,14 @@ export default function AdminInventoryPage() {
   };
 
   const handleBulkPrint = async () => {
-    const items = Object.entries(selectedProducts).map(([id, quantity]) => {
+    // Selection keys are either a product id (old behaviour) or a variant
+    // key `${productId}|${color}|${size}` when a variant row was ticked —
+    // each variant prints its own unique barcode.
+    const items = Object.entries(selectedProducts).flatMap(([key, quantity]) => {
+      const [id, color, size] = key.split('|');
       const product = products.find(p => p._id === id);
-      return { id, sku: product?.sku, name: product?.name, price: product?.price, quantity };
+      if (!product) return [];
+      return [{ id, sku: product.sku, name: product.name, price: product.price, quantity, color: color || undefined, size: size || undefined }];
     });
     if (items.length === 0) {
       toast.error('No products selected');
@@ -201,24 +213,7 @@ export default function AdminInventoryPage() {
     }
     setBulkPrintLoading(true);
     try {
-      const response = await fetch(`${api.baseUrl}/products/barcodes/bulk`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...api.getHeaders() },
-        body: JSON.stringify({ products: items }),
-      });
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.message || 'Failed to generate barcodes');
-      }
-      const html = await response.text();
-      if (!html.includes('<svg') || !html.includes('class="sheet"')) {
-        throw new Error('Backend returned invalid barcode sheet - please redeploy the backend');
-      }
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) throw new Error('Allow pop-ups for this site to print barcodes');
-      printWindow.document.write(html);
-      printWindow.document.close();
-      printWindow.focus();
+      await api.printBulkBarcodes(items);
       setShowBulkPrint(false);
       setSelectedProducts({});
       toast.success('Bulk barcodes generated');
@@ -449,18 +444,45 @@ export default function AdminInventoryPage() {
                               </button>
                             </div>
                           </div>
-                          {(product.colors || []).filter((c) => colorOwnStock(c) !== null).length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {(product.colors || []).filter((c) => colorOwnStock(c) !== null).map((c, ci) => {
-                                const cName = typeof c === 'object' ? c.name : c;
-                                const cStock = colorOwnStock(c);
+                          {/* Every colour x size variant is its own inventory
+                              item: own stock + own barcode, adjustable here. */}
+                          {productVariants(product).length > 0 && (
+                            <div className="flex flex-col gap-1.5 min-w-[220px]">
+                              {productVariants(product).map((v, vi) => {
+                                const vStock = v.stock;
+                                const vLabel = [v.color, v.size].filter(Boolean).join(' / ') || 'Default';
+                                const variantKey = `${product._id}|${v.color}|${v.size}`;
+                                const vSelected = !!selectedProducts[variantKey];
                                 return (
-                                  <span key={`${cName}-${ci}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-neutral-800 border border-neutral-700 text-xs text-neutral-300">
-                                    <span className="text-neutral-400">{cName}:</span>
-                                    <span className={`font-bold ${cStock === 0 ? 'text-red-400' : cStock <= 10 ? 'text-yellow-400' : 'text-white'}`}>{cStock}</span>
-                                    <button type="button" onClick={() => adjustStock(product, -1, cName)} disabled={cStock <= 0} className="p-0.5 text-neutral-400 hover:text-red-400 disabled:opacity-30" title={`Decrease ${cName} stock`}><Minus size={12} /></button>
-                                    <button type="button" onClick={() => adjustStock(product, 1, cName)} className="p-0.5 text-neutral-400 hover:text-green-400" title={`Increase ${cName} stock`}><Plus size={12} /></button>
-                                  </span>
+                                  <div key={`${vLabel}-${vi}`} className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-xs ${vSelected ? 'bg-primary-500/10 border-primary-500/50' : 'bg-neutral-800/70 border-neutral-700'}`}>
+                                    <input
+                                      type="checkbox"
+                                      checked={vSelected}
+                                      onChange={() => toggleProductSelection(variantKey)}
+                                      className="w-3.5 h-3.5 rounded border-neutral-600 bg-neutral-800 text-primary-500 focus:ring-primary-500 cursor-pointer flex-shrink-0"
+                                      title="Select this variant for bulk barcode printing"
+                                    />
+                                    <span
+                                      className="px-1.5 py-0.5 rounded bg-neutral-900 border border-neutral-700 text-neutral-300 text-[10px] font-semibold whitespace-nowrap"
+                                      title={v.color ? `${v.color}${v.size ? ` / ${v.size}` : ''}` : 'No colour/size'}
+                                    >
+                                      {vLabel}
+                                    </span>
+                                    <span className="font-mono text-[10px] text-neutral-500 truncate max-w-[130px]" title={v.barcode}>{v.barcode}</span>
+                                    <span className={`font-bold ml-auto ${vStock === 0 ? 'text-red-400' : vStock <= 10 ? 'text-yellow-400' : 'text-white'}`}>{vStock}</span>
+                                    <button type="button" onClick={() => adjustStock(product, -1, v.color || null, v.size || null)} disabled={vStock <= 0} className="p-0.5 text-neutral-400 hover:text-red-400 disabled:opacity-30" title={`Decrease ${vLabel} stock`}><Minus size={12} /></button>
+                                    <button type="button" onClick={() => adjustStock(product, 1, v.color || null, v.size || null)} className="p-0.5 text-neutral-400 hover:text-green-400" title={`Increase ${vLabel} stock`}><Plus size={12} /></button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        if (!printBarcodeLabel(product, v.color && v.size ? { color: v.color, size: v.size } : null)) toast.error('Allow pop-ups to print a barcode label');
+                                      }}
+                                      className="p-0.5 text-neutral-400 hover:text-blue-400"
+                                      title={`Print barcode for ${vLabel}`}
+                                    >
+                                      <Printer size={12} />
+                                    </button>
+                                  </div>
                                 );
                               })}
                             </div>
