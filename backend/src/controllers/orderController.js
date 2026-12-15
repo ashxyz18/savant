@@ -1,5 +1,6 @@
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import User from '../models/User.js';
 import { initiateSSLCOMMERZ } from '../lib/sslcommerz.js';
 import { createNotification, notifyLowStock, getLowStockThreshold } from '../utils/notify.js';
 import { findValidCoupon, incrementCouponUsage } from './couponController.js';
@@ -172,6 +173,7 @@ export const getOrders = async (req, res) => {
         { 'shippingAddress.firstName': { $regex: search, $options: 'i' } },
         { 'shippingAddress.lastName': { $regex: search, $options: 'i' } },
         { 'shippingAddress.email': { $regex: search, $options: 'i' } },
+        { 'shippingAddress.phone': { $regex: search, $options: 'i' } },
         { 'items.name': { $regex: search, $options: 'i' } },
       ];
     }
@@ -315,6 +317,13 @@ export const createOrder = async (req, res) => {
     const orderNumber = `ROSEO-${String(orderCount + 1).padStart(6, '0')}`;
     const tran_id = `TXN-${Date.now()}-${orderCount + 1}`;
     const currency = 'BDT';
+
+    // Keep the account's phone in sync with the number used at checkout so it
+    // shows on the customer profile too (admin Customers page). Fire-and-
+    // forget: failure here must never fail the order.
+    if (req.user?._id && !req.user.phone && shippingAddress.phone) {
+      User.findByIdAndUpdate(req.user._id, { phone: shippingAddress.phone }).catch(() => {});
+    }
 
     const order = await Order.create({
       orderNumber,
@@ -639,6 +648,7 @@ export const exportOrdersCsv = async (req, res) => {
         { 'shippingAddress.firstName': { $regex: search, $options: 'i' } },
         { 'shippingAddress.lastName': { $regex: search, $options: 'i' } },
         { 'shippingAddress.email': { $regex: search, $options: 'i' } },
+        { 'shippingAddress.phone': { $regex: search, $options: 'i' } },
         { 'items.name': { $regex: search, $options: 'i' } },
       ];
     }

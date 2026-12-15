@@ -343,7 +343,7 @@ export default function AdminOrdersPage() {
       <div className="flex flex-col sm:flex-row gap-4">
         <SearchInput
           className="flex-1"
-          placeholder="Search by order #, name, or email..."
+          placeholder="Search by order #, name, email, or phone..."
           value={search}
           onChange={(v) => { setSearch(v); setPage(1); }}
         />
@@ -474,9 +474,19 @@ export default function AdminOrdersPage() {
                         <span className="text-white font-mono text-sm">{order.orderNumber}</span>
                       </td>
                       <td className="px-4 py-4">
-                        <div>
+                        <div className="max-w-[240px]">
                           <p className="text-white text-sm">{order.shippingAddress?.firstName} {order.shippingAddress?.lastName}</p>
-                          <p className="text-neutral-500 text-xs">{order.shippingAddress?.email}</p>
+                          <p className="text-neutral-500 text-xs truncate">{order.shippingAddress?.email}</p>
+                          {order.shippingAddress?.phone && (
+                            <a href={`tel:${String(order.shippingAddress.phone).replace(/[^\d+]/g, '')}`} className="text-neutral-400 hover:text-primary-400 text-xs transition-colors">
+                              {order.shippingAddress.phone}
+                            </a>
+                          )}
+                          {(order.shippingAddress?.address || order.shippingAddress?.city) && (
+                            <p className="text-neutral-500 text-xs line-clamp-2 mt-0.5" title={[order.shippingAddress?.address, order.shippingAddress?.city, order.shippingAddress?.zipCode].filter(Boolean).join(', ')}>
+                              {[order.shippingAddress?.address, order.shippingAddress?.city, order.shippingAddress?.zipCode].filter(Boolean).join(', ')}
+                            </p>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-4">
@@ -659,7 +669,7 @@ export default function AdminOrdersPage() {
                   </div>
                   <div>
                     <p className="text-neutral-400">Address</p>
-                    <p className="text-white">{selectedOrder.shippingAddress?.address}, {selectedOrder.shippingAddress?.city} {selectedOrder.shippingAddress?.zipCode}</p>
+                    <p className="text-white">{selectedOrder.shippingAddress?.address}, {selectedOrder.shippingAddress?.city}{selectedOrder.shippingAddress?.state ? `, ${selectedOrder.shippingAddress.state}` : ''} {selectedOrder.shippingAddress?.zipCode}{selectedOrder.shippingAddress?.country ? `, ${selectedOrder.shippingAddress.country}` : ''}</p>
                   </div>
                 </div>
               </div>

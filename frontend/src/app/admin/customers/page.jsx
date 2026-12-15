@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Users, Eye, Ban, CheckCircle, X } from 'lucide-react';
+import { Users, Eye, Ban, CheckCircle, X, Phone, Mail, MapPin } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../lib/api';
 import PageHeader from '../../../components/admin/PageHeader';
@@ -20,6 +20,15 @@ const initialParam = (key, fallback = '') => {
 
 const taka = (v) =>
   `৳${Number(v || 0).toLocaleString('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+// The customer's number/address live on their orders' shippingAddress until
+// checkout syncs them to the account — always read through both places.
+const phoneOf = (c) => c?.phone || c?.shippingAddress?.phone || '';
+const addressOf = (c) => c?.shippingAddress || null;
+const formatAddress = (a) =>
+  a
+    ? [a.address, a.city, a.state, a.zipCode, a.country].filter(Boolean).join(', ')
+    : '';
 
 export default function AdminCustomersPage() {
   const router = useRouter();
@@ -97,7 +106,7 @@ export default function AdminCustomersPage() {
       const updated = await api.setCustomerStatus(customer._id, !blocking);
       toast.success(blocking ? 'Customer blocked' : 'Customer unblocked');
       setCustomers((prev) => prev.map((c) => (c._id === updated._id ? { ...c, ...updated } : c)));
-      if (selected?._id === updated._id) setSelected(updated);
+      if (selected?._id === updated._id) setSelected((prev) => (prev ? { ...prev, ...updated } : updated));
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -122,6 +131,7 @@ export default function AdminCustomersPage() {
               <tr className="border-b border-neutral-800">
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Customer</th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Phone</th>
+                <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Address</th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Joined</th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Orders</th>
                 <th className="text-left px-6 py-4 text-sm font-medium text-neutral-400">Spent (paid)</th>
@@ -132,13 +142,13 @@ export default function AdminCustomersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-6">
+                  <td colSpan={8} className="px-6 py-6">
                     <SkeletonRows rows={6} />
                   </td>
                 </tr>
               ) : customers.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <EmptyState
                       icon={Users}
                       title="No customers found"
@@ -149,6 +159,8 @@ export default function AdminCustomersPage() {
               ) : (
                 customers.map((customer) => {
                   const blocked = customer.isActive === false;
+                  const phone = phoneOf(customer);
+                  const addrText = formatAddress(addressOf(customer));
                   return (
                     <tr key={customer._id} className="border-b border-neutral-800/50 hover:bg-neutral-800/30 transition-colors">
                       <td className="px-6 py-4">
@@ -162,7 +174,22 @@ export default function AdminCustomersPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-sm text-neutral-300">{customer.phone || '—'}</td>
+                      <td className="px-6 py-4 text-sm">
+                        {phone ? (
+                          <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="text-neutral-200 hover:text-primary-400 whitespace-nowrap transition-colors">
+                            {phone}
+                          </a>
+                        ) : (
+                          <span className="text-neutral-500">—</span>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 text-sm max-w-[220px]">
+                        {addrText ? (
+                          <span className="text-neutral-300 line-clamp-2" title={addrText}>{addrText}</span>
+                        ) : (
+                          <span className="text-neutral-500">—</span>
+                        )}
+                      </td>
                       <td className="px-6 py-4 text-sm text-neutral-400">
                         {customer.createdAt ? new Date(customer.createdAt).toLocaleDateString('en-BD') : '—'}
                       </td>
@@ -209,7 +236,12 @@ export default function AdminCustomersPage() {
       </div>
 
       {/* Customer detail drawer */}
-      {selected && (
+      {selected && (() => {
+        const selPhone = phoneOf(selected);
+        const selAddr = addressOf(selected) || detailOrders.find((o) => o.shippingAddress?.address)?.shippingAddress || null;
+        const selAddrText = formatAddress(selAddr);
+        const selName = selAddr ? `${selAddr.firstName || ''} ${selAddr.lastName || ''}`.trim() : '';
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70" onClick={() => setSelected(null)} />
           <div className="relative bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6">
@@ -220,12 +252,51 @@ export default function AdminCustomersPage() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-white">{selected.name || 'Customer'}</h2>
-                  <p className="text-neutral-400 text-sm">{selected.email}{selected.phone ? ` · ${selected.phone}` : ''}</p>
+                  <p className="text-neutral-400 text-sm">{selected.email}{selPhone ? ` · ${selPhone}` : ''}</p>
                 </div>
               </div>
               <button type="button" onClick={() => setSelected(null)} className="text-neutral-400 hover:text-white" aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            <div className="bg-neutral-800/60 border border-neutral-700/60 rounded-xl p-4 mb-4 space-y-3">
+              <h3 className="text-white font-semibold text-sm">Contact &amp; Address</h3>
+              <div className="flex items-start gap-2.5 text-sm">
+                <Mail className="w-4 h-4 text-neutral-500 mt-0.5 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-neutral-500 text-xs">Email</p>
+                  <a href={`mailto:${selected.email}`} className="text-neutral-200 hover:text-primary-400 break-all transition-colors">{selected.email || '—'}</a>
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 text-sm">
+                <Phone className="w-4 h-4 text-neutral-500 mt-0.5 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-neutral-500 text-xs">Phone</p>
+                  {selPhone ? (
+                    <a href={`tel:${selPhone.replace(/[^\d+]/g, '')}`} className="text-neutral-200 hover:text-primary-400 transition-colors">{selPhone}</a>
+                  ) : (
+                    <p className="text-neutral-500">Not provided yet</p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-start gap-2.5 text-sm">
+                <MapPin className="w-4 h-4 text-neutral-500 mt-0.5 flex-shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-neutral-500 text-xs">Delivery address (latest order)</p>
+                  {selAddrText ? (
+                    <>
+                      {selName && <p className="text-neutral-200">{selName}</p>}
+                      <p className="text-neutral-200">{selAddrText}</p>
+                    </>
+                  ) : (
+                    <p className="text-neutral-500">No orders yet — address appears after their first checkout.</p>
+                  )}
+                </div>
+              </div>
+              <p className="text-neutral-500 text-xs">
+                Joined {selected.createdAt ? new Date(selected.createdAt).toLocaleDateString('en-BD') : '—'}
+              </p>
             </div>
 
             <div className="flex items-center justify-between mb-4">
@@ -259,6 +330,9 @@ export default function AdminCustomersPage() {
                       <p className="text-xs text-neutral-500">
                         {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-BD') : ''} · {order.paymentMethod || ''}
                       </p>
+                      {formatAddress(order.shippingAddress) && (
+                        <p className="text-xs text-neutral-400 truncate mt-0.5">{formatAddress(order.shippingAddress)}</p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
                       <span className="text-sm font-semibold text-white">{taka(order.total)}</span>
@@ -270,7 +344,8 @@ export default function AdminCustomersPage() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

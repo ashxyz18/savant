@@ -7,6 +7,11 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api, formatBDT } from '../api';
 import BottomBar from '../components/BottomBar';
 
+// Phone/address live on the latest order's shippingAddress until checkout
+// syncs them to the account — read through both.
+const addrText = (a) =>
+  a ? [a.address, a.city, a.state, a.zipCode, a.country].filter(Boolean).join(', ') : '';
+
 // Read-only customer directory on mobile (blocking stays on the web admin).
 export default function CustomersScreen({ navigation }) {
   const [customers, setCustomers] = useState([]);
@@ -102,7 +107,10 @@ export default function CustomersScreen({ navigation }) {
                       {blocked ? 'Blocked' : 'Active'}
                     </Text>
                   </View>
-                  <Text style={styles.cardLine} numberOfLines={1}>{c.email}{c.phone ? ` · ${c.phone}` : ''}</Text>
+                  <Text style={styles.cardLine} numberOfLines={1}>{c.email}{c.phone || c.shippingAddress?.phone ? ` · ${c.phone || c.shippingAddress?.phone}` : ''}</Text>
+                  {addrText(c.shippingAddress) ? (
+                    <Text style={styles.cardMeta} numberOfLines={2}>{addrText(c.shippingAddress)}</Text>
+                  ) : null}
                   <Text style={styles.cardMeta}>
                     {c.orderCount || 0} order(s) · {formatBDT(c.totalSpent)} spent
                   </Text>
@@ -137,7 +145,14 @@ export default function CustomersScreen({ navigation }) {
             ) : (
               <ScrollView>
                 <Text style={styles.bodyText}>{selected.email}</Text>
-                {selected.phone ? <Text style={styles.bodyText}>{selected.phone}</Text> : null}
+                {selected.phone || selected.shippingAddress?.phone ? (
+                  <Text style={styles.bodyText}>{selected.phone || selected.shippingAddress?.phone}</Text>
+                ) : null}
+                {addrText(selected.shippingAddress || detailOrders.find((o) => o.shippingAddress?.address)?.shippingAddress) ? (
+                  <Text style={styles.bodyText}>
+                    {addrText(selected.shippingAddress || detailOrders.find((o) => o.shippingAddress?.address)?.shippingAddress)}
+                  </Text>
+                ) : null}
                 <Text style={styles.bodyText}>
                   Joined {selected.createdAt ? new Date(selected.createdAt).toLocaleDateString('en-BD') : '—'}
                   {' · '}
