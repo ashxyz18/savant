@@ -1,1 +1,4 @@
 .vercel
+
+# Next static export (built by CI, synced to S3)
+/out/
