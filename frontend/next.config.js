@@ -1,6 +1,16 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The frontend is deployed as a static export to S3 + CloudFront
+  // (.github/workflows/deploy-frontend.yml syncs frontend/out). Without
+  // `output: 'export'` that folder is never created and every deploy fails
+  // silently at the sync step, leaving the live site on an old build.
+  // The app is fully client-rendered (all data comes from the Render API),
+  // so a static export is safe here.
+  output: 'export',
   images: {
+    // next/image optimisation needs a server; S3/CloudFront can't provide
+    // one, so images are served as-is (they're already remote URLs).
+    unoptimized: true,
     remotePatterns: [
       // Cloudinary - multiple subdomains
       { protocol: 'https', hostname: 'res.cloudinary.com', pathname: '/**' },

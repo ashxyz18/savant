@@ -24,9 +24,16 @@ jobs:
         working-directory: frontend
         env:
           NEXT_PUBLIC_API_URL: ${{ secrets.NEXT_PUBLIC_API_URL }}
+          NEXT_PUBLIC_SITE_URL: ${{ secrets.NEXT_PUBLIC_SITE_URL }}
         run: |
           npm install
           npm run build
+          # The export must exist, otherwise every later step syncs nothing
+          # and the live site silently stays on an old build (this is what
+          # happened when `output: 'export'` was missing from next.config.js).
+          test -f out/index.html
+          test -f out/admin/customers.html
+          echo "Static export OK: $(find out -name '*.html' | wc -l) pages"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4

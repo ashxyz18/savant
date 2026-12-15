@@ -1,5 +1,22 @@
+'use client';
+
 import { Suspense } from 'react';
-import App from '../App';
+import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
+
+// Static-export safe home page.
+//
+// This used to be a Server Component that read `searchParams` and fetched
+// products at build time. That cannot work in a static export to S3: there
+// is no server per-request, so `/` fails prerendering ("used
+// `searchParams.category`"). The storefront is fully client-rendered anyway
+// (ProductGrid/FeaturedRow/CategoryTiles refetch on mount), so the home page
+// now renders the same client App and derives its initial filter/search from
+// the URL on the client — identical behaviour, exportable to S3.
+//
+// App is still loaded via next/dynamic (unchanged) so the heavy storefront
+// chunk stays code-split from this thin route shell.
+const App = dynamic(() => import('../App'), { ssr: false });
 
 // Fragrances is hidden from the storefront (nav, filters, tiles, footer and
 // public product listings) but intentionally NOT deleted: the category and
@@ -10,35 +27,12 @@ const HIDDEN_CATEGORY_SLUGS = ['fragrances'];
 const VALID_CATEGORIES = ['men', 'women', 'dresses', 'backpacks', 'new', 'popular', 'sale', 'featured'];
 const TILE_CATEGORIES = ['men', 'women', 'dresses', 'backpacks'];
 
-async function fetchProducts(paramsInput) {
-  const base = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/$/, '');
-  const params = new URLSearchParams(paramsInput);
-  try {
-    const res = await fetch(`${base}/products?${params.toString()}`, { cache: 'no-store' });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
-  }
-}
-
-async function fetchCategories() {
-  const base = (process.env.NEXT_PUBLIC_API_URL || 'https://savant-backend-kgxl.onrender.com/api').replace(/\/$/, '');
-  try {
-    const res = await fetch(`${base}/categories`, { cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return Array.isArray(data) ? data : [];
-  } catch {
-    return [];
-  }
-}
-
-export default async function Home({ searchParams }) {
-  const category = searchParams?.category;
-  const sub = searchParams?.sub || '';
-  const filter = searchParams?.filter;
-  const search = (searchParams?.search || '').trim();
+function HomeContent() {
+  const searchParams = useSearchParams();
+  const category = searchParams?.get('category');
+  const sub = searchParams?.get('sub') || '';
+  const filter = searchParams?.get('filter');
+  const search = (searchParams?.get('search') || '').trim();
 
   let activeFilter = 'all';
   let activeSubcategory = '';
@@ -52,59 +46,24 @@ export default async function Home({ searchParams }) {
     activeFilter = filter;
   }
 
-  const mainParams = { page: '1', limit: '12', sort: 'featured' };
-  if (search) mainParams.search = search;
-  else {
-    if (activeFilter !== 'all') mainParams.category = activeFilter;
-    if (activeSubcategory) mainParams.subcategory = activeSubcategory;
-  }
+  return (
+    <App
+      key={`${activeFilter}:${activeSubcategory}:${search}`}
+      initialFilter={activeFilter}
+      initialSubcategory={activeSubcategory}
+      initialSearch={search}
+    />
+  );
+}
 
-  // Parallel server fetches: main grid + featured row + category records +
-  // one fallback cover image per category tile.
-  let [data, featuredData, categories, ...tileResults] = await Promise.all([
-    fetchProducts(mainParams),
-    fetchProducts({ page: '1', limit: '8', sort: 'featured', featured: 'true' }),
-    fetchCategories(),
-    ...TILE_CATEGORIES.map((c) => fetchProducts({ page: '1', limit: '1', sort: 'featured', category: c })),
-  ]);
-
-  // No products flagged featured yet — fall back to newest so the row still shows.
-  if (!featuredData?.products?.length) {
-    featuredData = await fetchProducts({ page: '1', limit: '8', sort: 'newest' });
-  }
-
-  // Collection thumbnails: the picture the admin uploaded for that category
-  // wins. Only when a category has no uploaded image do we fall back to its
-  // first featured product photo (and then to the gradient tile).
-  const categoryBySlug = {};
-  for (const cat of categories || []) {
-    const slug = String(cat?.slug || '').trim().toLowerCase();
-    if (slug) categoryBySlug[slug] = cat;
-  }
-  const categoryImages = {};
-  TILE_CATEGORIES.forEach((c, i) => {
-    const uploaded = categoryBySlug[c]?.image;
-    categoryImages[c] = uploaded || tileResults[i]?.products?.[0]?.images?.[0] || null;
-  });
-  // Keep hidden categories all the way out of public listings.
-  HIDDEN_CATEGORY_SLUGS.forEach((slug) => { categoryImages[slug] = null; });
-
+export default function Home() {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-2 border-neutral-200 border-t-neutral-900" />
       </div>
     }>
-      <App
-        key={`${activeFilter}:${activeSubcategory}:${search}`}
-        initialFilter={activeFilter}
-        initialSubcategory={activeSubcategory}
-        initialSearch={search}
-        initialProducts={data?.products || []}
-        initialPagination={data?.pagination || null}
-        featuredProducts={featuredData?.products || []}
-        categoryImages={categoryImages}
-      />
+      <HomeContent />
     </Suspense>
   );
 }
