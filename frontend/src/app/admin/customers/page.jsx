@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Users, Eye, Ban, CheckCircle, X, Phone, Mail, MapPin } from 'lucide-react';
+import { Users, Eye, Ban, CheckCircle, X, Phone, Mail, MapPin, Copy } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../../lib/api';
 import PageHeader from '../../../components/admin/PageHeader';
@@ -29,6 +29,28 @@ const formatAddress = (a) =>
   a
     ? [a.address, a.city, a.state, a.zipCode, a.country].filter(Boolean).join(', ')
     : '';
+
+// One tap to copy a phone/address/email (falls back gracefully if the
+// clipboard API is unavailable).
+const copyText = async (text, label = 'Copied') => {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {
+      return;
+    }
+  }
+  toast.success(`${label} to clipboard`);
+};
 
 export default function AdminCustomersPage() {
   const router = useRouter();
@@ -162,7 +184,12 @@ export default function AdminCustomersPage() {
                   const phone = phoneOf(customer);
                   const addrText = formatAddress(addressOf(customer));
                   return (
-                    <tr key={customer._id} className="border-b border-neutral-800/50 hover:bg-neutral-800/30 transition-colors">
+                    <tr
+                      key={customer._id}
+                      onClick={() => openDetail(customer)}
+                      className="border-b border-neutral-800/50 hover:bg-neutral-800/30 transition-colors cursor-pointer"
+                      title="Click to view full details"
+                    >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#7B1E3B] to-[#501224] flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
@@ -176,16 +203,42 @@ export default function AdminCustomersPage() {
                       </td>
                       <td className="px-6 py-4 text-sm">
                         {phone ? (
-                          <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="text-neutral-200 hover:text-primary-400 whitespace-nowrap transition-colors">
-                            {phone}
-                          </a>
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <a
+                              href={`tel:${phone.replace(/[^\d+]/g, '')}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-neutral-200 hover:text-primary-400 transition-colors"
+                            >
+                              {phone}
+                            </a>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); copyText(phone, 'Phone copied'); }}
+                              className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors"
+                              title="Copy phone number"
+                              aria-label="Copy phone number"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </span>
                         ) : (
                           <span className="text-neutral-500">—</span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-sm max-w-[220px]">
+                      <td className="px-6 py-4 text-sm min-w-[260px] max-w-[360px]">
                         {addrText ? (
-                          <span className="text-neutral-300 line-clamp-2" title={addrText}>{addrText}</span>
+                          <div className="flex items-start gap-1.5">
+                            <span className="text-neutral-300 break-words whitespace-pre-line leading-snug">{addrText}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); copyText(addrText, 'Address copied'); }}
+                              className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-800 rounded transition-colors flex-shrink-0 mt-0.5"
+                              title="Copy full address"
+                              aria-label="Copy full address"
+                            >
+                              <Copy className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         ) : (
                           <span className="text-neutral-500">—</span>
                         )}
@@ -264,17 +317,41 @@ export default function AdminCustomersPage() {
               <h3 className="text-white font-semibold text-sm">Contact &amp; Address</h3>
               <div className="flex items-start gap-2.5 text-sm">
                 <Mail className="w-4 h-4 text-neutral-500 mt-0.5 flex-shrink-0" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-neutral-500 text-xs">Email</p>
-                  <a href={`mailto:${selected.email}`} className="text-neutral-200 hover:text-primary-400 break-all transition-colors">{selected.email || '—'}</a>
+                  <span className="inline-flex items-start gap-1.5">
+                    <a href={`mailto:${selected.email}`} className="text-neutral-200 hover:text-primary-400 break-all transition-colors">{selected.email || '—'}</a>
+                    {selected.email && (
+                      <button
+                        type="button"
+                        onClick={() => copyText(selected.email, 'Email copied')}
+                        className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-700 rounded transition-colors flex-shrink-0 mt-0.5"
+                        title="Copy email"
+                        aria-label="Copy email"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </span>
                 </div>
               </div>
               <div className="flex items-start gap-2.5 text-sm">
                 <Phone className="w-4 h-4 text-neutral-500 mt-0.5 flex-shrink-0" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-neutral-500 text-xs">Phone</p>
                   {selPhone ? (
-                    <a href={`tel:${selPhone.replace(/[^\d+]/g, '')}`} className="text-neutral-200 hover:text-primary-400 transition-colors">{selPhone}</a>
+                    <span className="inline-flex items-center gap-1.5">
+                      <a href={`tel:${selPhone.replace(/[^\d+]/g, '')}`} className="text-neutral-200 hover:text-primary-400 transition-colors">{selPhone}</a>
+                      <button
+                        type="button"
+                        onClick={() => copyText(selPhone, 'Phone copied')}
+                        className="p-1 text-neutral-500 hover:text-white hover:bg-neutral-700 rounded transition-colors"
+                        title="Copy phone number"
+                        aria-label="Copy phone number"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    </span>
                   ) : (
                     <p className="text-neutral-500">Not provided yet</p>
                   )}
@@ -282,12 +359,20 @@ export default function AdminCustomersPage() {
               </div>
               <div className="flex items-start gap-2.5 text-sm">
                 <MapPin className="w-4 h-4 text-neutral-500 mt-0.5 flex-shrink-0" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-neutral-500 text-xs">Delivery address (latest order)</p>
                   {selAddrText ? (
                     <>
                       {selName && <p className="text-neutral-200">{selName}</p>}
-                      <p className="text-neutral-200">{selAddrText}</p>
+                      <p className="text-neutral-200 break-words whitespace-pre-line leading-snug">{selAddrText}</p>
+                      <button
+                        type="button"
+                        onClick={() => copyText(`${selName ? `${selName}\n` : ''}${selAddrText}`, 'Address copied')}
+                        className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1.5 text-xs font-medium text-neutral-300 bg-neutral-700/60 hover:bg-neutral-700 hover:text-white rounded-lg transition-colors"
+                        title="Copy full address"
+                      >
+                        <Copy className="w-3.5 h-3.5" /> Copy full address
+                      </button>
                     </>
                   ) : (
                     <p className="text-neutral-500">No orders yet — address appears after their first checkout.</p>
@@ -331,7 +416,7 @@ export default function AdminCustomersPage() {
                         {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-BD') : ''} · {order.paymentMethod || ''}
                       </p>
                       {formatAddress(order.shippingAddress) && (
-                        <p className="text-xs text-neutral-400 truncate mt-0.5">{formatAddress(order.shippingAddress)}</p>
+                        <p className="text-xs text-neutral-400 break-words whitespace-pre-line leading-snug mt-0.5">{formatAddress(order.shippingAddress)}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
