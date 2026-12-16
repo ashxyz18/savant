@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState, useEffect } from 'react';
+import React from 'react';
 import { ArrowRight } from 'lucide-react';
 import ProductCard from './ProductCard';
 
@@ -9,25 +9,6 @@ import ProductCard from './ProductCard';
 // shop grid below.
 
 export default function FeaturedRow({ products = [], onQuickView }) {
-  const ref = useRef(null);
-  const [visible, setVisible] = useState(false);
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setVisible(true);
-          observer.unobserve(entry.target);
-        }
-      },
-      { threshold: 0.08 }
-    );
-    observer.observe(el);
-    return () => observer.unobserve(el);
-  }, []);
-
   if (!products.length) return null;
 
   const showAll = () => {
@@ -35,9 +16,9 @@ export default function FeaturedRow({ products = [], onQuickView }) {
   };
 
   return (
-    <section ref={ref} className="py-12 sm:py-16 bg-white overflow-hidden">
+    <section className="py-12 sm:py-16 bg-white overflow-hidden">
       <div className="container">
-        <div className={`flex items-end justify-between gap-4 mb-6 sm:mb-8 transition-all duration-500 ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+        <div className="flex items-end justify-between gap-4 mb-6 sm:mb-8">
           <div>
             <div className="flex items-center gap-3 mb-2">
               <span className="block h-px w-8 bg-[#b98a44]" />
@@ -57,14 +38,14 @@ export default function FeaturedRow({ products = [], onQuickView }) {
         </div>
 
         {/* Desktop grid (Gootipa-style) */}
-        <div className={`hidden lg:grid lg:grid-cols-4 gap-5 transition-all duration-500 ${visible ? 'opacity-100' : 'opacity-0'}`}>
+        <div className="hidden lg:grid lg:grid-cols-4 gap-5">
           {products.slice(0, 8).map((product) => (
             <ProductCard key={product._id} product={product} onQuickView={onQuickView} />
           ))}
         </div>
 
         {/* Mobile/tablet drag-scroll row (GrabGo-style) */}
-        <div className={`lg:hidden transition-all duration-500 ${visible ? 'opacity-100' : 'opacity-0'}`}>
+        <div className="lg:hidden">
           <div className="flex gap-3 sm:gap-4 overflow-x-auto pb-2 -mx-4 px-4 snap-x snap-mandatory scrollbar-hide cursor-grab active:cursor-grabbing select-none">
             {products.map((product) => (
               <div key={product._id} className="snap-start shrink-0 w-[220px] sm:w-[260px]">
