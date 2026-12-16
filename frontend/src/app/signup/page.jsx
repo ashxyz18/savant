@@ -6,6 +6,16 @@ import { useAuth } from '../../context/AuthContext';
 import { trackCompleteRegistration } from '../../lib/metaPixelEvents';
 import Link from 'next/link';
 import toast from 'react-hot-toast';
+import PleaseWaitOverlay from '../../components/PleaseWaitOverlay';
+
+// Status lines shown on the full-screen waiting screen while the
+// registration request is in flight (backend wake-up + password
+// hashing can take a few seconds, longer on a cold start).
+const SIGNUP_WAIT_MESSAGES = [
+  'Creating your account',
+  'Securing your details',
+  'Almost done — welcome to SAVANT',
+];
 
 export default function SignupPage() {
   const router = useRouter();
@@ -26,6 +36,8 @@ export default function SignupPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    // Ignore repeat submits while a registration is already in progress.
+    if (loading) return;
     if (!form.name || !form.email || !form.phone || !form.password) {
       toast.error('Please fill in all required fields');
       return;
@@ -64,6 +76,11 @@ export default function SignupPage() {
 
   return (
     <div className="min-h-screen bg-white  flex">
+      <PleaseWaitOverlay
+        open={loading}
+        title="Please wait"
+        messages={SIGNUP_WAIT_MESSAGES}
+      />
       {/* Left side - Visual branding banner */}
       <div className="hidden lg:flex flex-1 bg-[#7B1E3B] items-center justify-center p-12 relative overflow-hidden">
         <div className="absolute top-20 -left-20 w-72 h-72 bg-white/5 rounded-full blur-2xl" />
@@ -120,8 +137,9 @@ export default function SignupPage() {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Enter your name"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all disabled:opacity-60"
                 required
+                disabled={loading}
               />
             </div>
 
@@ -132,8 +150,9 @@ export default function SignupPage() {
                 value={form.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
                 placeholder="you@example.com"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all disabled:opacity-60"
                 required
+                disabled={loading}
               />
             </div>
 
@@ -153,9 +172,10 @@ export default function SignupPage() {
                     setForm({ ...form, phone: val });
                   }}
                   placeholder="01XXXXXXXXX"
-                  className="w-full px-4 py-3 rounded-r-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all font-mono"
+                  className="w-full px-4 py-3 rounded-r-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all font-mono disabled:opacity-60"
                   required
                   maxLength={11}
+                  disabled={loading}
                 />
               </div>
             </div>
@@ -167,8 +187,9 @@ export default function SignupPage() {
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="At least 6 characters"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all disabled:opacity-60"
                 required
+                disabled={loading}
               />
             </div>
 
@@ -179,8 +200,9 @@ export default function SignupPage() {
                 value={form.confirmPassword}
                 onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
                 placeholder="Repeat password"
-                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all"
+                className="w-full px-4 py-3 rounded-xl border border-neutral-200  text-sm focus:outline-none focus:border-[#7B1E3B] focus:ring-2 focus:ring-[#7B1E3B]/10 transition-all disabled:opacity-60"
                 required
+                disabled={loading}
               />
             </div>
 

@@ -1,8 +1,9 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
+import api from '../lib/api';
 
 // Static-export safe home page.
 //
@@ -29,6 +30,8 @@ const TILE_CATEGORIES = ['men', 'women', 'dresses', 'backpacks'];
 
 function HomeContent() {
   const searchParams = useSearchParams();
+  const [featuredProducts, setFeaturedProducts] = useState([]);
+
   const category = searchParams?.get('category');
   const sub = searchParams?.get('sub') || '';
   const filter = searchParams?.get('filter');
@@ -46,12 +49,20 @@ function HomeContent() {
     activeFilter = filter;
   }
 
+  // Fetch featured products for the home page row
+  useEffect(() => {
+    api.getProducts({ sort: 'featured', limit: 8 })
+      .then((data) => setFeaturedProducts(data.products || []))
+      .catch((error) => console.error('Failed to fetch featured products:', error));
+  }, []);
+
   return (
     <App
       key={`${activeFilter}:${activeSubcategory}:${search}`}
       initialFilter={activeFilter}
       initialSubcategory={activeSubcategory}
       initialSearch={search}
+      featuredProducts={featuredProducts}
     />
   );
 }

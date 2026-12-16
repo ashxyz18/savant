@@ -1,0 +1,20 @@
+const fs = require('fs');
+const files = ['frontend/src/app/checkout/page.jsx', 'frontend/src/app/account/page.jsx'];
+const banned = ['placeholder="John"', 'placeholder="Doe"', 'placeholder="New York"', 'placeholder="NY"', 'placeholder="10001"', '123 Main St', '+1 (555)', 'placeholder="John Doe"', '>State *<', '>ZIP Code *<', 'Street Address *'];
+const expected = ['placeholder="Arif"', 'placeholder="Rahman"', 'placeholder="Dhaka"', 'placeholder="1209"', 'House 12, Road 5, Dhanmondi', '01XXXXXXXXX', 'Division *', 'Postal Code *', 'District / City *', 'Full Address *'];
+let bad = false;
+files.forEach((f) => {
+  const t = fs.readFileSync(f, 'utf8');
+  const hits = banned.filter((b) => t.includes(b));
+  console.log(f, hits.length ? 'STILL HAS: ' + hits.join(', ') : 'US examples: clean');
+  if (hits.length) bad = true;
+});
+const checkout = fs.readFileSync(files[0], 'utf8');
+const missing = expected.filter((e) => !checkout.includes(e) && !fs.readFileSync(files[1], 'utf8').includes(e));
+console.log(missing.length ? 'MISSING BD examples: ' + missing.join(', ') : 'BD examples: all present');
+if (missing.length) bad = true;
+const keysIntact = /name="state"/.test(checkout) && /name="zipCode"/.test(checkout) && /name="city"/.test(checkout);
+console.log(keysIntact ? 'API field keys intact (state/zipCode/city)' : 'WARNING: field keys changed');
+if (!keysIntact) bad = true;
+console.log(bad ? 'RESULT: FAIL' : 'RESULT: PASS');
+process.exit(bad ? 1 : 0);
